@@ -253,6 +253,8 @@ def render_sections(record):
             links = '<div>' + ''.join(index_link(s) for s in index) + '</div>'
         heading = 'Encuentra tu versión' if vehicle_sections else 'Información de esta pieza'
         guidance = '<p>Compara las imágenes y la denominación de tu versión. Si no sabes cuál es, puedes consultar con una foto. La imagen no confirma la compatibilidad de una pieza.</p>' if vehicle_sections else ''
+        if len(index) > 12 and not groups:
+            links = f'<details class="repair-index-details"><summary>Ver los {len(index)} apartados de esta ficha</summary>{links}</details>'
         output.append('<nav class="repair-section-index" aria-label="Apartados de esta reparación"><p class="eyebrow">Compara tu pieza</p><h2>' + heading + '</h2>' + guidance + links + '</nav>')
     if vehicle_sections:
         output.append('<div id="repair-model-context" class="repair-model-context" role="status" hidden></div>')
@@ -263,7 +265,8 @@ def render_sections(record):
                 for b in section['blocks']):
             continue  # Intro already presents this paragraph; no empty spacer card.
         model_attrs = (' data-model-group="' + e(section['vehicleModel']) + '" data-model-anchor="' + e(section['anchor']) + '"') if section.get('vehicleModel') else ''
-        output.append('<article class="repair-source-section' + (' repair-variant' if section.get('vehicleModel') else '') + '"' + model_attrs + ' id="' + e(section['anchor']) + '">')
+        section_cls = 'repair-source-section' + (' repair-variant' if section.get('vehicleModel') else '') + (' repair-source-section--compact' if section['title'] and not section['blocks'] else '')
+        output.append('<article class="' + section_cls + '"' + model_attrs + ' id="' + e(section['anchor']) + '">')
         if section['title']:
             output.append('<h2>' + e(public_text(section['title'], record['uid'], 'section:' + section['anchor'])) + '</h2>')
         images = []
@@ -340,5 +343,5 @@ def render_sections(record):
             query = urlencode({'pieza': record['uid'], 'marca': record['brand'], 'modelo': model, 'tipo': 'consulta'})
             output.append('<a class="button button-secondary repair-variant-consult" href="/solicitud.html?' + e(query) + '">Consultar mi ' + e(section['title']) + ' →</a>')
         output.append('</article>')
-    output.append('<aside class="repair-unlisted"><h2>¿No reconoces tu pieza?</h2><p>Envíanos una foto de su etiqueta y cuéntanos qué falla. Te ayudamos a identificar el servicio.</p><a class="button button-primary" href="/solicitud.html?pieza=' + e(record['uid']) + '&amp;tipo=consulta">Consultar mi pieza →</a></aside></section>')
+    output.append('</section>')
     return ''.join(output)

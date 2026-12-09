@@ -1,8 +1,8 @@
-/* MENIGAR · Information pages: Cómo enviar, El laboratorio and Ayuda (26 Oct 2026). Loaded after style.css
-   and on its V4 tokens, in the same language as servicios.css: a Laguna title band with its main actions,
-   short blocks in cards, steps numbered once and a closing card to talk to the laboratory. */
+/* MENIGAR · Information pages: Cómo funciona, Sobre nosotros and Ayuda. Loaded after style.css
+   on the shared Cielo tokens: a sky title band with main actions, short blocks in cards,
+   steps numbered once and a closing card to talk to the laboratory. */
 
-/* Title band: main actions as light buttons on the dark band. */
+/* Title band: primary actions on the sky band. */
 .pg-intro .lead,.pg-intro p.pg-lead{max-width:62ch}
 .pg-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin-top:26px}
 .pg-button-light{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 24px;border-radius:var(--r-pill);background:var(--action);color:#fff;font-size:var(--fs-small);letter-spacing:var(--ls-small);font-weight:700;text-decoration:none;box-shadow:0 14px 30px -18px rgba(0,102,219,.6)}
@@ -17,8 +17,9 @@
 .pg-intro-photo figcaption{padding:10px 16px;color:var(--p-ink-3);font-size:var(--fs-caption);letter-spacing:var(--ls-caption)}
 
 /* Sections, heads and cards. */
-.pg-section{padding-block:clamp(40px,5vw,72px) 0;background:var(--p-ivory)}
-.pg-head{max-width:720px;margin-bottom:24px}
+.pg-section{padding-block:clamp(32px,4vw,56px) 0;background:var(--p-ivory)}
+.pg-section--compact{padding-block:clamp(20px,2.6vw,32px) 0}
+.pg-head{max-width:720px;margin-bottom:22px}
 .pg-head h2{margin:6px 0 8px;font-size:var(--fs-h2);line-height:1.15;letter-spacing:-.02em;font-weight:700;color:var(--p-ink)}
 .pg-head p:not(.eyebrow){margin:0;color:var(--p-ink-2)}
 .pg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
@@ -29,12 +30,16 @@
 .pg-card p:last-child{margin-bottom:0}
 .pg-card .button{margin-top:4px}
 .pg-callout{border-left:3px solid var(--p-accent);background:var(--p-ivory-2)}
+.pg-callout-inline{margin-top:20px;padding:16px 18px;border-left:3px solid var(--p-accent);border-radius:0 var(--r-control) var(--r-control) 0;background:var(--p-ivory-2)}
+.pg-callout-inline h3{margin:0 0 6px;font-size:var(--fs-body);letter-spacing:var(--ls-body);color:var(--p-ink)}
+.pg-callout-inline p{margin:0 0 10px;font-size:var(--fs-small);letter-spacing:var(--ls-small);line-height:1.5;color:var(--p-ink-2)}
+.pg-callout-inline a{font-size:var(--fs-small);font-weight:650}
 .pg-note{font-size:var(--fs-caption);letter-spacing:var(--ls-caption);line-height:1.5;color:var(--p-ink-3)}
 .pg-links{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:6px}
 .pg-links a{font-weight:600}
 .pg-nowrap{white-space:nowrap}
 
-/* Steps, numbered once: the list markers are replaced by the yellow counter. */
+/* Steps, numbered once: the list markers are replaced by the blue counter. */
 .pg-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0;padding:0;list-style:none;counter-reset:pg-step}
 .pg-steps>li{position:relative;display:flex;flex-direction:column;gap:10px;padding:64px 22px 22px;border:1px solid var(--p-line);border-radius:var(--r-card);background:var(--p-card);box-shadow:var(--p-shadow);counter-increment:pg-step}
 .pg-steps>li::before{content:counter(pg-step);position:absolute;left:22px;top:20px;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--action);color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
@@ -58,11 +63,7 @@
 .pg-guide img{display:block;width:120px;height:auto;border:1px solid var(--p-line);border-radius:var(--r-control);background:#fff}
 .pg-guide p{margin:0}
 
-/* El laboratorio: facts, specialties and real photographs. */
-.pg-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
-.pg-facts li{padding:18px 20px;border:1px solid var(--p-line);border-radius:var(--r-card);background:var(--p-card)}
-.pg-facts strong{display:block;font-size:var(--fs-lead);letter-spacing:var(--ls-lead);line-height:1.25;color:var(--p-ink)}
-.pg-facts span{display:block;margin-top:4px;font-size:var(--fs-small);letter-spacing:var(--ls-small);color:var(--p-ink-2)}
+/* Sobre nosotros: specialties and real photographs. */
 .pg-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
 .pg-chips a{display:inline-flex;align-items:center;min-height:40px;padding:7px 14px;border:1px solid var(--p-line-strong);border-radius:var(--r-pill);background:#fff;color:var(--p-ink);font-size:var(--fs-small);letter-spacing:var(--ls-small);font-weight:600;text-decoration:none}
 .pg-chips a:hover{border-color:var(--p-ink-3)}
@@ -96,7 +97,7 @@
 .pg-contact a[href^="mailto:"]{overflow-wrap:anywhere}
 
 /* Closing card. */
-.pg-help{padding-block:clamp(40px,5vw,72px) clamp(48px,6vw,88px);background:var(--p-ivory)}
+.pg-help{padding-block:clamp(32px,4vw,56px) clamp(44px,5.5vw,76px);background:var(--p-ivory)}
 .pg-help-card{display:flex;align-items:center;justify-content:space-between;gap:24px 40px;padding:28px 32px;border-radius:var(--r-card);background:var(--p-night-1);color:var(--p-on-dark-1)}
 .pg-help-card h2{margin:6px 0 8px;font-size:var(--fs-title);letter-spacing:var(--ls-title);line-height:1.2;color:#fff}
 .pg-help-card p:not(.eyebrow){margin:0;max-width:62ch;color:var(--p-on-dark-2)}
@@ -105,7 +106,7 @@
 .pg-help-actions a:not(.pg-button-light){color:var(--p-on-dark-1);font-weight:600;text-decoration:underline;text-decoration-color:rgba(255,255,255,.5);text-underline-offset:4px}
 
 @media(max-width:1100px){
- .pg-steps,.pg-tiles,.pg-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pg-steps,.pg-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pg-steps--3{grid-template-columns:repeat(3,minmax(0,1fr))}
  .pg-faq{grid-template-columns:minmax(0,1fr)}
 }
@@ -122,10 +123,7 @@
 }
 @media(max-width:600px){
  .pg-tiles{grid-template-columns:minmax(0,1fr)}
- .pg-facts{gap:10px}
- .pg-facts li{padding:14px 16px}
- .pg-facts strong{font-size:var(--fs-body)}
- .pg-tile{flex-direction:row;align-items:center;gap:14px;padding:16px}
+ .pg-tile{flex-direction:row;align-items:center;gap:14px;padding:15px 16px}
  .pg-tile-icon{flex:none;margin:0}
  .pg-tile-text{display:none}
  /* The first photograph takes the whole width; the other two share a row. */
@@ -279,4 +277,4 @@
  .p-value{background:#fff;color:#000}
  .p-h2,.p-value .p-h2{color:#000}
 }
-.info-page .p-section{padding-block:clamp(48px,6vw,96px)}
+.info-page .p-section{padding-block:clamp(40px,5vw,76px)}

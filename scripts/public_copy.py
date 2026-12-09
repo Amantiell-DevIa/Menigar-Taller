@@ -27,6 +27,7 @@ RULES = [
     ('guaranteed-repair', r'\bgarantizar su reparación\b', 'trabajar en su reparación'),
     ('legacy-typo', r'\bgarantiar su reparación\b', 'trabajar en su reparación'),
     ('menigar-laboratorio', r'\b(n)uestro taller\b', r'\1uestro laboratorio'),
+    ('space-before-comma', r'\s+,', ','),
 ]
 
 # Fault codes copied as the diagnosis tool prints them, with a space before the last two

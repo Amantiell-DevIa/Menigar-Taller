@@ -298,6 +298,7 @@
       const area = document.getElementById('resultados');
       const showcase = document.getElementById('catalog-showcase');
       if (!area) return;
+      document.getElementById('catalogo')?.classList?.toggle('is-filtering', true);
       area.hidden = false;
       if (showcase) showcase.hidden = true;
       document.getElementById('results-count').textContent = 'Cargando catálogo…';
@@ -423,10 +424,13 @@
       // Without a search or a filter the page shows its specialties and featured services, not
       // the whole catalogue page by page.
       const browsing = !state.q && !state.brand && !state.model && !state.component;
+      const helpBand = document.querySelector('.s-help');
+      document.getElementById('catalogo')?.classList?.toggle('is-filtering', !browsing);
       if (showcase) {
         showcase.hidden = !browsing;
         document.getElementById('resultados').hidden = browsing;
         if (browsing) {
+          if (helpBand) helpBand.hidden = false;
           renderFilterSummary();
           document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(state); });
           pagination.innerHTML = '';
@@ -438,6 +442,7 @@
       const generic = window.MENIGAR_SEARCH.brandOptions(state.q, state);
       const genericOnly = !items.length && generic.length > 0;
       const visibleItems = genericOnly ? generic : items;
+      if (helpBand) helpBand.hidden = visibleItems.length === 0;
       const totalPages = Math.max(1, Math.ceil(visibleItems.length / pageSize));
       const requestedPage = state.page;
       state.page = Math.min(state.page, totalPages);

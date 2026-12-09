@@ -1,6 +1,5 @@
-/* MENIGAR · Garantía (26 Oct 2026). Loaded only by the warranty page, /garantias/, after style.css, and
-   built on its V4 tokens (--p-*): the Laguna title band shows the three figures a customer looks for
-   first, and the conditions below read as short blocks instead of one long legal paragraph. */
+/* MENIGAR · Garantía. Loaded only by /garantias/, after style.css, on its Cielo tokens (--p-*):
+   the title band highlights the three key figures first, and the conditions below read as short blocks. */
 
 /* The three figures, on the title band. */
 .g-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:980px;margin:32px 0 0;padding:0;list-style:none}
@@ -39,6 +38,7 @@
 .g-steps p{margin:0;color:var(--p-ink-2)}
 
 .g-aside .button{width:100%;justify-content:center}
+@media(min-width:1001px){.g-aside{position:sticky;top:92px}}
 
 /* Beside the contact card the content column is narrow until the card drops below (760px). */
 @media(max-width:1100px){.g-pair{grid-template-columns:minmax(0,1fr)}}
@@ -49,6 +49,7 @@
  .g-facts strong{flex:none;min-width:4.6em;font-size:1.625rem}
 }
 @media(max-width:700px){
+ .g-body>*+*{margin-top:16px}
  .g-pair,.g-list--cols{grid-template-columns:minmax(0,1fr)}
  .g-steps li{padding:18px 18px 18px 64px}
  .g-steps li::before{left:18px;top:18px}

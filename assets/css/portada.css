@@ -56,7 +56,7 @@
 /* Specialties: white cards with the piece, its name and the blue arrow, one row on wide screens. */
 .h-cats{padding:0 0 clamp(16px,1.8vw,22px);background:var(--h-sky)}
 .h-cat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin:0;padding:0;list-style:none}
-.h-cat{position:relative;display:flex;flex-direction:column;height:100%;padding:12px 14px 16px;border-radius:16px;background:var(--h-card);color:var(--h-ink);text-decoration:none;box-shadow:var(--h-lift);transition:transform .2s var(--p-ease),box-shadow .2s}
+.h-cat{position:relative;display:flex;flex-direction:column;height:100%;padding:12px 12px 14px;border-radius:16px;background:var(--h-card);color:var(--h-ink);text-decoration:none;box-shadow:var(--h-lift);transition:transform .2s var(--p-ease),box-shadow .2s}
 .h-cat:hover{transform:translateY(-3px);text-decoration:none;box-shadow:0 0 0 1px var(--h-line),0 22px 38px -24px rgba(4,22,55,.55)}
 .h-cat:focus-visible{outline:3px solid var(--h-action);outline-offset:3px}
 .h-cat-media{position:relative;display:block;aspect-ratio:3/2;margin-bottom:12px}
@@ -64,9 +64,9 @@
 .h-fit-contain{object-fit:contain}
 /* The display only exists as a photograph inside the car: framed like a screen inside its white card. */
 .h-cat-media .h-fit-cover{inset:6% 4%;width:92%;height:88%;object-fit:cover;border-radius:10px}
-.h-cat-name{display:block;margin-top:auto;padding-right:42px;-webkit-hyphens:auto;hyphens:auto;overflow-wrap:break-word;font-size:1.0625rem;line-height:1.2;letter-spacing:-.01em;font-weight:750}
-.h-cat-go{position:absolute;right:12px;bottom:14px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--h-blue);color:#fff;transition:background .2s}
-.h-cat-go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.h-cat-name{display:block;margin-top:auto;padding-right:32px;-webkit-hyphens:none;hyphens:none;overflow-wrap:normal;font-size:.9375rem;line-height:1.22;letter-spacing:-.02em;font-weight:750}
+.h-cat-go{position:absolute;right:10px;bottom:12px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--h-blue);color:#fff;transition:background .2s}
+.h-cat-go svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .h-cat:hover .h-cat-go{background:var(--h-action)}
 
 /* Three steps in one panel: blue number, line icon, title and a sentence, with chevrons between them. */
@@ -81,8 +81,10 @@
 .h-step h3{margin:2px 0 6px;font-size:1.125rem;line-height:1.25;letter-spacing:-.01em;font-weight:750;color:var(--h-ink)}
 .h-step p{margin:0;font-size:var(--fs-small);letter-spacing:var(--ls-small);line-height:1.5;color:var(--h-text)}
 
-@media(max-width:1100px){
+@media(max-width:1240px){
  .h-cat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .h-cat-name{font-size:1rem;padding-right:38px}
+ .h-cat-go{width:32px;height:32px;right:12px;bottom:14px}
 }
 @media(max-width:900px){
  .h-hero-grid{grid-template-columns:minmax(0,1fr)}
@@ -100,9 +102,9 @@
  .h-search-btn{min-height:54px;padding:0 16px}
  .h-lead{margin-top:14px;font-size:var(--fs-body)}
  .h-cat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- .h-cat{padding:10px 12px 14px}
- .h-cat-name{padding-right:38px;font-size:1rem}
- .h-cat-go{right:10px;bottom:12px;width:30px;height:30px}
+ .h-cat{padding:10px 12px 46px}
+ .h-cat-name{padding-right:0;font-size:.9375rem}
+ .h-cat-go{right:10px;bottom:10px;width:28px;height:28px}
  .h-step{grid-template-columns:auto minmax(0,1fr)}
  .h-step-icon{display:none}
  .h-step::before{width:40px;height:40px;font-size:1.0625rem}

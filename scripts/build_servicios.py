@@ -37,7 +37,7 @@ SPECIALTIES = [
 FEATURED = [
     ('main-171', '/assets/media/ba/ba983ebdbaaa984e-cuadro-digital-cuadros.webp', 'cover', 'Cuadro de instrumentos digital encendido'),
     ('main-13323', '/assets/media/eb/eb432f107376d95f-abs-ate-mk100-fondo.webp', 'contain', 'Tres módulos ABS ATE MK100'),
-    ('main-8674', '/assets/home/pantalla-medianav-recorte-652.webp', 'contain', 'Pantalla multimedia táctil encendida'),
+    ('main-8674', '/assets/media/85/850c1ff9de5d9fa5-int-pantalla-vw-golf-7.webp', 'cover', 'Pantalla multimedia táctil encendida en el salpicadero'),
     ('main-2834', '/assets/media/82/82d107ce2326c43f-display-seat-leon2.webp', 'cover', 'Display del cuadro de un Seat León con la información del viaje'),
     ('main-2646', '/assets/media/dc/dc5bc1f79683851a-boxer-odo.webp', 'cover', 'Cuentakilómetros con el fallo 399999 km'),
     ('main-8394', '/assets/media/02/028870dc622186ee-reparacion-cuadro-rayado.webp', 'cover', 'Pantalla TFT de un cuadro de instrumentos con arañazos'),
