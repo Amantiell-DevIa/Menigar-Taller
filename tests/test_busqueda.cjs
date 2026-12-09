@@ -176,61 +176,36 @@ function controllerFixture(mode, search = '', viewport = 1280) {
   return { element, location, document, window:fixtureContext.window };
 }
 
-test('La ficha Hyundai i30 se reconoce por sus fallos sin escribir una avería.', () => {
+test('Hyundai i30 lleva a su ficha con el vehículo elegido, sin repetir los fallos en la tarjeta.', () => {
   const view = controllerFixture('catalogue','?marca=Hyundai&modelo=i30&pieza=cuadro');
   const html = view.element('catalog-results').innerHTML;
-  assert.match(html,/href="\/reparacion-cuadro-instrumentos\/hyundai\/i30\/[?"]/);
-  assert.match(html,/<details class="result-more"><summary>Ver fallos y referencias<\/summary>/);
-  assert.match(html,/Fallo del display del cuadro de instrumentos/);
-  assert.match(html,/Fallo de vibración y parpadeos/);
-  assert.match(html,/Fallo en las agujas/);
-  assert.match(html,/modelo=i30/);
+  assert.match(html,/href="\/reparacion-cuadro-instrumentos\/hyundai\/i30\/\?[^"]*modelo=i30/);
   assert.match(html,/familia=cuadro/);
+  for (const fault of ['Fallo del display del cuadro de instrumentos','Fallo de vibración y parpadeos','Fallo en las agujas']) assert.equal(html.includes(fault),false,fault);
   assert.equal(view.element('catalog-advanced').open,false);
 });
 
-test('Seleccionar un fallo conserva su texto exacto y el contexto en una consulta editable.', () => {
-  const view = controllerFixture('catalogue','?marca=Hyundai&modelo=i30&pieza=cuadro');
-  const html = view.element('catalog-results').innerHTML;
-  const href = html.match(/<a class="result-symptom-link" href="([^"]+)"><span>Fallo del display[^<]+<\/span>/)?.[1];
-  assert.ok(href,'Cada síntoma visible permite consultar ese fallo.');
-  assert.equal(html.includes('Consultar este fallo'),false,'El texto del fallo es el enlace completo.');
-  const url = new URL(href.replace(/&amp;/g,'&'),'https://tests.example');
-  assert.equal(url.pathname,'/solicitud.html');
-  assert.equal(url.searchParams.get('tipo'),'consulta');
-  assert.equal(url.searchParams.get('pieza'),'main-1604');
-  assert.equal(url.searchParams.get('marca'),'Hyundai');
-  assert.equal(url.searchParams.get('modelo'),'i30');
-  assert.equal(url.searchParams.get('familia'),'cuadro');
-  assert.equal(url.searchParams.get('sintoma'),engine.getById('main-1604').symptoms[0]);
-});
-
-test('La tarjeta prioriza vehículo, pieza y fallo; mantiene referencias consultables.', () => {
+test('La tarjeta enseña foto, vehículo y pieza, en este orden.', () => {
   const html = controllerFixture('catalogue','?marca=Hyundai&modelo=i30&pieza=cuadro').element('catalog-results').innerHTML;
   assert.ok(html.indexOf('class="result-image"') < html.indexOf('class="result-vehicle"'));
   assert.ok(html.indexOf('class="result-vehicle"') < html.indexOf('<h3>'));
-  assert.ok(html.indexOf('<h3>') < html.indexOf('class="result-more"'));
-  assert.ok(html.indexOf('class="result-more"') < html.indexOf('class="result-symptoms"'));
-  assert.ok(html.indexOf('class="result-symptoms"') < html.indexOf('class="result-actions"'));
-  assert.equal((html.match(/class="result-symptom-link"/g) || []).length,3);
-  assert.match(html,/<div class="result-references"><strong>Referencias<\/strong>/);
-  assert.equal(html.includes('<details class="result-more" open'),false,'Los detalles empiezan cerrados.');
-  assert.match(html,/Ver todas las referencias/);
 });
 
-test('Cada tarjeta enseña solo la pieza y dos acciones; el resto se abre si el cliente lo pide.', () => {
-  // 9 Dec 2026: the team found the cards too full (faults, references and fillers on every card).
-  const html = controllerFixture('catalogue','?marca=Hyundai&pieza=cuadro').element('catalog-results').innerHTML;
-  const cards = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/g) || [];
-  assert.ok(cards.length > 1);
-  assert.equal(html.includes('Revisa esta ficha y compárala con tu pieza'),false);
-  assert.equal(html.includes('¿Te ocurre alguno de estos fallos?'),false);
-  assert.equal(html.includes('Ver pieza y todos los detalles'),false);
-  for (const card of cards.filter(value => !value.includes('result-card--variants'))) {
-    const outside = card.replace(/<details class="result-more">[\s\S]*?<\/details>/,'');
-    for (const folded of ['result-symptoms','result-references','result-models']) assert.equal(outside.includes(folded),false,folded);
-    assert.match(card,/<a class="result-detail-link" href="[^"]+">Ver ficha<\/a><a class="result-consult-link"/);
+test('Cada tarjeta es un solo enlace a su ficha: sin fallos, referencias ni botón de consulta repetidos.', () => {
+  // 9 Dec 2026, the user: the ficha already holds the faults, references and the consultation; repeating them
+  // on the card only adds exits and noise.
+  for (const search of ['?marca=Hyundai&pieza=cuadro','?pieza=cuadro','?q=94003-07010','?q=cuadro%20bmw']) {
+    const html = controllerFixture('catalogue',search).element('catalog-results').innerHTML;
+    const cards = (html.match(/<article\b[^>]*>[\s\S]*?<\/article>/g) || []).filter(value => !value.includes('result-card--variants'));
+    assert.ok(cards.length > 0,search);
+    for (const card of cards) {
+      assert.equal((card.match(/<a\b/g) || []).length,1,'Un único enlace por tarjeta.');
+      assert.match(card,/<h3><a href="\/[^"]+">/);
+      for (const extra of ['solicitud.html','result-symptoms','result-references','result-models','result-actions','result-more','<details','Revisa esta ficha','Servicio relacionado']) assert.equal(card.includes(extra),false,extra);
+    }
   }
+  // A matched reference still says why the card is there.
+  assert.match(controllerFixture('catalogue','?q=94003-07010').element('catalog-results').innerHTML,/result-match[^>]*><strong>Referencia coincidente<\/strong><br>94003-07010/);
 });
 
 test('En móvil se resume la búsqueda y Cambiar recupera los filtros; en escritorio quedan visibles.', () => {
@@ -262,10 +237,7 @@ test('Los servicios genéricos no se cuentan como coincidencias del modelo.', ()
   else { assert.match(view.element('results-guidance').textContent,/No hay una ficha específica/); }
   assert.equal(view.element('catalog-model').value,'Modelo no documentado','La consulta conserva el modelo del cliente.');
   assert.match(view.element('catalog-results').innerHTML,/modelo=Modelo\+no\+documentado/);
-  if (generic.length) {
-    assert.match(view.element('catalog-results').innerHTML,/Consulta las variantes de este servicio/);
-    assert.match(view.element('catalog-results').innerHTML,/tipo=consulta/);
-  }
+  if (generic.length) assert.match(view.element('catalog-results').innerHTML,/Consulta si sirve para tu modelo/);
 });
 
 test('Una página general permite consultar variantes sin afirmar una coincidencia de modelo.', () => {
@@ -284,7 +256,8 @@ test('Una referencia opcional abre su filtro y se puede retirar sin perder el ve
   view.document.events.get('click')({target:{closest(selector) { return selector === '[data-remove-filter]' ? chip : null; }}});
   const params = new URLSearchParams(view.location.search);
   assert.equal(params.has('q'),false); assert.equal(params.get('modelo'),'i30'); assert.equal(params.get('pieza'),'cuadro');
-  assert.match(view.element('catalog-results').innerHTML,/Fallo en las agujas/);
+  assert.match(view.element('catalog-results').innerHTML,/\/reparacion-cuadro-instrumentos\/hyundai\/i30\//);
+  assert.equal(view.element('catalog-results').innerHTML.includes('94003-2L410'),false,'La búsqueda retirada no viaja a la ficha.');
 });
 
 test('El historial y la paginación conservan filtros y la página visible.', () => {
@@ -298,7 +271,7 @@ test('El historial y la paginación conservan filtros y la página visible.', ()
   view.location.search = '?marca=Hyundai&modelo=i30&pieza=display';
   view.window.events.get('popstate')();
   assert.equal(view.element('catalog-model').value,'i30');
-  assert.match(view.element('catalog-results').innerHTML,/\/reparacion-displays\/reparacion-display-hyundai\/#modelo-i30/);
+  assert.match(view.element('catalog-results').innerHTML,/\/reparacion-displays\/reparacion-display-hyundai\/\?[^"#]*modelo=i30[^"#]*#modelo-i30"/);
 });
 
 test('Audi sin ficha específica muestra una consulta como alternativa principal y conserva el modelo.', () => {
@@ -311,8 +284,7 @@ test('Audi sin ficha específica muestra una consulta como alternativa principal
   assert.equal(view.element('catalog-related-brand').hidden,true);
   const related = view.element('catalog-results').innerHTML;
   assert.match(related,/main-2303/);
-  assert.match(related,/Consulta las variantes de este servicio/);
-  assert.match(related,/tipo=consulta/);
+  assert.match(related,/Consulta si sirve para tu modelo/);
   assert.match(related,/modelo=Mi\+modelo/);
   assert.match(related,/familia=display/);
 });
@@ -331,23 +303,21 @@ test('BMW permite elegir aliases documentados y excluye componentes que no son m
 test('El alias BMW abre su grupo original y conserva el modelo elegido en la consulta.', () => {
   const view = controllerFixture('catalogue','?marca=BMW&modelo=X1%20E84&pieza=display');
   const html = view.element('catalog-results').innerHTML;
-  assert.match(html,/\/reparacion-displays\/reparacion-display-bmw\/#modelo-serie-1-e81-e87-y-x1-e84/);
+  assert.match(html,/\/reparacion-displays\/reparacion-display-bmw\/\?[^"#]*modelo=X1\+E84[^"#]*#modelo-serie-1-e81-e87-y-x1-e84"/);
   assert.match(html,/modelo=X1\+E84/);
   assert.match(html,/familia=display/);
-  assert.match(html,/Información para este modelo/);
 });
 
 test('Los fallos generales BMW no se atribuyen a un grupo que no los documenta.', () => {
   const record = engine.getById('main-2321');
   assert.ok(record.symptoms.length > 0,'La ficha general sí contiene fallos publicados.');
   const selected = controllerFixture('catalogue','?marca=BMW&modelo=X1%20E84&pieza=display').element('catalog-results').innerHTML;
-  const card = selected.match(/<article[^>]*>[\s\S]*?main-2321[\s\S]*?<\/article>/)?.[0];
+  const card = selected.match(/<article[^>]*data-uid="main-2321"[^>]*>[\s\S]*?<\/article>/)?.[0];
   assert.ok(card);
   assert.equal(card.includes('result-symptoms'),false);
   for (const symptom of record.symptoms) assert.equal(card.includes(symptom),false,symptom);
   const general = controllerFixture('catalogue','?marca=BMW&pieza=display').element('catalog-results').innerHTML;
-  assert.match(general,/result-symptom-link/);
-  assert.match(general,/sintoma=Fallos/);
+  assert.equal(general.includes('sintoma='),false,'Las tarjetas no repiten los fallos; están en la ficha.');
 });
 
 test('El catálogo limita piezas por marca y conserva una pieza válida recibida en el enlace.', () => {
@@ -371,7 +341,7 @@ test('Los modelos combinados BMW se sustituyen por sus aliases al elegir, pero s
   assert.equal(engine.vehicleMatch(engine.getById('main-2321'),'BMW',combined),'documented');
   const view = controllerFixture('catalogue','?marca=BMW&modelo=' + encodeURIComponent(combined) + '&pieza=display');
   assert.equal(view.element('catalog-model').value,combined);
-  assert.match(view.element('catalog-results').innerHTML,/\/reparacion-displays\/reparacion-display-bmw\/#modelo-serie-1-e81-e87-y-x1-e84/);
+  assert.match(view.element('catalog-results').innerHTML,/\/reparacion-displays\/reparacion-display-bmw\/\?[^"#]*#modelo-serie-1-e81-e87-y-x1-e84"/);
   assert.match(view.element('catalog-results').innerHTML,/modelo=Serie\+1\+E81%2FE87\+y\+X1\+E84/);
 });
 
@@ -405,7 +375,6 @@ test('La página general BMW se ofrece para revisar variantes de Serie 1 sin con
   const html = view.element('catalog-results').innerHTML;
   assert.match(html,/main-2321/); assert.match(html,/Consulta si sirve para tu modelo/);
   assert.match(html,/modelo=Serie\+1/);
-  assert.match(html,/result-models/,'La página general permite revisar sus variantes.');
   assert.equal(html.includes('result-image'),false,'No se usa la foto de otro grupo como si fuera Serie 1.');
 });
 
@@ -420,9 +389,6 @@ test('La presentación no convierte un título ni un párrafo de marketing en fa
   assert.equal(card.includes('result-symptoms'),false);
   assert.equal(card.includes('Consultar este fallo'),false);
   assert.equal(card.includes('En Menigar ponemos a tu alcance'),false);
-  const documented = controllerFixture('catalogue','?marca=Hyundai&modelo=i30&pieza=cuadro').element('catalog-results').innerHTML;
-  assert.match(documented,/Fallo en las agujas de los indicadores analógicos/);
-  assert.match(documented,/result-symptom-link/);
 });
 
 test('Una página fuera del rango se corrige también en la URL sin perder los filtros.', () => {
@@ -433,17 +399,20 @@ test('Una página fuera del rango se corrige también en la URL sin perder los f
   assert.match(view.element('results-count').textContent,/Mostrando 1/);
 });
 
-function firstConsultation(query, className = 'result-consult-link') {
+// The first card's link to its ficha: it carries what the visitor typed, for the ficha's own consultation.
+function firstConsultation(query) {
   const html = controllerFixture('catalogue','?q='+encodeURIComponent(query)).element('catalog-results').innerHTML;
-  const href = html.match(new RegExp('class="'+className+'" href="([^"]+)"'))?.[1];
-  assert.ok(href, 'Debe existir una consulta para '+query);
-  return new URL(href.replace(/&amp;/g,'&'),'https://tests.example');
+  const card = html.match(/<article\b[^>]*data-uid="([^"]+)"[^>]*>[\s\S]*?<h3><a href="([^"]+)"/);
+  assert.ok(card, 'Debe existir una ficha para '+query);
+  const url = new URL(card[2].replace(/&amp;/g,'&'),'https://tests.example');
+  url.uid = card[1];
+  return url;
 }
 
 test('Una referencia exacta se traslada al formulario sin perder el texto del visitante.', () => {
   for (const query of ['94003-07010','94003 07010','9400307010']) {
     const url = firstConsultation(query);
-    assert.equal(url.searchParams.get('pieza'),'main-13285');
+    assert.equal(url.uid,'main-13285'); assert.equal(url.pathname,engine.getById('main-13285').localPath);
     assert.equal(url.searchParams.get('referencia'),query);
     assert.equal(url.searchParams.get('consulta'),query);
     assert.equal(url.searchParams.has('codigo'),false);
@@ -452,7 +421,7 @@ test('Una referencia exacta se traslada al formulario sin perder el texto del vi
 
 test('Un código de avería exacto se copia al campo de diagnosis, nunca al de referencia.', () => {
   const url = firstConsultation('C2200');
-  assert.equal(url.searchParams.get('pieza'),'abs-3543');
+  assert.equal(url.uid,'abs-3543');
   assert.equal(url.searchParams.get('codigo'),'C2200');
   assert.equal(url.searchParams.get('consulta'),'C2200');
   assert.equal(url.searchParams.has('referencia'),false);
@@ -474,13 +443,6 @@ test('Un código parcial y una descripción libre no rellenan campos técnicos.'
   }
 });
 
-test('Elegir un síntoma también mantiene la referencia exacta y su contexto.', () => {
-  const url = firstConsultation('94003-07010','result-symptom-link');
-  assert.equal(url.searchParams.get('referencia'),'94003-07010');
-  assert.equal(url.searchParams.get('consulta'),'94003-07010');
-  assert.ok(url.searchParams.get('sintoma'));
-});
-
 test('Mazda 3 muestra sus variantes documentadas de display sin ofrecer Mazda 5 ni 6 como equivalentes.', () => {
   const results = engine.search('', {brand:'Mazda', model:'3', component:'display'});
   const match = results.find(item => item.record.uid === 'main-2942');
@@ -495,15 +457,15 @@ test('Mazda 3 muestra sus variantes documentadas de display sin ofrecer Mazda 5 
   assert.equal(view.element('results-guidance').textContent.includes('No hay una ficha'),false);
   assert.match(html,/result-card--variants/);
   assert.equal((html.match(/class="result-variant"/g) || []).length,2);
-  assert.match(html,/<h4>Mazda 3 BK<\/h4>/);
-  assert.match(html,/<h4>Mazda 3 BM<\/h4>/);
+  assert.match(html,/<h4><a href="[^"]+">Mazda 3 BK<\/a><\/h4>/);
+  assert.match(html,/<h4><a href="[^"]+">Mazda 3 BM<\/a><\/h4>/);
   assert.equal(html.includes('Mazda 5'),false);
   assert.equal(html.includes('Mazda 6'),false);
   for (const group of groups) {
     const image = group.blocks.flatMap(block => block.images || [])[0];
     assert.ok(html.includes(image.src),'La foto corresponde al grupo '+group.model);
-    const url = new URL('/reparacion-displays/reparacion-display-mazda/?marca=Mazda&modelo='+encodeURIComponent(group.model)+'#'+group.anchor,'https://tests.example');
-    assert.ok(html.includes(url.searchParams.toString()+'#'+group.anchor));
+    const model = new URLSearchParams({modelo:group.model}).toString();
+    assert.ok(html.includes('/reparacion-displays/reparacion-display-mazda/?marca=Mazda&amp;'+model+'&amp;familia=display#'+group.anchor),group.model);
   }
 });
 
@@ -529,15 +491,15 @@ test('La relación piloto conserva los identificadores y apartados de la extracc
   assert.equal(engine.familyGroupsFor(stale,'3').length,0,'Un apartado cambiado exige revisar el mapa; no se adivina.');
 });
 
-test('Elegir una variante Mazda conserva la versión elegida y permite consultar con contexto.', () => {
+test('Elegir una variante Mazda lleva a esa versión con su propio modelo y el contexto de la búsqueda.', () => {
   const html = controllerFixture('catalogue','?marca=Mazda&modelo=3&pieza=display').element('catalog-results').innerHTML;
-  const href = html.match(/class="result-consult-link" href="([^"]+)">Consultar mi Mazda 3 BM/)?.[1];
+  const href = html.match(/<h4><a href="([^"]+)">Mazda 3 BM<\/a><\/h4>/)?.[1];
   assert.ok(href);
   const url = new URL(href.replace(/&amp;/g,'&'),'https://tests.example');
-  assert.equal(url.searchParams.get('tipo'),'consulta');
-  assert.equal(url.searchParams.get('pieza'),'main-2942');
-  assert.equal(url.searchParams.get('modelo'),'3 BM');
+  assert.equal(url.pathname,engine.getById('main-2942').localPath);
+  assert.equal(url.searchParams.get('modelo'),'3 BM','La versión elegida manda sobre el modelo general buscado.');
   assert.equal(url.searchParams.get('familia'),'display');
+  assert.equal(html.includes('solicitud.html'),false);
 });
 
 test('Cambiar marca, modelo o pieza conserva el texto escrito y no amplía la búsqueda silenciosamente.', () => {
@@ -568,7 +530,7 @@ test('Un DTC o texto libre se presenta como búsqueda y no se etiqueta como refe
   for (const query of ['C2200','burbujas']) {
     const view = controllerFixture('catalogue','?q='+encodeURIComponent(query),390);
     assert.match(view.element('results-title').textContent,/Resultados de tu búsqueda/);
-    assert.equal(view.element('catalog-selection-text').textContent,'Tu búsqueda: '+query);
+    assert.equal(view.element('catalog-selection-text').textContent,query,'La etiqueta «Tu búsqueda» ya está encima; no se repite.');
     assert.match(view.element('active-filters').innerHTML,/Tu búsqueda:/);
     assert.equal(view.element('active-filters').innerHTML.includes('Referencia:'),false);
   }
@@ -592,8 +554,8 @@ function detailFixture(uid, search) {
   const source = new DetailNode({repairUid:uid,repairBrand:record.brand});
   source.querySelectorAll = selector => selector.startsWith('.repair-variant') ? sections : index;
   const status = new DetailNode(); status.hidden = true;
-  const consultation = {getAttribute() {return '/solicitud.html?pieza='+uid;}};
-  const document = {querySelector(selector) {return selector === '.repair-source[data-repair-uid]' ? source : null;},querySelectorAll(selector) {return selector.startsWith('.contact-card') ? [consultation] : [];},getElementById(id) {return id === 'repair-model-context' ? status : null;}};
+  const consultation = {href:'/solicitud.html?pieza='+uid+'&tipo=consulta',getAttribute() {return this.href;}};
+  const document = {querySelector(selector) {return selector === '.repair-source[data-repair-uid]' ? source : null;},querySelectorAll(selector) {return selector.startsWith('.contact-card') || selector === 'a[href^="/solicitud.html"]' ? [consultation] : [];},getElementById(id) {return id === 'repair-model-context' ? status : null;}};
   // Deliberately load no catalogue: real detail pages only load app.js.
   const detailContext = {window:{},document,location:{hostname:'tests.example',pathname:record.localPath,search,origin:'https://tests.example'},console,Intl,URL,URLSearchParams,Map,Set,Date};
   vm.createContext(detailContext);
@@ -645,6 +607,26 @@ test('Cambiar de variante desde el índice sustituye el contexto anterior, tambi
     assert.equal(new URL(next.consultation.href,'https://tests.example').searchParams.get('modelo'),targetModel);
     assert.ok(next.sections.every(section => !section.hidden),'Cambiar selección conserva las demás secciones legibles.');
   }
+});
+
+test('La ficha pasa a su botón de consulta lo que el cliente buscó, sin pisar lo que el botón ya indica.', () => {
+  const view = detailFixture('main-2942','?marca=Mazda&modelo=Mi%20Mazda&familia=display&consulta=GHP9&referencia=GHP9-66');
+  const url = new URL(view.consultation.href,'https://tests.example');
+  assert.equal(url.searchParams.get('pieza'),'main-2942');
+  assert.equal(url.searchParams.get('tipo'),'consulta');
+  assert.equal(url.searchParams.get('marca'),'Mazda');
+  assert.equal(url.searchParams.get('modelo'),'Mi Mazda');
+  assert.equal(url.searchParams.get('familia'),'display');
+  assert.equal(url.searchParams.get('consulta'),'GHP9');
+  assert.equal(url.searchParams.get('referencia'),'GHP9-66');
+  const chosen = detailFixture('main-2942','?marca=Mazda&modelo=3%20BM&consulta=GHP9');
+  assert.equal(new URL(chosen.consultation.href,'https://tests.example').searchParams.get('modelo'),'3 BM');
+  const other = new URL(detailFixture('main-2942','?marca=BMW&modelo=3&consulta=GHP9').consultation.href,'https://tests.example');
+  assert.equal(other.searchParams.has('marca'),false,'Otra marca no se pasa como si fuera la de esta ficha.');
+  assert.equal(other.searchParams.has('modelo'),false);
+  assert.equal(other.searchParams.get('consulta'),'GHP9');
+  const plain = detailFixture('main-2942','');
+  assert.equal(plain.consultation.href,'/solicitud.html?pieza=main-2942&tipo=consulta','Sin búsqueda, el botón queda como está.');
 });
 
 test('El índice genera un destino coherente para cada variante aunque se entre sin parámetros.', () => {

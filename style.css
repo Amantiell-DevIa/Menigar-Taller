@@ -679,20 +679,16 @@ input[type=search]:placeholder-shown::-webkit-search-cancel-button{display:none}
 .result-actions a.result-consult-link,.result-variant-actions a:last-child,.result-models a{background:transparent;border-color:var(--p-line-strong);color:var(--action)}
 .result-actions a.result-consult-link:hover,.result-variant-actions a:last-child:hover,.result-models a:hover{background:#fff;border-color:var(--p-ink);text-decoration:none}
 .result-variant{background:#fff;border-color:var(--p-line)}
-/* 9 Dec 2026: faults, models and references stay folded until the visitor asks for them.
-   Opening one card does not stretch its neighbours. */
-.results-grid{align-items:start}
-.result-more{margin:2px 0 4px}
-.result-more>summary{position:relative;display:flex;align-items:center;min-height:44px;padding:8px 32px 8px 0;cursor:pointer;list-style:none;color:var(--action);font-size:var(--fs-small);letter-spacing:var(--ls-small);font-weight:650}
-.result-more>summary::-webkit-details-marker{display:none}
-.result-more>summary::after{content:"+";position:absolute;right:4px;font-size:var(--fs-lead);font-weight:400;line-height:1;color:var(--p-ink-3)}
-.result-more[open]>summary::after{content:"−"}
-.result-more>summary:hover{text-decoration:underline;text-underline-offset:4px}
-.result-more .result-symptoms{border-top:0;padding-top:0;margin:2px 0 12px}
-.result-more .result-symptoms p{margin:0 0 8px;color:var(--p-ink-2)}
-.result-more .result-models{margin:0 0 12px}
-.result-more .result-references{margin:0 0 8px}
-.result-more .result-references>strong{display:block;margin-bottom:4px;font-size:var(--fs-caption);letter-spacing:var(--ls-caption);color:var(--p-ink)}
+/* 9 Dec 2026: a card names the piece and opens its ficha; the whole card is that one link. The ficha holds
+   the faults, references, models and the consultation. */
+.result-card--link,.result-variant{position:relative}
+.result-card--link h3 a::after,.result-variant h4 a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.result-card--link:hover h3 a,.result-variant:hover h4 a{text-decoration:underline;text-underline-offset:4px}
+.result-card--link:has(h3 a:focus-visible),.result-variant:has(h4 a:focus-visible){box-shadow:0 0 0 3px rgba(0,102,219,.35)}
+.result-card--link .result-image{margin-bottom:13px}
+.result-card--link h3{margin-bottom:0}
+.result-card--link .result-match{margin:12px 0 0}
+.result-variant h4 a{color:inherit}
 .pagination a,.pagination span{min-width:44px;min-height:44px;border-color:var(--p-line-strong);border-radius:var(--r-pill);background:var(--p-card);color:var(--p-ink)}
 .pagination .pagination-dots{background:none}
 .catalog-bottom-help{padding:32px;background:var(--p-night-glow),var(--p-night-2);border:0;color:var(--p-on-dark-1)}

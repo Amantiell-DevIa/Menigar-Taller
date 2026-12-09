@@ -108,16 +108,6 @@
     const anchor = group?.anchor || (group?.model ? 'modelo-' + normalize(group.model).replace(/ /g, '-') : '');
     return /^[a-z0-9][a-z0-9_-]*$/i.test(anchor) ? '#' + anchor : '';
   };
-  const selectableSymptoms = (record, group) => {
-    const candidates = group ? (group.symptoms || []).concat(...(group.blocks || []).map(block => block.symptoms || [])) : (record.symptoms || []);
-    return [...new Set(candidates.filter(value => {
-      const text = normalize(value);
-      if (!text || text === normalize(record.title) || /:\s*$/.test(value)) return false;
-      if (/^(reparacion|reparaciones|reparamos|servicio|servicios|especialistas|somos capaces|en menigar|menigar|ponemos a tu alcance|contamos con|nuestro equipo|los codigos de error|los fallos mas frecuentes|las averias mas frecuentes)\b/.test(text)) return false;
-      if (/\b(equipo de profesionales|profesionales y expertos|ponemos a tu alcance|consultanos|solicita un presupuesto|ofrecemos|anos de experiencia|capaces de reparar|reparaciones frecuentes)\b/.test(text)) return false;
-      return /\b(fallos?|fallas?|error(?:es)?|averias?|averiad[oa]s?|defectuos[oa]s?|intermitentes?|apagad[oa]s?|parpade[ao]s?|parpadea|vibracion|vibra|borros[oa]s?|ilegibles?|rayas?|lineas?|pixel(?:es)?|burbujas?|presion|bloquead[oa]s?|congelad[oa]s?|ruidos?|sin comunicacion|sin iluminacion|en blanco|pantalla negra)\b/.test(text) || /\bno\b.{0,35}\b(funciona|enciende|arranca|responde|comunica|apaga|muestra|hay|frenan|frena|acumula|reduce|detecta|lee|se ve|se escucha)\b/.test(text);
-    }))];
-  };
   const options = (select, entries, placeholder, selected = '') => {
     if (!select) return;
     select.replaceChildren(new Option(placeholder, ''));
@@ -161,6 +151,16 @@
     copyQueryContext(params, state, uid, ranking);
     if (symptom) params.set('sintoma', symptom);
     return '/solicitud.html?' + params.toString();
+  };
+  // The visitor's search (vehicle, piece family, typed words) travels with the link to a ficha, so the ficha's
+  // own «Consultar» keeps it. What the link already names (a variant's own model) is never replaced.
+  const withContext = (href, params) => {
+    const [path, hash = ''] = href.split('#');
+    const [base, query = ''] = path.split('?');
+    const merged = new URLSearchParams(query);
+    params.forEach((value, key) => { if (!merged.has(key)) merged.set(key, value); });
+    const text = merged.toString();
+    return base + (text ? '?' + text : '') + (hash ? '#' + hash : '');
   };
 
   function setupNavigation() {
@@ -356,7 +356,8 @@
     const mobileFilters = () => matchMedia('(max-width: 760px)').matches;
     const renderFilterSummary = () => {
       if (!filterPanel || !selection || !selectionText || !editSelection) return;
-      const values = [state.brand, state.model, familyByKey.get(state.component)?.name, state.q && 'Tu búsqueda: ' + state.q].filter(Boolean);
+      // The summary already sits under the label «Tu búsqueda», so the typed words go in as they are.
+      const values = [state.brand, state.model, familyByKey.get(state.component)?.name, state.q].filter(Boolean);
       const collapsed = mobileFilters() && values.length > 0 && !filtersExpanded;
       selectionText.textContent = values.join(' · ');
       selection.hidden = !collapsed;
@@ -395,38 +396,28 @@
       const familyGroups = item.vehicleMatch === 'model-family' ? familyGroupsFor(record, state.model) : [];
       const vehicle = [record.brand, selectedModel].filter(Boolean).join(' · ');
       const detailUrl = safeLocal(record.localPath) + (familyGroups.length ? '?' + new URLSearchParams({marca:record.brand, modelo:state.model}).toString() : '') + modelAnchor(group);
-      const matchText = isGeneric ? 'Consulta si sirve para tu modelo' : item.match || (item.vehicleMatch === 'model-family' ? 'Versiones documentadas de este modelo' : item.vehicleMatch === 'documented' ? 'Información para este modelo' : '');
+      // 9 Dec 2026, the user: the card only names the piece and opens its ficha. Faults, references, models and
+      // the consultation already live in the ficha, so repeating them here only adds exits and noise.
+      // A note stays only when it explains why the card is listed: what the search matched, or a general ficha.
+      const context = new URLSearchParams();
+      if (state.brand) context.set('marca', state.brand);
+      if (state.model) context.set('modelo', state.model);
+      if (state.component) context.set('familia', state.component);
+      copyQueryContext(context, state, record.uid, item);
+      // A plain word match («Servicio relacionado») says nothing the title does not; only a matched reference or
+      // fault code, or a general ficha, earns a note.
+      const matchText = isGeneric ? 'Consulta si sirve para tu modelo' : item.matchValue ? item.match : '';
       const match = matchText ? '<div class="result-match"><strong>' + escape(matchText) + '</strong>' + (item.matchValue ? '<br>' + escape(item.matchValue) : '') + '</div>' : '';
-      // The list is taken from this service or the selected model group, never another model.
-      const distinctSymptoms = familyGroups.length ? [] : selectableSymptoms(record, group);
-      const symptomHtml = distinctSymptoms.length ? '<div class="result-symptoms"><p>Elige el tuyo para consultarlo.</p><ul>' + distinctSymptoms.slice(0, 3).map(symptom => '<li><a class="result-symptom-link" href="' + escape(consultUrl(state, record.uid, symptom, item)) + '"><span>' + escape(symptom) + '</span><span aria-hidden="true">→</span></a></li>').join('') + '</ul>' + (distinctSymptoms.length > 3 ? '<a class="result-all-faults" href="' + detailUrl + '">Ver todos los fallos de esta ficha →</a>' : '') + '</div>' : '';
       const groupImages = group ? (group.blocks || []).flatMap(block => block.images || []) : state.model && modelGroupsFor(record).length ? [] : (record.gallery || []);
       const photo = groupImages.find(image => /^\/assets\/[a-z0-9_./-]+$/i.test(image.src || ''));
-      const imageHtml = photo ? '<a class="result-image" href="' + detailUrl + '"><img src="' + escape(photo.src) + '" alt="' + escape(photo.alt || 'Fotografía publicada en esta ficha de reparación') + '" width="640" height="480" loading="lazy" decoding="async"></a>' : '';
-      const groups = !familyGroups.length && (!state.model || isGeneric) ? modelGroupsFor(record) : [];
-      const modelLinks = groups.slice(0, 4).map(value => '<a href="' + safeLocal(record.localPath) + modelAnchor(value) + '">' + escape(value.model) + '</a>').join('');
-      const modelsHtml = modelLinks ? '<div class="result-models"><strong>Elige tu modelo</strong><div>' + modelLinks + '</div>' + (groups.length > 4 ? '<a href="' + safeLocal(record.localPath) + '">Ver todos los modelos →</a>' : '') + '</div>' : '';
+      const imageHtml = photo ? '<div class="result-image"><img src="' + escape(photo.src) + '" alt="' + escape(photo.alt || 'Fotografía publicada en esta ficha de reparación') + '" width="640" height="480" loading="lazy" decoding="async"></div>' : '';
       const familyVariants = familyGroups.length ? '<div class="result-variants">' + familyGroups.map(variant => {
-        const variantParams = new URLSearchParams({marca:record.brand, modelo:variant.model});
-        const variantUrl = safeLocal(record.localPath) + '?' + variantParams.toString() + modelAnchor(variant);
+        const variantUrl = safeLocal(record.localPath) + '?' + new URLSearchParams({marca:record.brand, modelo:variant.model}).toString() + modelAnchor(variant);
         const image = (variant.blocks || []).flatMap(block => block.images || []).find(value => /^\/assets\/[a-z0-9_./-]+$/i.test(value.src || ''));
-        const imageHtml = image ? '<a class="result-variant-media" href="' + variantUrl + '"><img src="' + escape(image.src) + '" alt="' + escape(image.alt || ('Pieza publicada para ' + record.brand + ' ' + variant.model)) + '" width="640" height="480" loading="lazy" decoding="async"></a>' : '';
-        return '<section class="result-variant">' + imageHtml + '<div class="result-variant-body"><h4>' + escape(record.brand + ' ' + variant.model) + '</h4><div class="result-variant-actions"><a class="result-detail-link" href="' + variantUrl + '">Ver esta versión →</a><a class="result-consult-link" href="' + escape(consultUrl({...state, model:variant.model}, record.uid, '', item)) + '">Consultar mi ' + escape(record.brand + ' ' + variant.model) + ' →</a></div></div></section>';
+        const variantImage = image ? '<div class="result-variant-media"><img src="' + escape(image.src) + '" alt="' + escape(image.alt || ('Pieza publicada para ' + record.brand + ' ' + variant.model)) + '" width="640" height="480" loading="lazy" decoding="async"></div>' : '';
+        return '<section class="result-variant">' + variantImage + '<div class="result-variant-body"><h4><a href="' + escape(withContext(variantUrl, context)) + '">' + escape(record.brand + ' ' + variant.model) + '</a></h4></div></section>';
       }).join('') + '</div>' : '';
-      const references = !isGeneric && !familyGroups.length ? (record.referenceGroups?.length ? record.referenceGroups.map(value => value.display) : (record.references || [])) : [];
-      const refs = references.length ? '<div class="result-references"><strong>Referencias</strong><div>' + references.slice(0, 3).map(reference => '<span>' + escape(reference) + '</span>').join('') + '</div>' + (references.length > 3 ? '<a href="' + detailUrl + '">Ver todas las referencias →</a>' : '') + '</div>' : '';
-      // 9 Dec 2026, the team: a card shows what the piece is; faults, models and references open only on request.
-      const moreParts = [distinctSymptoms.length && 'fallos', modelsHtml && 'modelos', references.length && 'referencias'].filter(Boolean);
-      const moreLabel = 'Ver ' + (moreParts.length > 1 ? moreParts.slice(0, -1).join(', ') + ' y ' + moreParts[moreParts.length - 1] : moreParts[0]);
-      const moreHtml = moreParts.length ? '<details class="result-more"><summary>' + moreLabel + '</summary>' + symptomHtml + modelsHtml + refs + '</details>' : '';
-      const requestParams = new URLSearchParams({ tipo: 'consulta', pieza: record.uid });
-      if (isGeneric) requestParams.set('tipo', 'consulta');
-      if (state.brand) requestParams.set('marca', state.brand);
-      if (state.model) requestParams.set('modelo', state.model);
-      if (state.component) requestParams.set('familia', state.component);
-      copyQueryContext(requestParams, state, record.uid, item);
-      const description = isGeneric && !familyGroups.length ? 'Consulta las variantes de este servicio para saber si corresponde a tu pieza.' : '';
-      return '<article class="result-card' + (familyGroups.length ? ' result-card--variants' : '') + (isGeneric ? ' result-card--generic' : '') + '">' + imageHtml + '<div class="result-meta">' + (vehicle ? '<span class="result-vehicle">' + escape(vehicle) + '</span>' : '') + '<span class="result-family">' + escape(family) + '</span></div><h3><a href="' + detailUrl + '">' + escape(publicTitle) + '</a></h3>' + match + (description ? '<p>' + escape(description) + '</p>' : '') + familyVariants + moreHtml + '<div class="result-actions"><a class="result-detail-link" href="' + detailUrl + '">Ver ficha</a><a class="result-consult-link" href="/solicitud.html?' + requestParams.toString() + '">' + (isGeneric ? 'Consultar mi pieza' : 'Consultar esta pieza') + ' →</a></div></article>';
+      return '<article class="result-card' + (familyGroups.length ? ' result-card--variants' : ' result-card--link') + (isGeneric ? ' result-card--generic' : '') + '" data-uid="' + escape(record.uid) + '">' + imageHtml + '<div class="result-meta">' + (vehicle ? '<span class="result-vehicle">' + escape(vehicle) + '</span>' : '') + '<span class="result-family">' + escape(family) + '</span></div><h3><a href="' + escape(withContext(detailUrl, context)) + '">' + escape(publicTitle) + '</a></h3>' + match + familyVariants + '</article>';
     };
     const render = () => {
       // Without a search or a filter the page shows its specialties and featured services, not
@@ -455,7 +446,7 @@
       resultCount.textContent = visibleItems.length ? visibleItems.length.toLocaleString('es-ES') + (genericOnly ? (visibleItems.length === 1 ? ' servicio para consultar' : ' servicios para consultar') : (visibleItems.length === 1 ? ' opción' : ' opciones')) + ' · Mostrando ' + (start + 1) + '–' + Math.min(start + pageSize, visibleItems.length) : state.q ? 'No encontramos coincidencias con tu búsqueda y los filtros elegidos.' : 'No tenemos una ficha para esta combinación de vehículo y pieza.';
       const title = document.getElementById('results-title');
       title.textContent = genericOnly ? 'Servicios de ' + state.brand + ' para consultar' : state.q ? 'Resultados de tu búsqueda' : [familyByKey.get(state.component)?.name, state.brand, state.model].filter(Boolean).join(' · ') || 'Piezas que reparamos';
-      if (resultGuidance) resultGuidance.textContent = items.some(item => item.vehicleMatch === 'model-family') ? 'Tenemos información para estas versiones del ' + [state.brand, state.model].filter(Boolean).join(' ') + '. Revisa la información de cada versión o envíanos una imagen de tu pieza si no sabes cuál es.' : genericOnly ? 'No hay una ficha específica para ' + state.model + '. Puedes revisar la información de la marca y preguntarnos por tu pieza; estas opciones no confirman que corresponda a tu modelo.' : items.length ? 'Compara los fallos, las fotos y los modelos de cada opción. No necesitas saber el nombre técnico de la avería.' : 'Podemos ayudarte aunque tu pieza no aparezca aquí. Cuéntanos qué ocurre y adjunta una foto.';
+      if (resultGuidance) resultGuidance.textContent = items.some(item => item.vehicleMatch === 'model-family') ? 'Tenemos información para estas versiones del ' + [state.brand, state.model].filter(Boolean).join(' ') + '. Revisa la información de cada versión o envíanos una imagen de tu pieza si no sabes cuál es.' : genericOnly ? 'No hay una ficha específica para ' + state.model + '. Puedes revisar la información de la marca y preguntarnos por tu pieza; estas opciones no confirman que corresponda a tu modelo.' : items.length ? 'Elige tu pieza por la foto y el modelo. Dentro verás los fallos que reparamos y podrás consultarnos.' : 'Podemos ayudarte aunque tu pieza no aparezca aquí. Cuéntanos qué ocurre y adjunta una foto.';
       const chips = [['q', state.q ? 'Tu búsqueda: ' + state.q : ''], ['brand', state.brand], ['model', state.model], ['component', familyByKey.get(state.component)?.name]];
       activeFilters.innerHTML = chips.filter(([,value]) => value).map(([key, value]) => '<button class="filter-chip" type="button" data-remove-filter="' + key + '" aria-label="Quitar filtro ' + escape(value) + '">' + escape(value) + '<span aria-hidden="true">×</span></button>').join('');
       renderFilterSummary();
@@ -586,6 +577,27 @@
     });
   }
 
+  // A ficha reached from the catalogue passes the visitor's search (vehicle, piece family, a reference, a fault
+  // code or free words) to its own consultation buttons for this piece. A button that already names something,
+  // such as a variant's model, keeps it. Another brand's vehicle is not carried. The form treats all of it as
+  // the visitor's words, never as checked data.
+  function carrySearchContext() {
+    const source = document.querySelector('.repair-source[data-repair-uid]');
+    if (!source) return;
+    const params = new URLSearchParams(location.search);
+    const requestedBrand = (params.get('marca') || '').trim();
+    const otherBrand = requestedBrand && normalize(requestedBrand) !== normalize(String(source.dataset.repairBrand || ''));
+    const keys = ['familia', 'consulta', 'referencia', 'codigo', ...(otherBrand ? [] : ['marca', 'modelo'])];
+    const context = keys.map(key => [key, (params.get(key) || '').slice(0, 180).trim()]).filter(([, value]) => value);
+    if (!context.length) return;
+    document.querySelectorAll('a[href^="/solicitud.html"]').forEach(link => {
+      const url = new URL(link.getAttribute('href'), location.origin || 'https://local.invalid');
+      if (url.searchParams.get('pieza') !== source.dataset.repairUid) return;
+      context.forEach(([key, value]) => { if (!url.searchParams.has(key)) url.searchParams.set(key, value); });
+      link.href = url.pathname + '?' + url.searchParams.toString();
+    });
+  }
+
   // Third-party players load only when the visitor asks for them: until that
   // click no request reaches YouTube or Google Maps. Without JavaScript the
   // video links open YouTube and the map link opens Google Maps. The site's own
@@ -631,4 +643,5 @@
   setupEmbeds();
   setupCatalogue();
   setupDetailContext();
+  carrySearchContext();
 })();
