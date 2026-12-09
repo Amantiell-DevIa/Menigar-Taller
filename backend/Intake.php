@@ -162,8 +162,8 @@ SQL);
         if (!in_array($customer['type'], ['particular', 'taller'], true) || mb_strlen($customer['name']) < 2 || !filter_var($customer['email'], FILTER_VALIDATE_EMAIL) || strlen(preg_replace('/\D/', '', $customer['phone'])) < 7) throw new HttpError(422, 'Revisa tu nombre, correo y teléfono de contacto.');
         if ($customer['type'] === 'taller' && !$customer['contact']) throw new HttpError(422, 'Indica la persona de contacto del taller.');
         if ($intent === 'repair') {
-            foreach (['taxId', 'address', 'city', 'postalCode', 'country'] as $field) if (!$customer[$field]) throw new HttpError(422, 'Completa los datos fiscales y de devolución para preparar el envío.');
-            if ($customer['returnDifferent']) foreach (['returnAddress', 'returnCity', 'returnPostalCode', 'returnCountry'] as $field) if (!$customer[$field]) throw new HttpError(422, 'Completa la dirección de devolución.');
+            foreach (['taxId', 'address', 'city', 'postalCode', 'country'] as $field) if (!$customer[$field]) throw new HttpError(422, 'Completa el NIF y la dirección de facturación para preparar el envío.');
+            if ($customer['returnDifferent']) foreach (['returnAddress', 'returnCity', 'returnPostalCode', 'returnCountry'] as $field) if (!$customer[$field]) throw new HttpError(422, 'Completa la dirección de envío.');
         }
         $vehicle = [];
         foreach (['brand', 'model', 'plate', 'vin', 'year', 'km'] as $field) $vehicle[$field] = $this->text($raw['vehicle'][$field] ?? null, 120);

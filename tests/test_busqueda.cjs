@@ -180,7 +180,7 @@ test('La ficha Hyundai i30 se reconoce por sus fallos sin escribir una avería.'
   const view = controllerFixture('catalogue','?marca=Hyundai&modelo=i30&pieza=cuadro');
   const html = view.element('catalog-results').innerHTML;
   assert.match(html,/href="\/reparacion-cuadro-instrumentos\/hyundai\/i30\/[?"]/);
-  assert.match(html,/¿Te ocurre alguno de estos fallos\?/);
+  assert.match(html,/<details class="result-more"><summary>Ver fallos y referencias<\/summary>/);
   assert.match(html,/Fallo del display del cuadro de instrumentos/);
   assert.match(html,/Fallo de vibración y parpadeos/);
   assert.match(html,/Fallo en las agujas/);
@@ -209,11 +209,28 @@ test('La tarjeta prioriza vehículo, pieza y fallo; mantiene referencias consult
   const html = controllerFixture('catalogue','?marca=Hyundai&modelo=i30&pieza=cuadro').element('catalog-results').innerHTML;
   assert.ok(html.indexOf('class="result-image"') < html.indexOf('class="result-vehicle"'));
   assert.ok(html.indexOf('class="result-vehicle"') < html.indexOf('<h3>'));
-  assert.ok(html.indexOf('<h3>') < html.indexOf('class="result-symptoms"'));
+  assert.ok(html.indexOf('<h3>') < html.indexOf('class="result-more"'));
+  assert.ok(html.indexOf('class="result-more"') < html.indexOf('class="result-symptoms"'));
   assert.ok(html.indexOf('class="result-symptoms"') < html.indexOf('class="result-actions"'));
   assert.equal((html.match(/class="result-symptom-link"/g) || []).length,3);
-  assert.match(html,/<details class="result-references"><summary>Ver referencias de la pieza<\/summary>/);
+  assert.match(html,/<div class="result-references"><strong>Referencias<\/strong>/);
+  assert.equal(html.includes('<details class="result-more" open'),false,'Los detalles empiezan cerrados.');
   assert.match(html,/Ver todas las referencias/);
+});
+
+test('Cada tarjeta enseña solo la pieza y dos acciones; el resto se abre si el cliente lo pide.', () => {
+  // 9 Dec 2026: the team found the cards too full (faults, references and fillers on every card).
+  const html = controllerFixture('catalogue','?marca=Hyundai&pieza=cuadro').element('catalog-results').innerHTML;
+  const cards = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/g) || [];
+  assert.ok(cards.length > 1);
+  assert.equal(html.includes('Revisa esta ficha y compárala con tu pieza'),false);
+  assert.equal(html.includes('¿Te ocurre alguno de estos fallos?'),false);
+  assert.equal(html.includes('Ver pieza y todos los detalles'),false);
+  for (const card of cards.filter(value => !value.includes('result-card--variants'))) {
+    const outside = card.replace(/<details class="result-more">[\s\S]*?<\/details>/,'');
+    for (const folded of ['result-symptoms','result-references','result-models']) assert.equal(outside.includes(folded),false,folded);
+    assert.match(card,/<a class="result-detail-link" href="[^"]+">Ver ficha<\/a><a class="result-consult-link"/);
+  }
 });
 
 test('En móvil se resume la búsqueda y Cambiar recupera los filtros; en escritorio quedan visibles.', () => {
@@ -329,7 +346,7 @@ test('Los fallos generales BMW no se atribuyen a un grupo que no los documenta.'
   assert.equal(card.includes('result-symptoms'),false);
   for (const symptom of record.symptoms) assert.equal(card.includes(symptom),false,symptom);
   const general = controllerFixture('catalogue','?marca=BMW&pieza=display').element('catalog-results').innerHTML;
-  assert.match(general,/¿Te ocurre alguno de estos fallos\?/);
+  assert.match(general,/result-symptom-link/);
   assert.match(general,/sintoma=Fallos/);
 });
 
