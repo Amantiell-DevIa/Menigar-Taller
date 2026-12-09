@@ -251,9 +251,9 @@ def render_sections(record):
             links = ''.join('<section class="repair-index-group"><h3>' + e(group['label']) + '</h3><div>' + ''.join(index_link(lookup[anchor]) for anchor in group['anchors']) + '</div></section>' for group in groups)
         else:
             links = '<div>' + ''.join(index_link(s) for s in index) + '</div>'
-        heading = 'Encuentra tu versión' if vehicle_sections else 'Información de esta pieza'
-        guidance = '<p>Compara las imágenes y la denominación de tu versión. Si no sabes cuál es, puedes consultar con una foto. La imagen no confirma la compatibilidad de una pieza.</p>' if vehicle_sections else ''
-        if len(index) > 12 and not groups:
+        heading = 'Encuentra tu versión' if vehicle_sections else 'Apartados de esta ficha'
+        guidance = '<p>Compara foto y versión. Si dudas, consúltanos con una foto de la etiqueta.</p>' if vehicle_sections else ''
+        if len(index) > 8 and not groups:
             links = f'<details class="repair-index-details"><summary>Ver los {len(index)} apartados de esta ficha</summary>{links}</details>'
         output.append('<nav class="repair-section-index" aria-label="Apartados de esta reparación"><p class="eyebrow">Compara tu pieza</p><h2>' + heading + '</h2>' + guidance + links + '</nav>')
     if vehicle_sections:
@@ -322,7 +322,7 @@ def render_sections(record):
                         cells.append('<' + tag + spans + '>' + e(cell['text']) + '</' + tag + '>')
                     rendered.append('<tr>' + ''.join(cells) + '</tr>')
                 table = '<div class="repair-table-scroll" tabindex="0" role="region" aria-label="Datos de ' + e(section['title'] or record['title']) + '"><table' + marker + '><tbody>' + ''.join(rendered) + '</tbody></table></div>'
-                output.append('<details class="repair-table-details"><summary>Ver referencias y datos de esta variante</summary>' + table + '</details>' if len(rows) > 8 else table)
+                output.append(f'<details class="repair-table-details"><summary>Ver referencias y datos ({len(rows)} filas)</summary>' + table + '</details>' if len(rows) > 5 else table)
             elif kind == 'link' and not block.get('unresolvedLegacyLink') and not block.get('omittedDecorativeLink'):
                 url = block['href']
                 if url.startswith(('/', 'https://', 'http://', 'mailto:', 'tel:')):

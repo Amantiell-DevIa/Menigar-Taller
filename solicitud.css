@@ -1,10 +1,10 @@
 /* MENIGAR · Solicitud y resguardo imprimible.
    Unificada sobre los tokens Cielo de style.css (sin capas heredadas en conflicto). */
 [hidden]{display:none!important}
-.request-main{padding:32px 0 clamp(64px,8vw,104px);background:var(--p-ivory,#edf7fe)}
-.request-heading{max-width:760px;margin:24px 0 28px}
-.request-heading h1{margin:10px 0 14px;font-size:clamp(2.125rem,1.1rem + 2.8vw,3.25rem);line-height:1.05;letter-spacing:-.028em;font-weight:700;color:var(--p-ink,#041637);text-wrap:balance}
-.request-heading>p:last-child{max-width:54ch;margin:0;font-size:var(--fs-lead,20px);letter-spacing:var(--ls-lead,0);line-height:1.45;color:var(--p-ink-2,#3d4868)}
+.request-main{padding:24px 0 clamp(56px,7vw,96px);background:var(--p-ivory,#edf7fe)}
+.request-heading{max-width:740px;margin:18px 0 22px}
+.request-heading h1{margin:8px 0 10px;font-size:clamp(2rem,1.1rem + 2.6vw,3rem);line-height:1.05;letter-spacing:-.028em;font-weight:700;color:var(--p-ink,#041637);text-wrap:balance}
+.request-heading>p:last-child{max-width:54ch;margin:0;font-size:var(--fs-body,17px);letter-spacing:var(--ls-body,0);line-height:1.5;color:var(--p-ink-2,#3d4868)}
 .review-notice{border-left:3px solid var(--action,#0066db);border-radius:0 var(--r-control,8px) var(--r-control,8px) 0;background:var(--p-ivory-2,#ddecfb);padding:12px 18px;margin:20px 0;color:var(--p-ink-2,#3d4868);font-size:var(--fs-small,14px);line-height:1.5}
 .request-layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:40px;align-items:start}
 .request-surface{padding:clamp(20px,3vw,36px);border:1px solid var(--p-line,#d6e4f5);border-top:4px solid var(--p-accent,#0077fe);border-radius:var(--r-card,16px);background:var(--p-card,#fff);box-shadow:var(--p-shadow)}
@@ -53,17 +53,14 @@
 .request-step .form-actions{border-top:1px solid var(--p-line,#d6e4f5);padding-top:22px;margin-top:28px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}
 .request-step .button{min-height:46px}
 
-/* Columna lateral de ayuda: fija al hacer scroll en escritorio. */
-.request-aside{padding:8px 0;font-size:14px;color:var(--p-ink-2,#3d4868);line-height:1.65}
+/* Columna lateral de ayuda: discreta para mantener el foco en el paso activo. */
+.request-aside{padding:20px 22px;border:1px solid var(--p-line,#d6e4f5);border-radius:var(--r-card,16px);background:rgba(255,255,255,.7);font-size:14px;color:var(--p-ink-2,#3d4868);line-height:1.55}
 @media(min-width:1001px){.request-aside{position:sticky;top:92px}}
-.request-aside h2{font-size:var(--fs-title,24px);letter-spacing:var(--ls-title,0);color:var(--p-ink,#041637);line-height:1.2;margin:10px 0 14px}
+.request-aside h2{font-size:var(--fs-lead,20px);letter-spacing:var(--ls-lead,0);color:var(--p-ink,#041637);line-height:1.25;margin:0 0 8px}
 .request-aside a{color:var(--action,#0066db);font-weight:600;overflow-wrap:anywhere}
-.request-aside hr{border:0;border-top:1px solid var(--p-line,#d6e4f5);margin:22px 0}
-.request-tip{display:flex;gap:14px;margin-top:20px}
-.request-tip>span{font:600 var(--fs-small,14px)/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--action,#0066db);flex-shrink:0;margin-top:2px}
-.request-tip strong{display:block;color:var(--p-ink,#041637)}
-.request-tip p{margin:4px 0 0}
-.request-contact{margin-top:18px;font-size:14px}
+.request-aside hr{border:0;border-top:1px solid var(--p-line,#d6e4f5);margin:16px 0}
+.request-aside p+a{display:inline-block;margin-top:6px}
+.request-contact{margin-top:14px;font-size:13.5px}
 
 /* Piezas, adjuntos, revisión y confirmación. */
 .unit-card{border:1px solid var(--p-line,#d6e4f5);border-radius:var(--r-card,16px);background:var(--p-card,#fff);margin:0 0 22px;overflow:hidden}
@@ -118,12 +115,8 @@
 .confirmation-card ul{padding-left:20px;font-size:14px;line-height:1.8}
 
 @media(max-width:1000px){
-  .request-layout{grid-template-columns:minmax(0,1fr);gap:28px}
-  .request-aside{display:grid;grid-template-columns:1fr 1fr;gap:16px 30px;padding:18px 0}
-  .request-aside .eyebrow,.request-aside h2{grid-column:1/-1}
-  .request-aside hr{display:none}
-  .request-aside>p{margin:0}
-  .request-tip{margin:0}
+  .request-layout{grid-template-columns:minmax(0,1fr);gap:24px}
+  .request-aside{padding:18px 20px}
 }
 @media(max-width:600px){
   .request-main{padding-top:20px}

@@ -21,17 +21,17 @@ PAGE = ROOT / 'servicios' / 'index.html'
 # match). «contain» keeps a product shot or a cut-out whole; «cover» fills the frame with a scene.
 SPECIALTIES = [
     ('cuadro', '/assets/media/46/46a3bcf3b664035c-cuadros-analogicos-cuadros.webp', 'contain',
-     'Cuadro de instrumentos abierto, con su placa electrónica a la vista', 'De turismos, furgonetas, motos, camiones y maquinaria agrícola.'),
+     'Cuadro de instrumentos abierto, con su placa electrónica a la vista', 'Turismos, furgonetas, motos y camiones.'),
     ('abs', '/assets/home/abs-modulo-497.webp', 'contain',
-     'Módulo ABS con su grupo hidráulico, su motor y su centralita', 'Módulos ABS y ESP de turismos, furgonetas y motos.'),
+     'Módulo ABS con su grupo hidráulico, su motor y su centralita', 'Módulos hidráulicos y electrónicos.'),
     ('multimedia', '/assets/home/pantalla-medianav-recorte-652.webp', 'contain',
-     'Pantalla multimedia encendida, con el menú de radio, teléfono y GPS', 'Pantallas táctiles, navegadores y radios multimedia.'),
+     'Pantalla multimedia encendida, con el menú de radio, teléfono y GPS', 'Táctiles, navegadores y radios.'),
     ('display', '/assets/bmw/aa76d38fccf4-display_bmw_serie1.jpg', 'cover',
-     'Display encendido de un cuadro de instrumentos BMW Serie 1', 'Displays del cuadro y fallos del cuentakilómetros.'),
+     'Display encendido de un cuadro de instrumentos BMW Serie 1', 'Píxeles, iluminación y odómetro.'),
     ('cambio', '/assets/media/b6/b636239748b5504e-dsg-dq250-blanco.webp', 'contain',
-     'Mecatrónica de un cambio automático DSG', 'Mecatrónicas y unidades de control del cambio automático.'),
+     'Mecatrónica de un cambio automático DSG', 'Mecatrónicas y centralitas de cambio.'),
     ('palanca', '/assets/media/ec/ec35762447a5cb0b-palanca-selectora-jeep-grand-cherokee.webp', 'contain',
-     'Palanca selectora de un cambio automático', 'Palancas selectoras del cambio automático.'),
+     'Palanca selectora de un cambio automático', 'Selectoras de cambio automático.'),
 ]
 # General services, each with a photograph from its own ficha (or MENIGAR's own photo of that kind of piece).
 FEATURED = [
@@ -104,11 +104,9 @@ def build():
 
     tiles = []
     for key, src, fit, alt, text in SPECIALTIES:
-        brands = Counter(record['brand'] for record in services if record['componentKey'] == key and record['brand'] and not GENERIC_BRAND.match(record['brand']))
-        top = [brand for brand, _ in brands.most_common(3)]
         tiles.append(f'''<li><a class="s-family" href="/servicios/?pieza={key}#resultados" data-catalog-link><span class="s-family-media">{image(src, fit, alt, "(max-width: 600px) 120px, (max-width: 1100px) 46vw, 380px")}</span>
 <span class="s-family-body"><span class="s-family-name">{escape(names[key])}</span><span class="s-family-text">{escape(text)}</span>
-<span class="s-family-meta">{plural(counts[key], "ficha", "fichas")} · {escape(", ".join(top))} y más</span></span><span class="s-family-go" aria-hidden="true">→</span></a></li>''')
+<span class="s-family-meta">{plural(counts[key], "ficha", "fichas")}</span></span><span class="s-family-go" aria-hidden="true">→</span></a></li>''')
     minor = [family for family in families if family['key'] not in {key for key, *_ in SPECIALTIES} and counts[family['key']]]
     minor_html = ''.join(f'<li><a href="/servicios/?pieza={family["key"]}#resultados" data-catalog-link>{escape(family["name"])}</a></li>' for family in minor)
     specialties = (f'<ul class="s-families">{"".join(tiles)}</ul>\n'

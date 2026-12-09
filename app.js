@@ -451,7 +451,17 @@
       resultCount.textContent = visibleItems.length ? visibleItems.length.toLocaleString('es-ES') + (genericOnly ? (visibleItems.length === 1 ? ' servicio para consultar' : ' servicios para consultar') : (visibleItems.length === 1 ? ' opción' : ' opciones')) + ' · Mostrando ' + (start + 1) + '–' + Math.min(start + pageSize, visibleItems.length) : state.q ? 'No encontramos coincidencias con tu búsqueda y los filtros elegidos.' : 'No tenemos una ficha para esta combinación de vehículo y pieza.';
       const title = document.getElementById('results-title');
       title.textContent = genericOnly ? 'Servicios de ' + state.brand + ' para consultar' : state.q ? 'Resultados de tu búsqueda' : [familyByKey.get(state.component)?.name, state.brand, state.model].filter(Boolean).join(' · ') || 'Piezas que reparamos';
-      if (resultGuidance) resultGuidance.textContent = items.some(item => item.vehicleMatch === 'model-family') ? 'Tenemos información para estas versiones del ' + [state.brand, state.model].filter(Boolean).join(' ') + '. Revisa la información de cada versión o envíanos una imagen de tu pieza si no sabes cuál es.' : genericOnly ? 'No hay una ficha específica para ' + state.model + '. Puedes revisar la información de la marca y preguntarnos por tu pieza; estas opciones no confirman que corresponda a tu modelo.' : items.length ? 'Elige tu pieza por la foto y el modelo. Dentro verás los fallos que reparamos y podrás consultarnos.' : 'Podemos ayudarte aunque tu pieza no aparezca aquí. Cuéntanos qué ocurre y adjunta una foto.';
+      if (resultGuidance) {
+        const guidanceText = items.some(item => item.vehicleMatch === 'model-family')
+          ? 'Tenemos información para estas versiones del ' + [state.brand, state.model].filter(Boolean).join(' ') + '. Revisa cada versión o envíanos una foto si no sabes cuál es.'
+          : genericOnly
+            ? 'No hay una ficha específica para ' + state.model + '. Revisa estas opciones de la marca o pregúntanos por tu pieza.'
+            : !items.length
+              ? 'Podemos ayudarte aunque tu pieza no aparezca aquí. Envíanos una foto.'
+              : '';
+        resultGuidance.textContent = guidanceText;
+        resultGuidance.hidden = !guidanceText;
+      }
       const chips = [['q', state.q ? 'Tu búsqueda: ' + state.q : ''], ['brand', state.brand], ['model', state.model], ['component', familyByKey.get(state.component)?.name]];
       activeFilters.innerHTML = chips.filter(([,value]) => value).map(([key, value]) => '<button class="filter-chip" type="button" data-remove-filter="' + key + '" aria-label="Quitar filtro ' + escape(value) + '">' + escape(value) + '<span aria-hidden="true">×</span></button>').join('');
       renderFilterSummary();

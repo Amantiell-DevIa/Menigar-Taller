@@ -37,6 +37,19 @@
 .g-steps h3{margin:4px 0 6px;font-size:var(--fs-lead);letter-spacing:var(--ls-lead);line-height:1.3;color:var(--p-ink)}
 .g-steps p{margin:0;color:var(--p-ink-2)}
 
+/* Expandable secondary conditions: full legal text stays accessible without overwhelming initial scan. */
+.g-more{display:grid;gap:12px;padding-top:8px}
+.g-more>.eyebrow{margin-bottom:2px}
+.g-accordion{padding:0;overflow:hidden}
+.g-accordion summary{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px 20px;padding:18px 46px 18px 22px;cursor:pointer;list-style:none;font-size:var(--fs-lead);letter-spacing:var(--ls-lead);font-weight:700;color:var(--p-ink);line-height:1.25}
+.g-accordion summary::-webkit-details-marker{display:none}
+.g-accordion summary::after{content:"+";position:absolute;right:20px;top:50%;transform:translateY(-50%);font-size:1.35rem;font-weight:400;color:var(--action)}
+.g-accordion[open] summary::after{content:"−"}
+.g-accordion summary small{flex:none;font-size:var(--fs-caption);letter-spacing:var(--ls-caption);font-weight:600;color:var(--p-ink-3);padding:4px 10px;border-radius:var(--r-pill);background:var(--p-ivory-2)}
+.g-accordion-body{padding:0 22px 20px;border-top:1px solid var(--p-line)}
+.g-accordion-body>p:first-child{margin-top:16px}
+@media(max-width:600px){.g-accordion summary{flex-direction:column;align-items:flex-start;gap:6px;padding:16px 42px 16px 16px;font-size:var(--fs-body)}.g-accordion-body{padding:0 16px 16px}}
+
 .g-aside .button{width:100%;justify-content:center}
 @media(min-width:1001px){.g-aside{position:sticky;top:92px}}
 

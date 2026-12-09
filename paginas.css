@@ -83,8 +83,8 @@
 .pg-tile-icon svg{width:24px;height:24px;fill:none;stroke:var(--p-accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .pg-tile-title{font-size:var(--fs-lead);letter-spacing:var(--ls-lead);line-height:1.25;font-weight:700;color:var(--p-ink)}
 .pg-tile-text{font-size:var(--fs-small);letter-spacing:var(--ls-small);line-height:1.45;color:var(--p-ink-2)}
-.pg-faq{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
-.pg-faq .pg-card{padding:20px 22px}
+.pg-faq{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;max-width:860px}
+.pg-faq .pg-card{padding:18px 24px}
 .pg-faq h3{margin:0 0 6px;font-size:var(--fs-small);letter-spacing:var(--ls-small);font-weight:700;color:var(--p-ink-3)}
 .pg-faq .faq-item{border-bottom:1px solid var(--p-line)}
 .pg-faq .faq-item:last-child{border-bottom:0}

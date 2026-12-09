@@ -141,9 +141,9 @@ def intro_band(kicker, title, lead, breadcrumb, actions, media=""):
     return f'<section class="page-intro page-heading pg-intro"><div class="container">{crumb}{body}</div></section>'
 
 
-def help_card(eyebrow="¿Tienes dudas?", title="Habla con el laboratorio", text="Cuéntanos qué falla y añade una foto de la etiqueta. Te orientamos aunque no conozcas la referencia."):
+def help_card(eyebrow="¿Tienes dudas?", title="Habla con el laboratorio", text="Envíanos una foto de la etiqueta y te orientamos antes de desmontar o enviar."):
     return f"""<section class="pg-help"><div class="container"><div class="pg-help-card"><div><p class="eyebrow">{e(eyebrow)}</p><h2>{e(title)}</h2><p>{e(text)}</p></div>
-<div class="pg-help-actions"><a class="pg-button-light" href="/solicitud.html?tipo=consulta">Consultar mi pieza <span aria-hidden="true">↗</span></a><a href="tel:+34916622781">Llamar al {PHONE}</a><a href="/preguntas-frecuentes/#reparacion-en-curso">Consultar una reparación en curso</a></div></div></div></section>"""
+<div class="pg-help-actions"><a class="pg-button-light" href="/solicitud.html?tipo=consulta">Consultar mi pieza <span aria-hidden="true">↗</span></a><a href="tel:+34916622781">Llamar al {PHONE}</a><a href="/preguntas-frecuentes/#reparacion-en-curso">Reparación en curso</a></div></div></div></section>"""
 
 
 INFO_HEAD = '<link rel="stylesheet" href="/paginas.css">'
@@ -160,39 +160,39 @@ def write_info_pages():
     # Cómo funciona (28 Oct 2026, formerly «Cómo enviar»): the three steps of a repair first, then how to
     # prepare the parcel, the address and what to check before closing the box.
     blank = ' target="_blank" rel="noopener"'
-    funciona = intro_band("Cómo funciona", "Así funciona, en tres pasos", "Cuéntanos qué falla, te orientamos y envías tu pieza desde cualquier punto de España.", "Cómo funciona",
+    funciona = intro_band("Cómo funciona", "Así funciona, en tres pasos", "Cuéntanos qué falla, te orientamos y envías tu pieza desde toda España.", "Cómo funciona",
                           [("/solicitud.html?tipo=consulta", 'Consultar mi pieza <span aria-hidden="true">↗</span>', True, ""), ("#preparar", "Cómo preparar el envío", False, "")])
-    journey = [("documento", "Cuéntanos qué falla", "Indica el vehículo y lo que observas. Una foto de la pieza y de su etiqueta nos ayuda a identificarla."),
-               ("consulta", "Te orientamos", "El equipo revisa tu caso y te explica cómo continuar."),
-               ("caja", "Envía tu pieza", "Desde cualquier punto de España, siguiendo nuestras instrucciones de embalaje.")]
+    journey = [("documento", "Cuéntanos qué falla", "Vehículo, fallo y una foto de la etiqueta."),
+               ("consulta", "Te orientamos", "Revisamos tu caso y te decimos cómo seguir."),
+               ("caja", "Envía tu pieza", "Desde toda España, bien protegida.")]
     journey_html = "".join(f'<li>{svg_icon(icon, "pg-step-icon")}<h3>{title}</h3><p>{text}</p></li>' for icon, title, text in journey)
     steps = [
-        ("buscar", "Identifica la pieza y cuéntanos el fallo", "<p>Busca tu servicio o describe la avería. Añade la referencia y una foto de la etiqueta si la tienes. Si el caso no está claro, consúltanos antes de enviar.</p>", ""),
-        ("documento", "Incluye un resumen dentro de la caja", "<p>Incluye la petición de reparación cumplimentada o el resumen de solicitud, con tus datos de contacto, la pieza y el fallo observado. Si envías varias unidades, identifica cada una y sus accesorios.</p><p class=\"pg-note\">Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas. Para un envío real utiliza el documento vigente y confirma las instrucciones con el laboratorio.</p>",
-         f'<a class="pg-step-link" href="https://www.menigar.com/docs/peticion_reparacion%202026a.pdf"{blank}>Descargar petición de reparación vigente (PDF)</a>'),
-        ("caja", "Protege las partes delicadas", "<p>Utiliza una caja resistente ajustada a la pieza. Envuelve la unidad con material protector, protege conectores y rellena los huecos para que no se mueva. No envíes componentes adicionales sin comprobar las instrucciones del servicio.</p>",
-         f'<a class="pg-step-link" href="https://www.menigar.com/docs/como_embalar.pdf"{blank}>Ver instrucciones de embalaje (PDF)</a>'),
-        ("camion", "Confirma el transporte y guarda el seguimiento", "<p>Puedes consultar al laboratorio las opciones de envío y sus condiciones. Para Canarias, Ceuta, Melilla o envíos internacionales, confirma previamente la documentación necesaria. Conserva el justificante y número de seguimiento.</p><p class=\"pg-note\">No confundas el número del transportista con la referencia de tu solicitud.</p>", ""),
+        ("buscar", "Identifica la pieza y el fallo", "<p>Indica modelo, referencia o foto de la etiqueta. Si dudas, consúltanos antes de enviar.</p>", ""),
+        ("documento", "Mete el resumen en la caja", "<p>Incluye tus datos, la pieza y el fallo observado. Si envías varias, identifica cada unidad y sus accesorios.</p><p class=\"pg-note\">Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas.</p>",
+         f'<a class="pg-step-link" href="https://www.menigar.com/docs/peticion_reparacion%202026a.pdf"{blank}>Petición vigente (PDF)</a>'),
+        ("caja", "Protege conectores y rellena huecos", "<p>Caja rígida ajustada a la pieza, conectores protegidos y sin holguras.</p>",
+         f'<a class="pg-step-link" href="https://www.menigar.com/docs/como_embalar.pdf"{blank}>Guía de embalaje (PDF)</a>'),
+        ("camion", "Envía y guarda el seguimiento", "<p>Envíala por tu agencia (recomendamos MRW) o entrégala en Alcobendas. Para islas o internacional, confirma antes.</p><p class=\"pg-note\">No confundas el número del transportista con tu referencia.</p>", ""),
     ]
     steps_html = "".join(f'<li>{svg_icon(icon, "pg-step-icon")}<h3>{title}</h3>{text}{link}</li>' for icon, title, text, link in steps)
     funciona += f"""<section class="pg-section" aria-label="Los tres pasos"><div class="container"><ol class="pg-steps pg-steps--3">{journey_html}</ol>
-<div class="pg-grid pg-grid--stretch pg-audience"><article class="pg-card"><h2>La información útil, a mano</h2><ul class="pg-check"><li>Marca, modelo y año del vehículo.</li><li>Referencia o fotografía legible de la etiqueta.</li><li>Qué falla y cuándo ocurre.</li><li>Códigos de diagnosis, si los tienes.</li></ul></article>
-<article class="pg-card"><h2>Una alternativa a estudiar antes de sustituir</h2><p>Si tu pieza tiene reparación, recuperar su funcionamiento puede evitar una sustitución completa. La solución y el presupuesto dependen de la unidad, la avería y su estado. También puedes consultar disponibilidad de recambio cuando sea necesario.</p><p>El presupuesto final se confirma al revisar la unidad.</p></article></div></div></section>
+<div class="pg-grid pg-grid--stretch pg-audience"><article class="pg-card"><h2>Qué tener a mano</h2><ul class="pg-check"><li>Marca, modelo y año</li><li>Referencia o foto de la etiqueta</li><li>Qué falla y cuándo ocurre</li><li>Códigos de diagnosis (si los tienes)</li></ul></article>
+<article class="pg-card"><h2>Reparar antes que sustituir</h2><p>Recuperar tu pieza original suele evitar comprar una nueva o recodificarla.</p><p>El presupuesto final se confirma al revisar la unidad.</p></article></div></div></section>
 {fragment("proceso")}
-<section class="pg-section" id="preparar" aria-labelledby="pasos-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Paso a paso</p><h2 id="pasos-titulo">Cómo preparar el envío</h2><p>Sigue el orden: así podremos identificar la pieza en cuanto llegue.</p><div class="pg-links"><a href="/solicitud.html?intencion=envio">Preparar mi solicitud de envío <span aria-hidden="true">→</span></a></div></div><ol class="pg-steps">{steps_html}</ol></div></section>
+<section class="pg-section" id="preparar" aria-labelledby="pasos-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Guía de envío</p><h2 id="pasos-titulo">Cómo preparar el paquete</h2><div class="pg-links"><a href="/solicitud.html?intencion=envio">Preparar mi solicitud de envío <span aria-hidden="true">→</span></a></div></div><ol class="pg-steps">{steps_html}</ol></div></section>
 <section class="pg-section" aria-labelledby="destino-titulo"><div class="container pg-grid pg-grid--stretch">
-<div class="pg-card pg-address"><p class="eyebrow">Destino del envío</p><h2 id="destino-titulo">Menigar · Alcobendas, Madrid</h2><address>{e(ADDRESS)}<br>Desarrollos Digitales Menigar, S.L.<br>Teléfono: <a href="tel:+34916622781">{PHONE}</a></address><div class="pg-links"><a href="https://www.menigar.com/docs/direccion_envio.pdf"{blank}>Descargar etiqueta con la dirección (PDF)</a></div>
-<div class="pg-guide"><a href="/assets/ayuda-embalaje.svg"{blank}><img src="/assets/ayuda-embalaje.svg" width="680" height="1090" alt="Guía de embalaje: proteger los conectores, inmovilizar la pieza dentro de la caja e incluir el resumen de solicitud" loading="lazy" decoding="async"></a><p><strong>Guía visual de embalaje</strong><br>Guía general de preparación. Consulta las instrucciones específicas de tu pieza. <a href="/assets/ayuda-embalaje.svg"{blank}>Ampliar esquema ↗</a></p></div></div>
-<div class="pg-card pg-checklist-card"><p class="eyebrow">Antes de cerrar la caja</p><h2>Comprueba que incluyes</h2><ul class="pg-check"><li>La referencia o una foto legible de la etiqueta.</li><li>La petición de reparación o el resumen de solicitud, dentro de la caja.</li><li>Cada unidad y sus accesorios identificados, si envías varias.</li><li>Los conectores protegidos y los huecos rellenos para que la pieza no se mueva.</li><li>El justificante y el número de seguimiento guardados.</li></ul><div class="pg-callout-inline"><h3>Cada pieza puede necesitar una preparación distinta</h3><p>En algunos servicios debe enviarse el conjunto completo; en otros, una parte concreta. Revisa la ficha de tu pieza antes de desmontar y enviar. Los componentes de seguridad deben ser manipulados por personal cualificado.</p><a href="/servicios/">Consultar mi servicio →</a></div></div>
-</div><div class="container"><p class="source-note">Información preparada a partir de las instrucciones de <a href="https://www.menigar.com/envios/" target="_blank" rel="noopener">envíos de Menigar</a>. Las modalidades y tarifas de transporte deben confirmarse para cada envío.</p></div></section>
+<div class="pg-card pg-address"><p class="eyebrow">Destino del envío</p><h2 id="destino-titulo">Menigar · Alcobendas, Madrid</h2><address>{e(ADDRESS)}<br>Desarrollos Digitales Menigar, S.L.<br>Tel.: <a href="tel:+34916622781">{PHONE}</a></address><div class="pg-links"><a href="https://www.menigar.com/docs/direccion_envio.pdf"{blank}>Etiqueta con dirección (PDF)</a></div>
+<div class="pg-guide"><a href="/assets/ayuda-embalaje.svg"{blank}><img src="/assets/ayuda-embalaje.svg" width="680" height="1090" alt="Guía de embalaje: proteger los conectores, inmovilizar la pieza dentro de la caja e incluir el resumen de solicitud" loading="lazy" decoding="async"></a><p><strong>Esquema de embalaje</strong><br>Protección de conectores y sujeción interior. <a href="/assets/ayuda-embalaje.svg"{blank}>Ampliar ↗</a></p></div></div>
+<div class="pg-card pg-checklist-card"><p class="eyebrow">Checklist rápido</p><h2>Antes de cerrar la caja</h2><ul class="pg-check"><li>Referencia o foto legible de la etiqueta</li><li>Petición o resumen dentro de la caja</li><li>Unidades y accesorios identificados</li><li>Conectores protegidos y sin movimiento</li><li>Número de seguimiento guardado</li></ul><div class="pg-callout-inline"><h3>¿Pieza completa o módulo suelto?</h3><p>Cada servicio indica qué componentes enviar. Los elementos de seguridad deben ser desmontados por personal cualificado.</p><a href="/servicios/">Ver requisitos de mi pieza →</a></div></div>
+</div><div class="container"><p class="source-note">Guía adaptada de <a href="https://www.menigar.com/envios/" target="_blank" rel="noopener">menigar.com/envios</a>. Confirma condiciones de transporte según destino.</p></div></section>
 {help_card("¿Dudas antes de enviar?")}"""
     path = PAGE["como-funciona"]
     write_page(path, page("Cómo funciona", "Cómo reparar tu pieza con Menigar: cuéntanos qué falla, te orientamos y la envías desde cualquier punto de España. Dirección, embalaje y petición de reparación.", path, funciona, path, INFO_HEAD, "info-page"))
 
     # Sobre nosotros (28 Oct 2026, formerly «El laboratorio»): the laboratory, why repair, what we repair, videos,
     # reviews and where we are. Why repair, the videos, the reviews and the contact block come from the homepage.
-    lab_photo = f'<figure class="pg-intro-photo">{photo("/assets/hero-lab.jpg", "Banco de trabajo de electrónica con instrumental y una pieza en revisión", "(max-width: 900px) 92vw, 520px", eager=True, widths=(480, 760, 1024))}<figcaption>Trabajo especializado en electrónica del automóvil.</figcaption></figure>'
-    sobre = intro_band("Sobre nosotros · Desde 1989", "Laboratorio de reparación de electrónica del automóvil en Alcobendas", "Cuadros de instrumentos, ABS, pantallas y módulos electrónicos. Atención para talleres y particulares desde Alcobendas, Madrid.", "Sobre nosotros",
+    lab_photo = f'<figure class="pg-intro-photo">{photo("/assets/hero-lab.jpg", "Banco de trabajo de electrónica con instrumental y una pieza en revisión", "(max-width: 900px) 92vw, 520px", eager=True, widths=(480, 760, 1024))}<figcaption>Banco de diagnóstico en Alcobendas.</figcaption></figure>'
+    sobre = intro_band("Sobre nosotros · Desde 1989", "Laboratorio de reparación de electrónica del automóvil en Alcobendas", "Cuadros, ABS, pantallas y centralitas. Para talleres y particulares desde 1989.", "Sobre nosotros",
                        [("/solicitud.html?tipo=consulta", 'Consultar mi pieza <span aria-hidden="true">↗</span>', True, ""), ("#donde-estamos", "Cómo llegar", False, "")], lab_photo)
     chips = "".join(f'<li><a href="/servicios/?pieza={key}#resultados">{e(name)}</a></li>' for key, name in SPECIALTIES) + '<li><a href="/servicios/">Ver todos los servicios →</a></li>'
     gallery = [
@@ -202,10 +202,10 @@ def write_info_pages():
     ]
     # On phones the first photograph takes the whole width and the other two share a row.
     gallery_html = "".join(f'<li><figure>{photo(src, alt, ("(max-width: 600px) 92vw" if index == 0 else "(max-width: 600px) 46vw") + ", (max-width: 1240px) 31vw, 400px")}<figcaption><strong>{e(title)}</strong>{e(subtitle)}</figcaption></figure></li>' for index, (src, alt, title, subtitle) in enumerate(gallery))
-    sobre += f"""<section class="pg-section" aria-labelledby="laboratorio-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">El laboratorio</p><h2 id="laboratorio-titulo">Ingeniería, bancos propios y diagnóstico a medida</h2><p>Ingenieros y técnicos especializados en el automóvil, con sistemas propios de diagnosis y programación. Pioneros en España en la reparación y programación de sistemas digitales del vehículo.</p></div><ul class="pg-gallery">{gallery_html}</ul></div></section>
+    sobre += f"""<section class="pg-section" aria-labelledby="laboratorio-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">El laboratorio</p><h2 id="laboratorio-titulo">Ingeniería, bancos propios y diagnóstico a medida</h2><p>Ingenieros y técnicos especializados con sistemas propios de simulación y programación desde 1989.</p></div><ul class="pg-gallery">{gallery_html}</ul></div></section>
 {fragment("por-que-reparar")}
-<section class="pg-section" aria-labelledby="reparamos-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Qué reparamos</p><h2 id="reparamos-titulo">Encontrar una solución empieza por entender el fallo</h2><p>Trabajamos con componentes electrónicos del automóvil y con las averías descritas en nuestro catálogo. Cuéntanos qué ocurre y aporta la referencia de la pieza o los códigos de diagnosis disponibles.</p></div><ul class="pg-chips">{chips}</ul>
-<div class="pg-grid pg-grid--stretch pg-audience"><article class="pg-card"><h3>Para talleres</h3><p>Tu departamento de electrónica. Fichas con referencias y fallos relacionados para consultar el servicio y preparar el envío de la pieza de tu cliente. Envía varias unidades en una sola solicitud, cada una con su referencia, sus fotos y su fallo.</p><div class="pg-links"><a href="/solicitud.html?cliente=empresa&amp;tipo=consulta">Consultar como taller <span aria-hidden="true">↗</span></a></div></article><article class="pg-card"><h3>Para particulares</h3><p>Ayuda para identificar la pieza, explicar los síntomas y preparar la solicitud aunque no conozcas su código.</p><div class="pg-links"><a href="/solicitud.html?tipo=consulta">Consultar mi pieza <span aria-hidden="true">↗</span></a></div></article></div></div></section>
+<section class="pg-section" aria-labelledby="reparamos-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Qué reparamos</p><h2 id="reparamos-titulo">Especialistas en electrónica del vehículo</h2><p>Elige una especialidad o consulta directamente con el laboratorio.</p></div><ul class="pg-chips">{chips}</ul>
+<div class="pg-grid pg-grid--stretch pg-audience"><article class="pg-card"><h3>Para talleres</h3><p>Tu departamento externo de electrónica. Varias piezas en una sola solicitud, cada una con sus fotos y fallo.</p><div class="pg-links"><a href="/solicitud.html?cliente=empresa&amp;tipo=consulta">Consultar como taller <span aria-hidden="true">↗</span></a></div></article><article class="pg-card"><h3>Para particulares</h3><p>Te ayudamos a identificar la pieza aunque no conozcas su referencia.</p><div class="pg-links"><a href="/solicitud.html?tipo=consulta">Consultar mi pieza <span aria-hidden="true">↗</span></a></div></article></div></div></section>
 {fragment("videos")}
 {fragment("opiniones")}
 {fragment("donde-estamos")}"""
@@ -214,16 +214,16 @@ def write_info_pages():
 
     # Ayuda: the most common needs first, then the questions by topic and the two ways to reach us.
     faqs = [
-        ("¿Atendéis a particulares o solo a talleres?", "Atendemos tanto a talleres y profesionales del sector como a particulares. Puedes buscar el servicio o contarnos qué falla, aunque no conozcas la referencia."),
-        ("¿Y si no encuentro mi pieza o avería?", "Consúltanos antes de enviarla. Indica marca, modelo y referencia si la tienes; añade fotos y códigos de diagnosis. Que una pieza no aparezca en la búsqueda no significa que no podamos ayudarte."),
-        ("¿Cómo encuentro la referencia de la pieza?", "Suele figurar en una etiqueta o inscripción sobre la unidad. Si no sabes cuál es, envía una foto nítida de la etiqueta completa y describe el vehículo y el fallo. No desmontes componentes de seguridad por tu cuenta."),
-        ("¿Puedo enviar varias piezas?", "Sí: identifica cada unidad y describe su fallo por separado. Distingue las piezas que quieres revisar de cables, llaves u otros accesorios incluidos. Consulta qué componentes requiere el servicio antes de preparar la caja."),
-        ("¿Lo que aparece en el catálogo confirma la reparación?", "El catálogo ayuda a localizar servicios y fallos relacionados. La posibilidad de reparación y el presupuesto se confirman tras valorar el caso y revisar la unidad."),
-        ("¿Cuánto cuesta y cuánto tarda?", "Depende del servicio y de la avería. Consulta la ficha o pide orientación con los datos de tu pieza. El laboratorio te comunica el presupuesto correspondiente; el tiempo de reparación y el transporte son distintos."),
-        ("¿Puedo enviar una pieza que ya se ha manipulado?", "Cuéntanos qué intervención ha tenido y cuál es su estado antes de enviarla. Menigar debe valorar la admisión del caso. No ocultes humedad, daños ni intentos de reparación previos."),
-        ("¿Necesita ajustes al volver a montarla?", "Depende de la pieza y de la intervención. Si requiere observaciones para su reinstalación, el laboratorio te lo indicará. El montaje debe realizarlo personal cualificado."),
-        ("¿Cómo preparo el paquete?", "Protege la pieza y sus conectores, rellena los huecos de la caja e incluye la petición cumplimentada con tus datos. Revisa las instrucciones específicas del servicio y conserva el seguimiento del envío."),
-        ("¿Cómo consulto una reparación que ya está en Menigar?", "Contacta directamente con el laboratorio e indica el número de orden, si lo tienes, y los datos necesarios para localizar el caso. El buscador y la solicitud nueva no son un seguimiento de reparaciones existentes."),
+        ("¿Atendéis a particulares o solo a talleres?", "A ambos: talleres profesionales y clientes particulares, con o sin referencia."),
+        ("¿Y si no encuentro mi pieza o avería?", "Consúltanos con modelo, fallo y una foto de la etiqueta. Que no salga en el buscador no descarta la reparación."),
+        ("¿Cómo encuentro la referencia de la pieza?", "Está en la etiqueta o grabado de la unidad. Si dudas, sube una foto nítida de la etiqueta completa."),
+        ("¿Puedo enviar varias piezas?", "Sí. Añade cada unidad por separado e indica qué llaves o cables la acompañan."),
+        ("¿El catálogo confirma que tiene reparación?", "No. La viabilidad y el presupuesto final se confirman tras revisar la unidad en laboratorio."),
+        ("¿Cuánto cuesta y cuánto tarda?", "Depende de la pieza y la avería. Te damos orientación antes y confirmamos plazo al recibirla (sin contar transporte)."),
+        ("¿Puedo enviar una pieza ya manipulada?", "Avísanos antes indicando qué se ha hecho. Menigar valora su admisión y la garantía pasa a 3 meses sobre lo reparado."),
+        ("¿Necesita ajustes al volver a montarla?", "Te indicaremos si requiere codificación o ajuste. El montaje debe realizarlo personal cualificado."),
+        ("¿Cómo preparo el paquete?", "Protege conectores, inmoviliza la pieza en caja rígida, mete el resumen dentro y guarda el seguimiento."),
+        ("¿Cómo consulto una reparación que ya está en Menigar?", "Escríbenos o llámanos con tu número de orden. No hace falta abrir una solicitud nueva."),
     ]
     def faq(index):
         question, answer = faqs[index]
@@ -232,19 +232,19 @@ def write_info_pages():
     groups = [("Antes de consultar", [0, 1, 2, 4]), ("Al preparar el envío", [3, 6, 8]), ("Precio, plazos y después", [5, 7, 9])]
     faq_html = "".join(f'<div class="pg-card"><h3>{e(name)}</h3>{"".join(faq(index) for index in indexes)}</div>' for name, indexes in groups)
     assert sorted(index for _, indexes in groups for index in indexes) == list(range(len(faqs))), "Every question belongs to one topic"
-    tiles = [("consulta", "/solicitud.html?tipo=consulta", "Consultar mi pieza", "Cuéntanos qué falla y añade una foto de la etiqueta."),
-             ("reloj", "#reparacion-en-curso", "Mi pieza ya está en Menigar", "Consulta una reparación en curso."),
-             ("caja", "/envios/", "Cómo funciona", "Los pasos y cómo preparar el envío."),
-             ("escudo", "/garantias/", "Garantía", "Qué cubre y cómo reclamarla.")]
+    tiles = [("consulta", "/solicitud.html?tipo=consulta", "Consultar mi pieza", "Fallo y foto de etiqueta."),
+             ("reloj", "#reparacion-en-curso", "Mi pieza ya está en Menigar", "Seguimiento por n.º de orden."),
+             ("caja", "/envios/", "Cómo funciona", "Pasos y embalaje."),
+             ("escudo", "/garantias/", "Garantía", "Cobertura y reclamación.")]
     tiles_html = "".join(f'<li><a class="pg-tile" href="{href}"><span class="pg-tile-icon">{svg_icon(icon)}</span><span class="pg-tile-title">{e(title)}</span><span class="pg-tile-text">{e(text)}</span></a></li>' for icon, href, title, text in tiles)
-    ayuda = intro_band("Ayuda", "¿En qué podemos ayudarte?", "Información para consultar un servicio, preparar la solicitud y enviar la unidad. Si tu caso necesita más contexto, habla con el laboratorio.", "Ayuda",
+    ayuda = intro_band("Ayuda", "¿En qué podemos ayudarte?", "Respuestas rápidas sobre consultas, envíos y seguimiento de tu pieza.", "Ayuda",
                        [("#contacto", "Contactar con el laboratorio", True, ""), ("tel:+34916622781", f"Llamar al {PHONE}", False, "")])
     ayuda += f"""<section class="pg-section pg-section--compact" aria-label="Lo más consultado"><div class="container"><ul class="pg-tiles">{tiles_html}</ul></div></section>
 <section class="pg-section" aria-labelledby="preguntas-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Preguntas frecuentes</p><h2 id="preguntas-titulo">Respuestas rápidas</h2></div><div class="pg-faq">{faq_html}</div></div></section>
 <section class="pg-help" aria-labelledby="contacto-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Contacto</p><h2 id="contacto-titulo">Habla con el laboratorio</h2></div><div class="pg-grid pg-grid--stretch">
-<section class="pg-card existing-repair-contact" id="reparacion-en-curso"><p class="eyebrow">Tu pieza ya está en Menigar</p><h2>Consultar una reparación en curso</h2><p>Contacta con el laboratorio e indica el número de orden, si lo tienes, y el nombre de quien solicitó la reparación. No necesitas crear otra consulta nueva.</p><p><a class="button button-primary" href="mailto:{EMAIL}?subject=Consulta%20de%20reparaci%C3%B3n%20en%20curso">Escribir sobre mi reparación</a></p><p><a href="tel:+34916622781">Llamar al {PHONE}</a></p></section>
-<div class="pg-card pg-contact" id="contacto"><p class="eyebrow">Atención directa</p><h2>Laboratorio y administración</h2><p>Escríbenos o llámanos en horario de laboratorio para consultas técnicas, envíos o facturación.</p><dl><dt>Asistencia técnica</dt><dd><a href="mailto:{EMAIL}">{EMAIL}</a></dd><dt>Administración</dt><dd><a href="mailto:admon@menigar.com">admon@menigar.com</a></dd><dt>Teléfonos</dt><dd><a class="pg-nowrap" href="tel:+34916622781">{PHONE}</a> / <a class="pg-nowrap" href="tel:+34916610397">91 661 03 97</a></dd><dt>Horario</dt><dd>Lunes a jueves: <span class="pg-nowrap">8:00–16:00</span>. Viernes: <span class="pg-nowrap">8:00–14:00</span>.</dd></dl></div>
-</div><p class="source-note">Contenido adaptado de las <a href="https://www.menigar.com/preguntas-frecuentes/" target="_blank" rel="noopener">preguntas frecuentes actuales</a> y del proceso documentado del laboratorio. Las condiciones concretas se comunican para cada caso.</p></div></section>"""
+<section class="pg-card existing-repair-contact" id="reparacion-en-curso"><p class="eyebrow">Reparación en marcha</p><h2>Consultar una reparación en curso</h2><p>Indícanos tu número de orden y el nombre del solicitante. No necesitas abrir una consulta nueva.</p><p><a class="button button-primary" href="mailto:{EMAIL}?subject=Consulta%20de%20reparaci%C3%B3n%20en%20curso">Escribir sobre mi reparación</a></p><p><a href="tel:+34916622781">Llamar al {PHONE}</a></p></section>
+<div class="pg-card pg-contact" id="contacto"><p class="eyebrow">Atención directa</p><h2>Laboratorio y administración</h2><dl><dt>Asistencia técnica</dt><dd><a href="mailto:{EMAIL}">{EMAIL}</a></dd><dt>Administración</dt><dd><a href="mailto:admon@menigar.com">admon@menigar.com</a></dd><dt>Teléfonos</dt><dd><a class="pg-nowrap" href="tel:+34916622781">{PHONE}</a> / <a class="pg-nowrap" href="tel:+34916610397">91 661 03 97</a></dd><dt>Horario</dt><dd>L–J <span class="pg-nowrap">8:00–16:00</span> · V <span class="pg-nowrap">8:00–14:00</span></dd></dl></div>
+</div><p class="source-note">Adaptado de <a href="https://www.menigar.com/preguntas-frecuentes/" target="_blank" rel="noopener">menigar.com/preguntas-frecuentes</a>.</p></div></section>"""
     path = PAGE["ayuda"]
     write_page(path, page("Ayuda y contacto", "Preguntas frecuentes sobre las reparaciones de Menigar. Cómo identificar tu pieza, preparar el envío y contactar con el laboratorio.", path, ayuda, path, INFO_HEAD, "info-page"))
 
@@ -268,16 +268,19 @@ def write_warranty_page():
 <ul class="g-facts"><li><strong>2 años</strong><span>de garantía limitada, desde la fecha de factura</span></li><li><strong>3 meses</strong><span>si la pieza llega manipulada o con intentos de reparación previos, sobre la parte reparada</span></li><li><strong>10 días</strong><span>para devolver tu compra sin usar, con su factura</span></li></ul></div></section>"""
     body = intro + f"""<section class="section g-section"><div class="container subpage-grid"><div class="g-body">
 <div class="g-pair"><article class="card g-card"><h2>Qué cubre</h2>{items(covered, "g-list--yes")}</article><article class="card g-card"><h2>Qué no cubre</h2>{items(not_covered, "g-list--no")}</article></div>
-<article class="card g-card"><h2>Pieza manipulada antes de llegar</h2><p>Si recibimos la pieza con síntomas de manipulación o intentos de reparación previos, la garantía se limita a 3 meses sobre la parte del material reparado, no sobre la totalidad de la pieza.</p></article>
-<article class="card g-card"><h2>Qué puede anular la garantía</h2><p>Estos son algunos de los motivos; puede haber otros:</p>{items(voiding, "g-list--warn g-list--cols")}</article>
-<article class="card g-card g-card--callout"><h2>Si tu unidad ya no tiene reparación</h2><p>Si Menigar determina que la unidad ya no se puede reparar, te ofrecerá, a su criterio, una unidad de intercambio o la devolución de la totalidad del importe facturado.</p></article>
-<article class="card g-card" id="devolucion"><p class="eyebrow">Garantía de devolución del dinero</p><h2>10 días para devolver tu compra</h2><p>Si por cualquier motivo no estás totalmente satisfecho con tu compra, envíanosla de vuelta y podrás cambiar el producto u obtener la devolución del dinero pagado por la pieza. Para ello, la pieza debe volver:</p><ul class="g-chips"><li>Sin usar</li><li>En un plazo de 10 días</li><li>En su embalaje original</li><li>Con la factura</li></ul><p class="g-note">No se devuelven las codificaciones o programaciones, las adaptaciones ni las comprobaciones posteriores del material vendido codificado o programado, listo para montar (<span lang="en">ready to run</span>).</p></article>
 <section class="g-claim" id="reclamar" aria-labelledby="reclamar-titulo"><h2 id="reclamar-titulo">Cómo reclamar la garantía</h2><ol class="g-steps">
 <li><h3>Ten a mano la factura original</h3><p>Sin la factura original de compra de la pieza no se puede efectuar ninguna devolución. Menigar se reserva el derecho a aceptarla o no.</p></li>
-<li><h3>Prepara la referencia y los códigos</h3><p>Para cualquier consulta, ten siempre preparada la referencia de la pieza defectuosa y los códigos de avería generados por la diagnosis.</p></li>
+<li><h3>Prepara la referencia y los códigos</h3><p>Ten preparada la referencia de la pieza defectuosa y los códigos de avería de la diagnosis.</p></li>
 <li><h3>Contacta con el laboratorio</h3><p>En garantía, Menigar puede volver a ver la pieza y repararla una vez más si es necesario. Si la pieza no puede enviarse para que la revisen sus técnicos, se pedirá la factura original de compra de la pieza de recambio. Cada caso se estudia de forma individual.</p></li></ol></section>
-<p class="source-note">Condiciones publicadas en la <a href="https://www.menigar.com/garantias/" target="_blank" rel="noopener">página de garantías de Menigar</a> (consultada el 26 de octubre de 2026). Pendientes de revisión y aprobación para la nueva web.</p>
-</div><aside class="card contact-card g-aside"><p class="eyebrow">¿Dudas con tu garantía?</p><h2>Habla con el laboratorio</h2><p>Ten a mano la factura, la referencia de la pieza y los códigos de avería de la diagnosis.</p><a class="button button-primary" href="mailto:{EMAIL}?subject=Consulta%20de%20garant%C3%ADa">Escribir sobre mi garantía</a><p><a href="tel:+34916622781">{PHONE}</a></p><p class="source-note">Si quieres comunicarte directamente con el Director General del grupo, escribe a <a href="mailto:{EMAIL}">{EMAIL}</a>.</p><p class="source-note">Lunes a jueves, de 8:00 a 16:00.<br>Viernes, de 8:00 a 14:00.</p></aside></div></section>"""
+<div class="g-more">
+<p class="eyebrow">Casos particulares y devoluciones</p>
+<details class="card g-card g-accordion"><summary><span>Pieza manipulada antes de llegar</span><small>Garantía de 3 meses</small></summary><div class="g-accordion-body"><p>Si recibimos la pieza con síntomas de manipulación o intentos de reparación previos, la garantía se limita a 3 meses sobre la parte del material reparado, no sobre la totalidad de la pieza.</p></div></details>
+<details class="card g-card g-accordion"><summary><span>Qué puede anular la garantía</span><small>8 motivos frecuentes</small></summary><div class="g-accordion-body"><p>Estos son algunos de los motivos; puede haber otros:</p>{items(voiding, "g-list--warn g-list--cols")}</div></details>
+<details class="card g-card g-accordion"><summary><span>Si tu unidad ya no tiene reparación</span><small>Intercambio o reembolso</small></summary><div class="g-accordion-body"><p>Si Menigar determina que la unidad ya no se puede reparar, te ofrecerá, a su criterio, una unidad de intercambio o la devolución de la totalidad del importe facturado.</p></div></details>
+<details class="card g-card g-accordion" id="devolucion"><summary><span>10 días para devolver tu compra</span><small>Garantía de devolución</small></summary><div class="g-accordion-body"><p>Si no estás satisfecho con tu compra, puedes cambiar el producto u obtener la devolución del importe pagado. La pieza debe volver:</p><ul class="g-chips"><li>Sin usar</li><li>En un plazo de 10 días</li><li>En su embalaje original</li><li>Con la factura</li></ul><p class="g-note">No se devuelven las codificaciones o programaciones, las adaptaciones ni las comprobaciones posteriores del material vendido codificado o programado, listo para montar (<span lang="en">ready to run</span>).</p></div></details>
+</div>
+<p class="source-note">Condiciones de <a href="https://www.menigar.com/garantias/" target="_blank" rel="noopener">menigar.com/garantias</a> (26 oct. 2026). Pendientes de revisión y aprobación para la nueva web.</p>
+</div><aside class="card contact-card g-aside"><p class="eyebrow">¿Dudas con tu garantía?</p><h2>Habla con el laboratorio</h2><p>Ten a mano factura, referencia y códigos de avería.</p><a class="button button-primary" href="mailto:{EMAIL}?subject=Consulta%20de%20garant%C3%ADa">Escribir sobre mi garantía</a><p><a href="tel:+34916622781">{PHONE}</a></p><p class="source-note">Contacto directo con el Director General del grupo: <a href="mailto:{EMAIL}">{EMAIL}</a>.<br>L–J 8:00–16:00 · V 8:00–14:00.</p></aside></div></section>"""
     path = PAGE["garantia"]
     write_page(path, page("Garantía de reparaciones", "Garantía limitada de dos años en las reparaciones de Menigar: qué cubre, qué no cubre, qué puede anularla, la devolución en 10 días y cómo reclamarla.", path, body, path, '<link rel="stylesheet" href="/garantia.css">', "warranty-page"))
 
@@ -366,7 +369,7 @@ def repair_page(record, records_by_id, records_by_path=None):
     # next to the consultation action and in the request review, without an
     # additional warning card before every model selector.
     if record.get("isAggregator") and not record.get('contentExpansion') and not record.get('contentPilot'):
-        body += '<div class="notice"><strong>Elige tu modelo o consulta tu pieza.</strong><p>Busca el modelo o la referencia concreta para consultar su variante. Si no aparece, cuéntanos el caso.</p></div>'
+        body += '<div class="notice"><strong>Elige tu modelo o consulta tu pieza.</strong><p>Si no ves tu versión, envíanos una foto de la etiqueta.</p></div>'
     body += pilot_content(record, records_by_id)
     body += bmw_content(record, records_by_id)
     body += render_sections(record)
@@ -381,21 +384,21 @@ def repair_page(record, records_by_id, records_by_path=None):
             if block.get("text"):
                 seen_texts.add(norm(block["text"]))
     if record.get("symptoms") and not record.get('contentExpansion'):
-        body += '<h2>¿Tu pieza tiene alguno de estos fallos?</h2><p>Comprueba si coinciden con lo que observas. La revisión de tu unidad permite confirmar el caso.</p>' + list_html([public_text(value, uid, 'symptom:' + str(i)) for i, value in enumerate(record["symptoms"])])
+        body += '<h2>Fallos frecuentes</h2>' + list_html([public_text(value, uid, 'symptom:' + str(i)) for i, value in enumerate(record["symptoms"])])
     if record.get("dtcCodes"):
-        body += '<h2>Códigos de avería de esta ficha</h2><p>El código ayuda a identificar el caso; por sí solo no confirma el origen del fallo.</p>' + list_html(record["dtcCodes"], "reference-list")
+        body += '<h2>Códigos de avería</h2>' + list_html(record["dtcCodes"], "reference-list")
         details = [item for item in record.get("dtcDetails", []) if item.get("description") and item.get("code") in record["dtcCodes"]]
         if details and not record.get("isInstruction"):
             body += '<details class="card"><summary>Ver descripción de los códigos</summary><dl class="detail-list">' + ''.join(f'<dt>{e(item["code"])}</dt><dd>{e(item["description"])}</dd>' for item in details) + '</dl></details>'
     if record.get("referenceGroups"):
         body += pilot_references(record)
     elif record.get("references") and record.get('contentExpansion') != 'source-v1':
-        body += f'<details class="card references-panel"><summary>Ver referencias de pieza ({len(record["references"])})</summary><p>Comprueba la etiqueta completa y la variante. Si no estás seguro, añade una fotografía a tu solicitud.</p>' + list_html(record["references"], "reference-list") + '</details>'
+        body += f'<details class="card references-panel"><summary>Ver referencias de pieza ({len(record["references"])})</summary>' + list_html(record["references"], "reference-list") + '</details>'
     fresh_instructions = [item for item in (record.get("instructions") or []) if str(item).strip() and norm(item) not in seen_texts]
     for item in fresh_instructions:
         seen_texts.add(norm(item))
     if fresh_instructions or record.get("instructionGroups") or record.get("relatedInstructions"):
-        body += '<h2>Qué debes tener en cuenta antes de enviar</h2>' + list_html(fresh_instructions) + instruction_tables(record.get("instructionGroups"))
+        body += '<h2>Antes de enviar</h2>' + list_html(fresh_instructions) + instruction_tables(record.get("instructionGroups"))
         related = []
         for related_uid in record.get("relatedInstructions") or []:
             item = records_by_id.get(related_uid)
@@ -403,24 +406,23 @@ def repair_page(record, records_by_id, records_by_path=None):
                 related.append(f'<li><a href="{safe_url(item["localPath"])}">{e(item.get("title") or "Instrucciones específicas del servicio")}</a></li>')
         if related:
             body += '<ul class="related-instructions">' + ''.join(related) + '</ul>'
-        body += '<p>Si no identificas con seguridad la variante o los componentes que se solicitan, confirma con Menigar antes de enviar. No desmontes componentes de seguridad sin personal cualificado.</p>'
     if record.get("sourceText") and not record.get("contentPilot") and not record.get('contentExpansion'):
-        body += '<details class="card source-detail"><summary>Más información del servicio y sus variantes</summary><p class="source-note">Consulta la generación y referencia de tu unidad; los fallos descritos no se atribuyen automáticamente a todas las variantes.</p><div class="source-excerpt">' + paragraphs([public_text(value, uid, 'additional:' + str(i)) for i, value in enumerate(str(record["sourceText"]).splitlines())]) + '</div></details>'
+        body += '<details class="card source-detail"><summary>Más información técnica</summary><div class="source-excerpt">' + paragraphs([public_text(value, uid, 'additional:' + str(i)) for i, value in enumerate(str(record["sourceText"]).splitlines())]) + '</div></details>'
     if record.get("timing") or record.get("warranty"):
         timing_text = public_text(record["timing"], uid, "timing") if record.get("timing") else ""
         warranty_text = public_text(record["warranty"], uid, "warranty") if record.get("warranty") else ""
         show_timing = bool(timing_text and norm(record.get("timing")) not in seen_texts and norm(timing_text) not in seen_texts)
         show_warranty = bool(warranty_text and norm(record.get("warranty")) not in seen_texts and norm(warranty_text) not in seen_texts)
         if show_timing or show_warranty:
-            body += '<h2>Plazo y garantía de este servicio</h2><dl class="detail-list">'
+            body += '<h2>Plazo y garantía</h2><dl class="detail-list">'
             if show_timing:
                 body += f'<dt>Plazo indicado</dt><dd>{e(timing_text)}</dd>'
             if show_warranty:
                 body += f'<dt>Garantía indicada</dt><dd>{e(warranty_text)}</dd>'
-            body += '</dl><p>Confirma las condiciones aplicables a tu pieza con Menigar. El plazo del laboratorio no incluye automáticamente el transporte.</p>'
+            body += '</dl>'
         body += '<p class="repair-warranty-link"><a href="/garantias/">Qué cubre la garantía y cómo reclamarla</a></p>'
-    body += '<p class="source-note">La selección del servicio no confirma un diagnóstico ni un presupuesto final.</p>'
-    body += f'''</div><aside class="card contact-card"><p class="eyebrow">Tu siguiente paso</p><h2>Consulta con los datos de tu pieza</h2><p>Cuéntanos qué falla y añade una foto de la etiqueta. Este servicio quedará seleccionado y podrás corregirlo aunque no reconozcas la variante.</p><a class="button button-primary" href="{e(request)}">Consultar mi pieza <span aria-hidden="true">↗</span></a><p>El laboratorio te orientará; el presupuesto final depende de la revisión de tu unidad.</p><hr><a class="button button-secondary" href="/servicios/">Buscar otra pieza</a><p><a href="/preguntas-frecuentes/#reparacion-en-curso">Consultar una reparación en curso</a></p><p class="source-note">Esta versión solo admite pruebas. Para una consulta real, contacta directamente con el laboratorio.</p></aside></div></section>'''
+    body += '<p class="source-note">El diagnóstico y el presupuesto final se confirman al revisar la unidad.</p>'
+    body += f'''</div><aside class="card contact-card"><h2>¿Es esta tu pieza?</h2><p>Envía el fallo y una foto de la etiqueta. El presupuesto final se confirma al revisar la unidad.</p><a class="button button-primary" href="{e(request)}">Consultar mi pieza <span aria-hidden="true">↗</span></a><div class="contact-card-links"><a href="/servicios/">Buscar otra pieza</a><a href="/preguntas-frecuentes/#reparacion-en-curso">Reparación en curso</a></div><p class="source-note">Vista de prueba · Consultas reales: <a href="tel:+34916622781">{PHONE}</a>.</p></aside></div></section>'''
     detail_head = ''
     if record.get('contentPilot'):
         detail_head += '<link rel="stylesheet" href="/hyundai.css">'
