@@ -91,6 +91,10 @@ class Service:
             '--config', str(self.config_path), '--public-root', str(ROOT), *args], capture_output=True, text=True)
 
 
+# An ABS piece must answer its questions (data/preguntas-pieza.js).
+ABS_ANSWERS = {'abs_testigo': 'si', 'abs_frena': 'no', 'abs_fuga': 'no'}
+
+
 class Client:
     def __init__(self, service):
         self.service = service
@@ -138,7 +142,7 @@ class PhpIntakeTests(unittest.TestCase):
         self.client = Client(self.service)
 
     def fixture(self, pdf=b'%PDF-1.4\n% isolated test\n%%EOF'):
-        unit = {'componentKey': 'abs', 'componentName': 'ABS / ESP', 'reference': '0012-ABC',
+        unit = {'componentKey': 'abs', 'componentName': 'ABS / ESP', 'reference': '0012-ABC', 'answers': ABS_ANSWERS,
                 'symptoms': 'Prueba ficticia: fallo intermitente', 'accessories': 'Un cable',
                 'attachments': [{'uploadKey': 'u0a0', 'name': 'prueba.pdf', 'mime': 'application/pdf', 'size': len(pdf)}]}
         payload = {'idempotencyKey': uuid.uuid4().hex, 'intent': 'consultation',
@@ -519,8 +523,124 @@ if __name__ == '__main__':
 
 
 @unittest.skipUnless(Path(PHP).is_file(), 'Set MENIGAR_PHP to a PHP 8.3 runtime')
+class PieceRulesTests(unittest.TestCase):
+    """Team requests of 24 Nov 2026: questions for ABS and engine ECUs, and reference or photo."""
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory(prefix='menigar-piezas-')
+        cls.service = Service(cls.temp.name)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.service.stop()
+        cls.temp.cleanup()
+
+    def send(self, unit, files=()):
+        payload = {'idempotencyKey': uuid.uuid4().hex, 'intent': 'consultation',
+            'customer': {'type': 'particular', 'name': 'Prueba piezas', 'email': 'piezas@example.invalid', 'phone': '600000000'},
+            'vehicle': {'brand': 'Seat', 'model': 'Leon'},
+            'units': [{'componentName': 'Pieza', 'symptoms': 'Fallo de prueba ficticio', 'attachments': [], **unit}],
+            'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'test-v1'}}
+        return Client(self.service).submit(payload, list(files))
+
+    def test_abs_and_engine_ecu_need_every_answer_from_its_list(self):
+        status, body, _ = self.send({'componentKey': 'abs', 'reference': 'R-1', 'answers': {**ABS_ANSWERS, 'abs_fuga': ''}})
+        self.assertEqual((status, body['error']), (422, 'Responde a las preguntas de la pieza 1.'))
+        status, body, _ = self.send({'componentKey': 'ecu', 'reference': 'R-1', 'answers': {'ecu_arranca': 'aveces'}})
+        self.assertEqual(status, 422)
+        ecu = {'ecu_arranca': 'se_para'}
+        status, saved, _ = self.send({'componentKey': 'ecu', 'reference': 'R-1', 'answers': {**ecu, 'otra': 'cosa'}})
+        self.assertEqual(status, 201, saved)
+        with sqlite3.connect(Path(self.service.config['dataDir']) / 'solicitudes.sqlite3') as db:
+            stored = json.loads(db.execute('SELECT payload FROM requests WHERE reference=?', (saved['reference'],)).fetchone()[0])
+        answers = stored['units'][0]['answers']
+        self.assertEqual([a['key'] for a in answers], list(ecu))
+        self.assertEqual(answers[0], {'key': 'ecu_arranca', 'question': '¿El coche arranca?', 'value': 'se_para', 'answer': 'Arranca y se para'})
+        # Other pieces have no questions, and nothing sent for them is kept.
+        status, saved, _ = self.send({'componentKey': 'cuadro', 'reference': 'R-1', 'answers': {'abs_frena': 'si'}})
+        self.assertEqual(status, 201, saved)
+
+    def test_a_piece_needs_its_reference_or_a_photo_of_the_label(self):
+        status, body, _ = self.send({'componentKey': 'cuadro', 'reference': '', 'unknownReference': True})
+        self.assertEqual((status, body['error']), (422, 'Escribe la referencia de la pieza 1 o adjunta una foto de su etiqueta.'))
+        pdf = b'%PDF-1.4\n% informe\n%%EOF'
+        status, _, _ = self.send({'componentKey': 'cuadro', 'reference': '', 'attachments': [{'uploadKey': 'u0a0', 'name': 'informe.pdf', 'mime': 'application/pdf', 'size': len(pdf)}]},
+                                 [('u0a0', 'informe.pdf', 'application/pdf', pdf)])
+        self.assertEqual(status, 422, 'un informe en PDF no sustituye a la foto de la etiqueta')
+        png = TestFormForTheTeamTests.tiny_png()
+        status, saved, _ = self.send({'componentKey': 'cuadro', 'reference': '', 'attachments': [{'uploadKey': 'u0a0', 'name': 'etiqueta.png', 'mime': 'image/png', 'size': len(png)}]},
+                                     [('u0a0', 'etiqueta.png', 'image/png', png)])
+        self.assertEqual(status, 201, saved)
+
+
+class CustomerCopyTests(unittest.TestCase):
+    """The customer gets a copy of the form by email (team request, 24 Nov 2026)."""
+    @classmethod
+    def setUpClass(cls):
+        cls.temp = tempfile.TemporaryDirectory(prefix='menigar-copia-')
+        cls.service = Service(cls.temp.name)
+        cls.service.config['notifications'].update({'customerCopy': True, 'customerTestAllowed': ['@menigar.com', 'permitido@example.invalid', 'probador.ficticio@gmail.com']})
+        cls.service.write_config()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.service.stop()
+        cls.temp.cleanup()
+
+    def send(self, email, kind='taller'):
+        payload = {'idempotencyKey': uuid.uuid4().hex, 'intent': 'repair',
+            'customer': {'type': kind, 'name': 'Taller Copia', 'contact': 'Ana Prueba', 'email': email, 'phone': '600000000',
+                         'taxId': 'B00000000', 'address': 'Calle Ficticia 1', 'city': 'Madrid', 'postalCode': '28001', 'country': 'España'},
+            'vehicle': {'brand': 'Seat', 'model': 'Leon', 'km': '120000'},
+            'units': [{'componentKey': 'abs', 'componentName': 'ABS y ESP', 'reference': 'R-1', 'symptoms': 'Testigo ABS encendido', 'answers': ABS_ANSWERS, 'attachments': []}],
+            'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'test-v1'}}
+        status, saved, _ = Client(self.service).submit(payload)
+        self.assertEqual(status, 201, saved)
+        return saved
+
+    def spooled(self, reference):
+        path = Path(self.service.config['dataDir']) / 'spool' / (reference + '-cliente.json')
+        deadline = time.monotonic() + 5
+        while not path.exists() and time.monotonic() < deadline: time.sleep(.05)
+        return json.loads(path.read_text()) if path.exists() else None
+
+    def events(self, reference):
+        with sqlite3.connect(Path(self.service.config['dataDir']) / 'solicitudes.sqlite3') as db:
+            return [row[0] for row in db.execute('SELECT kind FROM events WHERE request_reference=? ORDER BY id', (reference,))]
+
+    def test_an_allowed_test_address_gets_its_form_with_the_private_sheet_link(self):
+        saved = self.send('Ana@MENIGAR.com')
+        mail = self.spooled(saved['reference'])
+        self.assertIsNotNone(mail)
+        self.assertEqual(mail['to'], 'ana@menigar.com')
+        self.assertEqual(mail['subject'], 'PRUEBA · MENIGAR · Hemos recibido tu petición de reparación ' + saved['reference'])
+        self.assertIn(self.service.base + '/resumen.html#' + saved['requestId'], mail['body'])
+        for text in ['Hola Ana Prueba:', '¿Frena el coche correctamente?: No', 'Kilómetros: 120000', 'te enviaremos por correo la hoja de servicio']:
+            self.assertIn(text, mail['body'])
+        self.assertIn('Abrir e imprimir mi petición de reparación', mail['html'])
+        self.assertIn('customer_email_test_spooled', self.events(saved['reference']))
+
+    def test_a_tester_can_use_plus_tags_and_gmail_dots_but_not_another_mailbox(self):
+        # 25 Nov 2026: the user tested with «nombre+qa1@gmail.com» and no copy arrived.
+        for email in ['Probador.Ficticio+qa1@gmail.com', 'probadorficticio@googlemail.com']:
+            saved = self.send(email)
+            mail = self.spooled(saved['reference'])
+            self.assertIsNotNone(mail, email)
+            self.assertEqual(mail['to'], email.lower())
+        saved = self.send('probador.ficticia+qa1@gmail.com')
+        time.sleep(.3)
+        self.assertIsNone(self.spooled(saved['reference']))
+        self.assertIn('customer_email_skipped', self.events(saved['reference']))
+
+    def test_in_the_test_other_addresses_are_never_written_to(self):
+        saved = self.send('cliente-real@gmail.com')
+        time.sleep(.3)
+        self.assertIsNone(self.spooled(saved['reference']))
+        self.assertIn('customer_email_skipped', self.events(saved['reference']))
+
+
 class TestFormForTheTeamTests(unittest.TestCase):
-    """The test form shown to Ricardo and José Luis (12-11-2026): team area behind a login,
+    """The test form shown to the team (12-11-2026): team area behind a login,
     honest wording, and a notice email without the customer's contact data."""
 
     @classmethod
@@ -549,10 +669,11 @@ class TestFormForTheTeamTests(unittest.TestCase):
                 'phone': '600111222', 'deliveryMethod': 'otra-cosa', 'returnMethod': 'recogida_mano', 'taxId': 'B00000000',
                 'address': 'Calle Ficticia 9', 'city': 'Madrid', 'postalCode': '28001', 'country': 'España'},
             'vehicle': {'brand': 'Honda', 'model': 'Civic', 'plate': '0000ZZZ', 'vin': 'VINFICTICIO000001'},
-            'units': [{'componentKey': 'abs', 'componentName': 'ABS / ESP', 'reference': 'REF-1', 'symptoms': 'Testigo encendido', 'attachments': []},
-                      {'componentKey': 'cuadros', 'componentName': 'Cuadro', 'reference': '', 'unknownReference': True, 'symptoms': 'Sin luz en el display', 'attachments': []}],
+            'units': [{'componentKey': 'abs', 'componentName': 'ABS / ESP', 'reference': 'REF-1', 'symptoms': 'Testigo encendido', 'answers': ABS_ANSWERS, 'attachments': []},
+                      {'componentKey': 'cuadros', 'componentName': 'Cuadro', 'reference': '', 'unknownReference': True, 'symptoms': 'Sin luz en el display',
+                       'attachments': [{'uploadKey': 'u1a0', 'name': 'etiqueta.png', 'mime': 'image/png', 'size': len(self.tiny_png())}]}],
             'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'test-v1'}}
-        status, saved, _ = self.client.submit(payload)
+        status, saved, _ = self.client.submit(payload, [('u1a0', 'etiqueta.png', 'image/png', self.tiny_png())])
         self.assertEqual(status, 201, saved)
         return saved
 
@@ -676,7 +797,7 @@ class TestFormForTheTeamTests(unittest.TestCase):
         payload = {'idempotencyKey': uuid.uuid4().hex, 'intent': 'consultation',
             'customer': {'type': 'particular', 'name': 'Con Fotos', 'email': 'fotos@example.invalid', 'phone': '600000000'},
             'vehicle': {'brand': 'Honda', 'model': 'Civic'},
-            'units': [{'componentKey': 'abs', 'componentName': 'ABS / ESP', 'reference': 'R-9', 'symptoms': 'Testigo encendido',
+            'units': [{'componentKey': 'abs', 'componentName': 'ABS / ESP', 'reference': 'R-9', 'symptoms': 'Testigo encendido', 'answers': ABS_ANSWERS,
                 'attachments': [{'uploadKey': 'u0a0', 'name': 'etiqueta.png', 'mime': 'image/png', 'size': len(png)},
                                 {'uploadKey': 'u0a1', 'name': 'diagnosis.pdf', 'mime': 'application/pdf', 'size': len(pdf)}]}],
             'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'test-v1'}}

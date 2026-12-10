@@ -10,6 +10,7 @@ const root = path.resolve(__dirname, '..');
 const requestSource = fs.readFileSync(path.join(root, 'solicitud.js'), 'utf8');
 const receiptSource = fs.readFileSync(path.join(root, 'receipt.js'), 'utf8');
 const catalogueSource = fs.readFileSync(path.join(root, 'data/catalogo-v2.js'), 'utf8');
+const questionsSource = fs.readFileSync(path.join(root, 'data/preguntas-pieza.js'), 'utf8');
 const decode = value => String(value || '').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 const draftKey = search => 'menigar-request-v2:' + new URLSearchParams(search).toString();
 
@@ -115,6 +116,7 @@ function fixture(search = '', storage = new Map()) {
   };
   vm.createContext(context);
   vm.runInContext(catalogueSource,context,{filename:'data/catalogo-v2.js'});
+  vm.runInContext(questionsSource,context,{filename:'data/preguntas-pieza.js'});
   vm.runInContext(requestSource,context,{filename:'solicitud.js'});
   return {element,nodes,storage,posted,next,back,form,sections,active:()=>active,
     draft:()=>JSON.parse(storage.get(draftKey(search))),
@@ -127,7 +129,8 @@ function savedDraft(names = ['etiqueta.jpg','diagnosis.pdf']) {
   return {key:'test-request-0123456789',step:2,contextQuery:'La pantalla no enciende',values:{
     clientType:'particular',customerName:'Persona de prueba',customerEmail:'prueba@example.invalid',customerPhone:'600000000',
     vehicleBrand:'Honda',vehicleModel:'Civic',intent:'consultation'
-  },units:[{id:'pieza-prueba',catalogUid:'',componentKey:'abs',componentName:'ABS y ESP',manufacturer:'',reference:'',unknownReference:true,dtc:'',symptoms:'No funciona el componente',accessories:'',vehicleBrand:'',vehicleModel:'',files:[],missingFiles:names}]};
+  },units:[{id:'pieza-prueba',catalogUid:'',componentKey:'abs',componentName:'ABS y ESP',manufacturer:'',reference:'1K0 907 379',unknownReference:false,dtc:'',symptoms:'No funciona el componente',accessories:'',vehicleBrand:'',vehicleModel:'',
+    answers:{abs_testigo:'si',abs_frena:'si',abs_fuga:'no'},files:[],missingFiles:names}]};
 }
 function withDraft(draft = savedDraft()) { return new Map([[draftKey(''),JSON.stringify(draft)]]); }
 async function receiptMarkup(data) {
@@ -310,18 +313,53 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     assert.equal(view.draft().values.vehicleModelUnknown,true);
   });
 
+  await test('ABS y centralita piden sus preguntas, y cada pieza necesita referencia o foto de la etiqueta (24-11-2026).', async()=>{
+    const draft=savedDraft([]);Object.assign(draft.units[0],{reference:'',unknownReference:true,answers:{abs_testigo:'si'}});
+    const view=fixture('',withDraft(draft)); await view.ready();
+    view.element('privacyRead').checked=true; view.element('conditionsRead').checked=true;
+    await view.form.emit('submit');
+    assert.equal(view.posted.length,0);
+    const errors=view.element('formErrors').innerHTML;
+    assert.match(errors,/responde «¿Frena el coche correctamente\?»/);
+    assert.equal(errors.includes('¿Está el testigo'),false);
+    assert.match(errors,/escribe la referencia o adjunta una foto de la etiqueta/);
+    assert.match(view.element('unitsContainer').innerHTML,/Preguntas sobre el ABS \/ ESP/);
+    // Another kind of piece has no extra questions.
+    const other=savedDraft([]);Object.assign(other.units[0],{componentKey:'cuadro',componentName:'Cuadros de instrumentos',answers:{}});
+    const plain=fixture('',withDraft(other)); await plain.ready();
+    plain.element('privacyRead').checked=true; plain.element('conditionsRead').checked=true;
+    await plain.form.emit('submit');
+    assert.equal(plain.posted.length,1);
+    assert.deepEqual(plain.posted[0].units[0].answers,{});
+    assert.equal('year' in plain.posted[0].vehicle,false);
+  });
+
   await test('El resumen no presenta España por defecto como dirección de una consulta; conserva los datos de envío reales.', async()=>{
     const data={reference:'SOL-TEST',mode:'review',intent:'consultation',customer:{name:'Prueba',email:'test@example.invalid',phone:'600000000',country:'España',returnCountry:'España'},vehicle:{brand:'Honda',model:'',modelUnknown:true},units:[]};
     const consultation=await receiptMarkup(data);
     assert.match(consultation,/Modelo desconocido/);
-    for(const label of ['Identificación fiscal','Dirección','Devolución'])assert.equal(consultation.includes('<dt>'+label+'</dt>'),false);
+    for(const label of ['DNI / NIF','Dirección','Localidad / provincia','Código postal','Devolución'])assert.equal(consultation.includes('<dt>'+label+'</dt>'),false);
     assert.equal(consultation.includes('<dd class="pre">España</dd>'),false);
     Object.assign(data.customer,{taxId:'TEST-123',address:'Calle de prueba 1',city:'Madrid',postalCode:'28000'});
     const informed=await receiptMarkup(data);
-    assert.match(informed,/<dt>Identificación fiscal<\/dt>/);assert.match(informed,/Calle de prueba 1, 28000, Madrid, España/);
+    assert.match(informed,/<dt>DNI \/ NIF<\/dt>/);assert.match(informed,/<dt>Dirección<\/dt><dd class="pre">Calle de prueba 1<\/dd>/);
+    assert.match(informed,/<dt>Localidad \/ provincia<\/dt><dd class="pre">Madrid<\/dd>/);assert.match(informed,/<dt>Código postal<\/dt><dd class="pre">28000<\/dd>/);
+    assert.equal(informed.includes('Nota legal'),false);
     data.intent='repair';data.customer={...data.customer,address:'',city:'',postalCode:'',taxId:''};
+    data.units=[{componentName:'ABS y ESP',manufacturer:'ATE',reference:'R-1',symptoms:'Testigo encendido',vehicleBrand:'',vehicleModel:'',attachments:[]}];
     const shipping=await receiptMarkup(data);
-    for(const label of ['Identificación fiscal','Dirección','Devolución'])assert.ok(shipping.includes('<dt>'+label+'</dt>'));
+    for(const label of ['DNI / NIF','Dirección','Localidad / provincia','Código postal','Devolución'])assert.ok(shipping.includes('<dt>'+label+'</dt>'));
+    // Everything the paper «Petición de reparación» asks for is on the printed sheet.
+    for(const text of ['PETICIÓN DE REPARACIÓN','Contacto (Sr./Sra.)','Nº de chasis (bastidor)','Marca de la pieza','Descripción de defectos',
+      'Nota legal y firma','declara estar enterado de las condiciones legales','<span>Firma</span>','informacion@menigar.com',
+      'Embalaje suficiente con daños','Embalaje insuficiente sin daños aparentes','Embalaje insuficiente y material dañado'])assert.ok(shipping.includes(text),text);
+    // The stamp box is only for workshops and companies.
+    assert.equal(shipping.includes('Sello'),false);
+    assert.equal(shipping.includes('Año de matriculación'),false);
+    data.customer.type='taller';data.units[0].answers=[{key:'abs_fuga',question:'¿Hay fuga de líquido hidráulico?',value:'no',answer:'No'}];
+    const workshop=await receiptMarkup(data);
+    assert.ok(workshop.includes('Sello del taller o empresa'));
+    assert.match(workshop,/<dt>¿Hay fuga de líquido hidráulico\?<\/dt><dd>No<\/dd>/);
     assert.equal(shipping.includes('<dd class="pre">España</dd>'),false);
   });
 
@@ -345,6 +383,19 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     assert.equal(/taller esta orden|Odoo/.test(markup),false);
     data.mode='production';
     assert.equal((await receiptMarkup(data)).includes('doc-test-banner'),false);
+  });
+
+  await test('El DNI / NIF / CIF se pide el primero de los datos del cliente y solo es obligatorio al enviar la pieza (9-12-2026).', async()=>{
+    // The team: the NIF is what finds and organises a customer, so it is always asked, before the name.
+    const html=fs.readFileSync(path.join(root,'solicitud.html'),'utf8');
+    const shippingBlock=html.slice(html.indexOf('id="shippingFields"'),html.indexOf('</fieldset>',html.indexOf('id="shippingFields"')));
+    assert.equal(shippingBlock.includes('id="taxId"'),false);
+    assert.ok(html.indexOf('id="taxId"')<html.indexOf('id="customerName"'));
+    assert.ok(html.indexOf('id="clientType"')<html.indexOf('id="taxId"'));
+    assert.match(html,/<label for="taxId">DNI \/ NIF \/ CIF<\/label>/);
+    const view=fixture('?tipo=consulta');
+    await view.ready();
+    assert.equal(view.element('taxId').required,false);
   });
 
   console.log('\n'+passed+' pruebas del controlador real de solicitud superadas.');

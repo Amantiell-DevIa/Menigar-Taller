@@ -30,6 +30,7 @@ import getpass
 import hashlib
 import io
 import json
+import os
 import re
 import ssl
 import sys
@@ -94,6 +95,12 @@ class Remote:
         self.mkdirs(path.rsplit('/', 1)[0])
         self.ftp.storbinary('STOR ' + path, io.BytesIO(data))
 
+    def chmod(self, mode: str, path: str) -> None:
+        try:
+            self.ftp.sendcmd(f'SITE CHMOD {mode} {path}')
+        except Exception:
+            pass  # Some FTP servers ignore SITE CHMOD; PHP enforces 0700/0600 on runtime dirs too.
+
     def remove_empty_dirs(self, root: str) -> None:
         for name, facts in list(self.ftp.mlsd(root, facts=['type'])):
             if facts.get('type') == 'dir' and name not in {'.', '..'}:
@@ -119,7 +126,13 @@ def main() -> None:
     parser.add_argument('paquete', type=Path)
     parser.add_argument('privada', type=Path)
     parser.add_argument('--host', required=True, help='servidor FTP de Hostytec')
+    parser.add_argument('--clave-odoo', action='store_true',
+                        help='pide la clave de Odoo (sin mostrarla) y la sube a la zona privada para el conector')
+    parser.add_argument('--clave-odoo-archivo', type=Path,
+                        help='toma la clave de Odoo de este archivo (el que escribe guardar_clave_odoo.py) en vez de pedirla')
     args = parser.parse_args()
+    if args.clave_odoo_archivo:
+        args.clave_odoo = True
 
     manifest = json.loads((args.paquete / 'MANIFIESTO.json').read_text())
     config_file = args.privada / 'config-subpath.php'
@@ -128,6 +141,8 @@ def main() -> None:
     if not data_dir.startswith(SERVER_ROOT + APP + '/private/'):
         sys.exit('La carpeta de datos de la configuración no está en la zona privada del subdominio.')
     data_ftp = data_dir.removeprefix(SERVER_ROOT)
+    if args.clave_odoo and f'"keyFile": "{SERVER_ROOT}{APP}/private/odoo-clave.txt"' not in config_text:
+        sys.exit('La configuración no tiene el bloque «odoo» con la clave en la zona privada: añádelo antes de subir la clave.')
     uploads = {name: (args.paquete / name).read_bytes() for name in manifest['files']}
     for name, data in uploads.items():
         if hashlib.sha256(data).hexdigest() != manifest['files'][name]['sha256']:
@@ -137,11 +152,18 @@ def main() -> None:
     user = input('Usuario del FTP de Hostytec: ').strip()
     remote = Remote(args.host, user, getpass.getpass('Contraseña del FTP (no se muestra ni se guarda): '))
     print('Conectado por FTPS con certificado verificado.')
+    if args.clave_odoo_archivo:
+        odoo_key = args.clave_odoo_archivo.expanduser().read_text(encoding='utf-8').strip()
+    else:
+        odoo_key = getpass.getpass('Clave de Odoo (no se muestra ni se guarda): ').strip() if args.clave_odoo else ''
+    if args.clave_odoo and (len(odoo_key) < 20 or any(c.isspace() for c in odoo_key)):
+        sys.exit('Eso no parece una clave de Odoo: no se ha cambiado nada.')
 
     # 1. Inventory, kept privately so the previous state can be compared or restored.
     before = {'fecha': datetime.now().isoformat(timespec='seconds'), 'publico': remote.walk(PUBLIC), 'subdominio': remote.walk(APP)}
     log = args.privada / ('inventario-antes-' + datetime.now().strftime('%Y%m%d-%H%M') + '.json')
     log.write_text(json.dumps(before, indent=2, ensure_ascii=False))
+    os.chmod(log, 0o600)
     stale = sorted(path for path in before['publico'] if path.removeprefix('/httpdocs/') not in {n.removeprefix('httpdocs/') for n in uploads})
     print(f'Inventario guardado en {log}: {len(before["publico"])} archivos en {PUBLIC}, {len(before["subdominio"])} en {APP}.')
 
@@ -151,10 +173,21 @@ def main() -> None:
         sys.exit('Cancelado: no se ha cambiado nada.')
     remote.mkdirs(data_ftp + '/uploads')
     remote.mkdirs(data_ftp + '/spool')
+    remote.mkdirs(data_ftp + '/sessions')
+    remote.chmod('700', APP + '/private')
+    remote.chmod('700', data_ftp)
+    remote.chmod('700', data_ftp + '/uploads')
+    remote.chmod('700', data_ftp + '/spool')
+    remote.chmod('700', data_ftp + '/sessions')
     for name, data in uploads.items():
         if name.startswith('pruebas.menigar.com/'):
             remote.put('/' + name, data)
     remote.put(APP + '/private/config-subpath.php', config_text.encode())
+    remote.chmod('600', APP + '/private/config-subpath.php')
+    if odoo_key:
+        remote.put(APP + '/private/odoo-clave.txt', (odoo_key + '\n').encode())
+        remote.chmod('600', APP + '/private/odoo-clave.txt')
+        print('Clave de Odoo guardada en la zona privada.')
     for name, data in uploads.items():
         if name.startswith('httpdocs/'):
             remote.put('/' + name, data)

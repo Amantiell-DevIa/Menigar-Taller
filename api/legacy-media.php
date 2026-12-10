@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 // Exact public-media aliases only. No intake credentials, database or user files.
+header_remove('X-Powered-By');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex');
@@ -16,7 +17,7 @@ try {
     }
     $routes = json_decode(file_get_contents($mapPath), true, 8, JSON_THROW_ON_ERROR);
     $target = $routes[$path] ?? '';
-    if (!is_string($target) || !preg_match('~^/assets/(?:media|documentos)/[A-Za-z0-9/_\-.]+$~D', $target)) {
+    if (!is_string($target) || str_contains($target, '..') || !preg_match('~^/assets/(?:media|documentos)/[A-Za-z0-9/_\-.]+$~D', $target)) {
         http_response_code(404); exit;
     }
     $public = defined('MENIGAR_APP_ROOT') ? $root : dirname(__DIR__);

@@ -164,7 +164,7 @@
 .doc-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 20px;padding:14px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:10px}
 .doc-step{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:#1e293b}
 .doc-step>span{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#0f2438;color:#fff;font-weight:800;font-size:12px;flex-shrink:0;margin-top:1px}
-.doc-step strong{display:block;color:#0f172a;font-size:13px;margin-bottom:2px}
+.doc-step>div>strong{display:block;color:#0f172a;font-size:13px;margin-bottom:2px}
 .doc-step p{margin:0;color:#334155}
 .doc-banner-consult{margin:0 0 20px;padding:14px 16px;background:#f0f9ff;border-left:4px solid #0284c7;border-radius:6px;font-size:13.5px;color:#0c4a6e}
 .doc-grid-2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-bottom:20px;align-items:stretch}
@@ -240,4 +240,88 @@
   .box-label-dest h2{font-size:13pt}
   .box-dest-address{font-size:10.5pt}
   .doc-test-banner{background:none;color:#000;border-color:#000}
+}
+
+/* Test mark on the customer document: visible on screen and on paper. */
+.doc-test-banner{margin:0 0 16px;padding:10px 16px;border:2px dashed #b45309;border-radius:8px;background:#fff4d6;color:#6b4200;font-size:14px}
+@media print{.doc-test-banner{background:none;color:#000;border-color:#000}}
+
+/* Legal note, signature and reception check of the paper «Petición de reparación». */
+.doc-legal{margin:16px 0;padding:12px 16px;border:1.5px solid #0f2438;border-radius:8px;break-inside:avoid}
+.doc-legal h2,.doc-reception h2{margin:0 0 8px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#0f2438}
+.doc-legal p{margin:0 0 6px;font-size:11.5px;line-height:1.45;color:#1e293b}
+.doc-sign-grid{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;gap:10px;margin:10px 0 8px}
+.doc-sign-box{min-height:78px;border:1.5px solid #94a3b8;border-radius:6px;padding:6px 10px}
+.doc-sign-box span{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#475569}
+.doc-sign-box strong{display:block;margin-top:6px;font-size:13px;color:#0f172a}
+.doc-legal p.doc-legal-required{margin:0;padding:8px 12px;background:#0f2438;border-radius:6px;color:#fff;font-size:11.5px}
+.doc-legal p.doc-legal-required strong{color:#fff}
+.doc-reception{margin:0 0 16px;padding:10px 16px;border:1.5px dashed #64748b;border-radius:8px;break-inside:avoid}
+.doc-reception h2{color:#475569}
+@media(max-width:720px){.doc-sign-grid{grid-template-columns:1fr}}
+@media print{
+  .doc-legal{margin:8px 0;padding:8px 12px}
+  .doc-legal h2,.doc-reception h2{font-size:8.5pt;margin-bottom:5px}
+  .doc-legal p{font-size:7.5pt;margin-bottom:4px}
+  .doc-sign-grid{grid-template-columns:1fr 1.4fr 1.4fr!important;margin:6px 0}
+  .doc-sign-box{min-height:20mm}
+  .doc-legal p.doc-legal-required{font-size:8pt;padding:6px 10px}
+  .doc-reception{margin:0 0 8px;padding:6px 12px}
+  .doc-reception .doc-check-grid{font-size:8pt}
+}
+
+/* The generic «.receipt h2» size (21px) was winning over the sheet's own section titles. */
+.receipt .doc-panel-title{font-size:12.5px}
+.receipt .doc-section-heading{font-size:13px;break-after:avoid}
+@media print{
+  .receipt .doc-panel-title{font-size:8.5pt}
+  .receipt .doc-section-heading{font-size:9pt}
+  .doc-unit-files{display:none}
+  /* Page 1: the signed request that goes inside the box. Page 2: the label for the outside. */
+  .doc-customer-page{break-before:page}
+  .doc-sheet>.doc-test-banner{margin-bottom:6px}
+}
+
+.doc-customer-page{margin-top:22px}
+.doc-customer-page>.doc-section-heading{margin-bottom:10px}
+
+.doc-nowrap{white-space:nowrap}
+/* Page 1 holds the whole signed request with one piece, like the paper form. */
+@media print{
+  .doc-company{font-size:7.5pt;line-height:1.35}
+  .doc-logo{height:26px;padding:5px 10px;margin-bottom:6px}
+  .doc-ref-box h1{font-size:15pt}
+  .receipt dl.doc-dl{grid-template-columns:132px minmax(0,1fr)!important}
+  .receipt .doc-unit-card{margin-top:0;padding-top:0}
+  .receipt .doc-section-heading{margin:8px 0 5px}
+  .doc-sign-box{min-height:17mm}
+  .doc-legal{margin:6px 0}
+}
+
+/* Private customers sign without a stamp box. */
+.doc-sign-grid.is-private{grid-template-columns:1fr 2fr}
+@media print{.doc-sign-grid.is-private{grid-template-columns:1fr 2fr!important}}
+/* Extra questions for ABS and engine ECUs, and optional vehicle fields. */
+.unit-questions{margin:18px 0;padding:16px 18px;border:1px solid var(--p-line,#d8e1ed);border-radius:10px;background:#f6f9fc}
+.unit-questions legend{padding:0 6px;font-weight:700;color:#0a192f}
+.unit-questions .form-grid{margin:12px 0 0}
+.field-optional{font-weight:400;color:#607089}
+
+.doc-answers{padding:8px 14px 10px;border-top:1px solid #e2e8f0;background:#f8fafc}
+.doc-answers>p{margin:0 0 6px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#475569}
+.receipt .doc-answers dl{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin:0}
+.doc-answers dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #e2e8f0;padding:2px 0}
+.receipt .doc-answers dt{color:#475569;font-size:12px;line-height:1.35}
+.receipt .doc-answers dd{margin:0;font-size:12px;font-weight:700;color:#0f172a;text-align:right}
+@media(max-width:720px){.receipt .doc-answers dl{grid-template-columns:1fr}}
+@media print{.doc-answers{padding:5px 10px 6px}.receipt .doc-answers dt,.receipt .doc-answers dd{font-size:7.5pt}.doc-answers>p{font-size:7pt;margin-bottom:3px}}
+
+@media print{
+  .doc-test-banner{margin:0 0 6px;padding:4px 10px;font-size:8pt}
+  .doc-header{margin-bottom:8px;padding-bottom:6px}
+  .doc-sign-box{min-height:15mm}
+  .doc-legal p{font-size:7pt;line-height:1.35}
+  .doc-legal{padding:6px 10px}
+  .doc-reception{padding:4px 10px}
+  .doc-grid-2{margin-bottom:6px!important}
 }

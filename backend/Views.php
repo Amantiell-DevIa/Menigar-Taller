@@ -17,6 +17,11 @@ final class Views
         'notification_accepted_by_mta' => 'Aviso enviado por correo',
         'notification_test_spooled' => 'Aviso guardado sin enviar (prueba)',
         'reviewed' => 'Revisada',
+        'odoo_sent' => 'Enviada a Odoo',
+        'customer_email_sent' => 'Copia enviada al cliente por correo',
+        'customer_email_test_spooled' => 'Copia al cliente guardada sin enviar (prueba)',
+        'customer_email_skipped' => 'Copia al cliente no enviada: correo no autorizado en la prueba',
+        'customer_email_failed' => 'No se pudo enviar la copia al cliente',
     ];
 
     public static function e(mixed $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -256,6 +261,31 @@ final class Views
 
     // --------------------------------------------------------------- request
 
+    /** Odoo test connection: where this request is in Odoo, with one link per piece. */
+    private static function odooCard(array $odoo, string $base, string $csrf): string
+    {
+        $state = (string) ($odoo['state'] ?? 'nuevo');
+        $html = '<section class="eq-card" id="odoo" aria-labelledby="eq-odoo"><h2 id="eq-odoo">Odoo (prueba)</h2>';
+        if ($state === 'sent') {
+            $html .= '<p>' . self::chip('done', 'En Odoo') . ' Enviada ' . self::e(self::when((string) $odoo['synced_at'])) . '. Una orden de reparación por pieza, con su código.</p><ul class="eq-odoo-links">';
+            foreach ($odoo['orders'] ?? [] as $code => $id) {
+                $html .= '<li><a href="' . self::e((string) ($odoo['links'][$code] ?? '#')) . '" target="_blank" rel="noopener">' . self::e((string) $code) . '</a></li>';
+            }
+            $html .= '</ul>';
+        } elseif ($state === 'error') {
+            $html .= '<p>' . self::chip('warn', 'No enviada') . ' ' . self::e((string) $odoo['last_error']) . '</p>'
+                . '<p class="eq-muted">Se reintentará sola. Intentos: ' . (int) $odoo['attempts'] . '.</p>';
+        } elseif ($state === 'skipped') {
+            $html .= '<p>' . self::chip('plain', 'No se envía') . ' ' . self::e((string) $odoo['last_error']) . '</p>';
+        } else {
+            $html .= '<p>' . self::chip('plain', 'Pendiente') . ' Aún no se ha enviado a Odoo.</p>';
+        }
+        $label = $state === 'sent' ? 'Volver a enviar (no duplica)' : 'Enviar a Odoo ahora';
+        return $html . '<form method="post" action="' . $base . '/odoo"><input type="hidden" name="csrf" value="' . self::e($csrf) . '">'
+            . '<button class="eq-btn" type="submit">' . self::icon('refresh') . self::e($label) . '</button></form>'
+            . '<p class="eq-muted"><a href="' . $base . '/datos.csv">Descargar CSV</a> (una fila por pieza)</p></section>';
+    }
+
     private static function eventLabel(array $event): string
     {
         if (preg_match('/^unit_updated_P(\d+)$/', $event['kind'], $m)) return 'P' . $m[1] . ' actualizada';
@@ -263,7 +293,7 @@ final class Views
         return self::EVENT_LABELS[$event['kind']] ?? $event['kind'];
     }
 
-    public static function staffRequest(array $row, string $csrf, string $mode, array $units = [], string $basePath = '', int $savedUnit = 0, array $events = [], string $actor = ''): string
+    public static function staffRequest(array $row, string $csrf, string $mode, array $units = [], string $basePath = '', int $savedUnit = 0, array $events = [], string $actor = '', array $odoo = []): string
     {
         $bp = self::e(rtrim($basePath, '/'));
         $ref = (string) $row['reference'];
@@ -306,6 +336,7 @@ final class Views
 
         // Side column: contact first, because the next step is usually a call.
         $phone = (string) ($c['phone'] ?? ''); $email = (string) ($c['email'] ?? '');
+        $safeMailto = str_replace(['%', '?', '&', '#', ' '], ['%25', '%3F', '%26', '%23', '%20'], $email);
         $intl = self::internationalPhone($phone);
         $person = $c['contact'] ?: $c['name'];
         $contact = static fn(string $id, string $where): string => '<section class="eq-card eq-contact ' . $where . '" aria-labelledby="' . $id . '"><h2 id="' . $id . '">Contacto</h2>'
@@ -315,9 +346,9 @@ final class Views
             . '<li><span class="eq-contact-value">' . self::e($phone) . '</span>' . self::copyButton($phone, 'el teléfono') . '</li>'
             . '<li><span class="eq-contact-value">' . self::e($email) . '</span>' . self::copyButton($email, 'el correo') . '</li></ul>'
             . '<div class="eq-contact-actions">'
-            . '<a class="eq-btn" href="tel:+' . self::e($intl) . '">' . self::icon('phone') . 'Llamar</a>'
-            . '<a class="eq-btn" href="https://wa.me/' . self::e($intl) . '" target="_blank" rel="noopener noreferrer">' . self::icon('chat') . 'WhatsApp</a>'
-            . '<a class="eq-btn" href="mailto:' . self::e($email) . '?subject=' . rawurlencode('MENIGAR · ' . $ref) . '">' . self::icon('mail') . 'Correo</a>'
+            . ($intl !== '' ? '<a class="eq-btn" href="tel:+' . self::e($intl) . '">' . self::icon('phone') . 'Llamar</a>'
+                . '<a class="eq-btn" href="https://wa.me/' . self::e($intl) . '" target="_blank" rel="noopener noreferrer">' . self::icon('chat') . 'WhatsApp</a>' : '')
+            . '<a class="eq-btn" href="mailto:' . self::e($safeMailto) . '?subject=' . rawurlencode('MENIGAR · ' . $ref) . '">' . self::icon('mail') . 'Correo</a>'
             . '</div></section>';
 
         $address = self::addressLabel($c);
@@ -337,7 +368,7 @@ final class Views
                 'Vehículo' => self::vehicleLabel($v),
                 'Matrícula' => $v['plate'] ?: 'No indicada',
                 'Bastidor (VIN)' => $v['vin'] ?: 'No indicado',
-                'Año y kilómetros' => ($v['year'] ?: '—') . ' / ' . ($v['km'] ?: '—'),
+                'Kilómetros' => $v['km'] ?: '—',
                 'Lo que buscó en la web' => $p['contextQuery'] ?: 'Entró directamente al formulario',
             ]) . '</section>';
 
@@ -347,9 +378,9 @@ final class Views
             $history .= '<li><span>' . self::e(self::eventLabel($event)) . $who . '</span><time datetime="' . self::e($event['created_at']) . '">' . self::e(self::when((string) $event['created_at'])) . '</time></li>';
         }
         $side .= '<section class="eq-card" aria-labelledby="eq-historial"><h2 id="eq-historial">Historial</h2>' . ($events ? $history . '</ol>' : '<p class="eq-muted">Sin movimientos.</p>') . '</section>'
-            . '<section class="eq-card eq-card-quiet" id="exportar" aria-labelledby="eq-gestion"><h2 id="eq-gestion">Programa de gestión</h2>'
+            . ($odoo ? self::odooCard($odoo, $base, $csrf) : '<section class="eq-card eq-card-quiet" id="exportar" aria-labelledby="eq-gestion"><h2 id="eq-gestion">Programa de gestión</h2>'
             . '<p>Esta prueba no está conectada a ningún programa: hoy los datos se teclean en MotorWin. Para comprobar si se pueden importar sin teclear, descarga el archivo (una fila por pieza).</p>'
-            . '<a class="eq-btn" href="' . $base . '/datos.csv">' . self::icon('download') . 'Descargar CSV</a></section>';
+            . '<a class="eq-btn" href="' . $base . '/datos.csv">' . self::icon('download') . 'Descargar CSV</a></section>');
 
         // Main column: one card per piece.
         $main = $contact('eq-contacto-movil', 'eq-only-narrow');
@@ -370,6 +401,7 @@ final class Views
             $client += ['Fabricante' => $unit['manufacturer'] ?: 'Por comprobar en la etiqueta', 'Código de avería' => $unit['dtc'] ?: 'No indicado', 'Accesorios' => $unit['accessories'] ?: 'Solo la pieza'];
             $otherVehicle = trim($unit['vehicleBrand'] . ' ' . $unit['vehicleModel']);
             if ($otherVehicle !== '') $client['Vehículo de esta pieza'] = $otherVehicle;
+            foreach ($unit['answers'] ?? [] as $item) $client[(string) $item['question']] = (string) $item['answer'];
 
             $main .= '<section class="eq-card eq-piece" id="unidad-' . $num . '" aria-labelledby="eq-p' . $num . '">'
                 . '<header class="eq-piece-head"><span class="eq-piece-code" aria-hidden="true">P' . $num . '</span>'
@@ -462,7 +494,7 @@ final class Views
                     'Marca y modelo' => trim(($u['x_vehicle_brand'] ?: $v['brand']) . ' ' . ($u['x_vehicle_model'] ?: '')),
                     'Matrícula' => $v['plate'] ?: 'No indicada',
                     'Bastidor (VIN)' => $v['vin'] ?: 'No indicado',
-                    'Año y kilómetros' => ($v['year'] ?: '-') . ' / ' . ($v['km'] ?: '-'),
+                    'Kilómetros' => $v['km'] ?: '-',
                 ]) . '</section></div>'
                 . '<section><h2>La pieza</h2>' . self::details([
                     'Fabricante' => $u['x_manufacturer'] ?: 'Por comprobar en la etiqueta',

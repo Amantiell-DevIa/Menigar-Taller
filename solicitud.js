@@ -7,6 +7,11 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const uuid = () => crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map(value=>value.toString(16).padStart(2,'0')).join('');
   const families = window.MENIGAR_FAMILIES || [];
+  const unitQuestions = window.MENIGAR_UNIT_QUESTIONS || {};
+  const questionsFor = unit => unitQuestions[unit.componentKey]?.questions || [];
+  // A photo still waiting to be re-attached after a reload counts: the review step asks for it again.
+  const hasPhoto = unit => unit.files.some(file => String(file.type || '').startsWith('image/'))
+    || (unit.missingFiles || []).some(name => /\.(jpe?g|png|webp)$/i.test(name));
   const catalogue = window.MENIGAR_CATALOG || [];
   const params = new URLSearchParams(location.search);
   // Folder this script is served from ('' at the site root, '/pruebas' in the test install),
@@ -17,7 +22,7 @@
   const draftKey = 'menigar-request-v2:' + params.toString();
   const receiptKey = draftKey + ':receipt';
   const customerFields = ['clientType','customerName','customerContact','customerEmail','customerPhone','deliveryMethod','returnMethod','taxId','address','city','province','postalCode','country','returnAddress','returnCity','returnPostalCode','returnCountry'];
-  const vehicleFields = ['vehicleBrand','vehicleModel','vehiclePlate','vehicleVin','vehicleYear','vehicleKm'];
+  const vehicleFields = ['vehicleBrand','vehicleModel','vehiclePlate','vehicleVin','vehicleKm'];
   let state = {key:uuid(),step:0,units:[],contextQuery:params.get('q') || params.get('consulta') || ''};
   let config = null;
   let submitting = false;
@@ -43,7 +48,7 @@
   }
 
   function blankUnit() {
-    return {id:uuid(),catalogUid:'',componentKey:'',componentName:'',manufacturer:'',reference:'',unknownReference:false,dtc:'',symptoms:'',accessories:'',vehicleBrand:'',vehicleModel:'',files:[]};
+    return {id:uuid(),catalogUid:'',componentKey:'',componentName:'',manufacturer:'',reference:'',unknownReference:false,dtc:'',symptoms:'',accessories:'',vehicleBrand:'',vehicleModel:'',answers:{},files:[]};
   }
 
   function pendingFileNames(unit) {
@@ -124,6 +129,10 @@
       card.querySelectorAll('[data-unit-field]').forEach(input => {
         unit[input.dataset.unitField] = input.type === 'checkbox' ? input.checked : input.value;
       });
+      // Only the answers to the questions of the piece now chosen.
+      const answers = {};
+      card.querySelectorAll('[data-unit-answer]').forEach(select => { if (select.value) answers[select.dataset.unitAnswer] = select.value; });
+      unit.answers = answers;
       const family = families.find(item => item.key === unit.componentKey);
       unit.componentName = family?.name || unit.customComponent || (unit.componentKey === 'otro' ? '' : unit.componentName);
     });
@@ -142,6 +151,18 @@
     try { sessionStorage.setItem(draftKey, JSON.stringify(draft)); } catch (_) { /* Input remains in memory if storage is unavailable. */ }
   }
 
+  function questionsMarkup(unit) {
+    const group = unitQuestions[unit.componentKey];
+    if (!group) return '';
+    const answers = unit.answers || {};
+    const uid = escape(unit.id);
+    return `<fieldset class="unit-questions"><legend>${escape(group.title)} *</legend><p class="input-help">Nos ayudan a preparar la reparación. Si no sabes la respuesta, elige «No lo sé».</p><div class="form-grid">${group.questions.map(question => `<div class="field"><label for="q-${uid}-${escape(question.key)}">${escape(question.label)}</label><select id="q-${uid}-${escape(question.key)}" data-unit-answer="${escape(question.key)}"><option value="">Elige una respuesta</option>${question.options.map(([value,label]) => `<option value="${escape(value)}" ${answers[question.key]===value?'selected':''}>${escape(label)}</option>`).join('')}</select></div>`).join('')}</div></fieldset>`;
+  }
+
+  function bindQuestions(card) {
+    card.querySelectorAll('[data-unit-answer]').forEach(select => select.addEventListener('change', () => { select.removeAttribute('aria-invalid'); saveDraft(); }));
+  }
+
   function renderUnits() {
     const base = escape(apiBase);
     $('unitsContainer').innerHTML = state.units.map((unit,index) => {
@@ -150,12 +171,13 @@
       const hasExtras = Boolean(unit.manufacturer || unit.accessories || unit.vehicleBrand || unit.vehicleModel);
       return `<article class="unit-card" id="unit-${uid}"><div class="unit-heading"><h3>Pieza ${index+1}</h3>${state.units.length>1?`<button class="unit-remove" type="button" data-remove-unit="${uid}">Quitar</button>`:''}</div><div class="unit-body">
       ${unit.catalogUid?'<p class="unit-origin">Precargada desde el catálogo. Puedes corregir cualquier dato.</p>':''}
-      <div class="form-grid"><div class="field"><label for="family-${uid}">Tipo de pieza *</label><select id="family-${uid}" data-unit-field="componentKey"><option value="">Selecciona una pieza</option>${options}<option value="otro" ${unit.componentKey==='otro'?'selected':''}>Otra pieza / por identificar</option></select></div><div class="field"><label for="dtc-${uid}">Código de avería (opcional)</label><input id="dtc-${uid}" data-unit-field="dtc" maxlength="180" value="${escape(unit.dtc)}" placeholder="Ej. C2200, B2000"></div></div>
+      <div class="form-grid"><div class="field"><label for="family-${uid}">Identificación: ¿qué pieza es? *</label><select id="family-${uid}" data-unit-field="componentKey"><option value="">Selecciona una pieza</option>${options}<option value="otro" ${unit.componentKey==='otro'?'selected':''}>Otra pieza / por identificar</option></select></div><div class="field"><label for="dtc-${uid}">Código de avería (opcional)</label><input id="dtc-${uid}" data-unit-field="dtc" maxlength="180" value="${escape(unit.dtc)}" placeholder="Ej. C2200, B2000"></div></div>
       <div class="field custom-component" ${unit.componentKey==='otro'?'':'hidden'}><label for="custom-${uid}">¿De qué pieza se trata? *</label><input id="custom-${uid}" data-unit-field="customComponent" maxlength="180" value="${escape(unit.customComponent || '')}"></div>
-      <div class="field"><label for="reference-${uid}">Referencia de la pieza *</label><input id="reference-${uid}" data-unit-field="reference" maxlength="180" value="${escape(unit.reference)}" ${unit.unknownReference?'disabled':''} placeholder="Tal como aparece en su etiqueta"><label class="checkbox-field"><input type="checkbox" data-unit-field="unknownReference" ${unit.unknownReference?'checked':''}>No sé la referencia (subiré foto de la etiqueta)</label></div>
+      <div class="unit-questions-slot">${questionsMarkup(unit)}</div>
+      <div class="field"><label for="reference-${uid}">Referencia de la pieza o foto de su etiqueta *</label><input id="reference-${uid}" data-unit-field="reference" maxlength="180" value="${escape(unit.reference)}" ${unit.unknownReference?'disabled':''} placeholder="Tal como aparece en su etiqueta"><label class="checkbox-field"><input type="checkbox" data-unit-field="unknownReference" ${unit.unknownReference?'checked':''}>No sé la referencia (subiré foto de la etiqueta)</label></div>
       <details class="reference-help"><summary>¿Dónde encuentro la referencia?</summary><figure class="reference-illustration"><img src="${base}/assets/ayuda-referencia.svg" alt="Ejemplo ilustrativo: la referencia está en la etiqueta de la pieza; el código de avería se obtiene de un informe de diagnosis. Son datos diferentes." width="680" height="830" loading="lazy"><figcaption>La referencia está en la etiqueta del componente. <a href="${base}/assets/ayuda-referencia.svg" target="_blank" rel="noopener">Ampliar ↗</a></figcaption></figure><p>Cópiala tal como figura en la etiqueta o adjunta una foto nítida abajo. No es la matrícula ni el bastidor.</p></details>
       <div class="field"><label for="symptoms-${uid}">¿Qué ocurre y cuándo? *</label><textarea id="symptoms-${uid}" data-unit-field="symptoms" rows="3" maxlength="2000" placeholder="Ej. Se apaga en caliente, pantalla con líneas, fallo intermitente…"${unit.symptomFromCatalog ? ` aria-describedby="symptom-help-${uid}"` : ''}>${escape(unit.symptoms)}</textarea>${unit.symptomFromCatalog ? `<p class="input-help" id="symptom-help-${uid}">Fallo precargado del catálogo. Ajústalo a tu caso si es distinto.</p>` : ''}</div>
-      <div class="upload-zone"><label for="files-${uid}">Fotos o informe de diagnosis</label><p class="input-help">Etiqueta de la pieza y foto frontal.</p><input id="files-${uid}" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple data-unit-files="${uid}"><ul class="file-list" id="files-list-${uid}">${unit.files.map((file,i)=>`<li><span>${escape(file.name)} · ${(file.size/1024/1024).toFixed(2)} MB</span><button type="button" class="file-remove" data-remove-file="${uid}" data-file-index="${i}" aria-label="Quitar ${escape(file.name)}">Quitar</button></li>`).join('')}</ul>${missingFilesMarkup(unit,index)}</div>
+      <div class="upload-zone"><label for="files-${uid}">Fotos o informe de diagnosis${unit.unknownReference?' *':''}</label><p class="input-help">Etiqueta de la pieza y foto frontal. Si no escribes la referencia, la foto de la etiqueta es obligatoria.</p><input id="files-${uid}" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple data-unit-files="${uid}"><ul class="file-list" id="files-list-${uid}">${unit.files.map((file,i)=>`<li><span>${escape(file.name)} · ${(file.size/1024/1024).toFixed(2)} MB</span><button type="button" class="file-remove" data-remove-file="${uid}" data-file-index="${i}" aria-label="Quitar ${escape(file.name)}">Quitar</button></li>`).join('')}</ul>${missingFilesMarkup(unit,index)}</div>
       <details class="optional-details" ${hasExtras?'open':''}><summary>Añadir fabricante, accesorios${state.units.length>1?' u otro vehículo':''} (opcional)</summary><div class="form-grid"><div class="field"><label for="manufacturer-${uid}">Fabricante de la pieza</label><input id="manufacturer-${uid}" data-unit-field="manufacturer" maxlength="120" value="${escape(unit.manufacturer)}" placeholder="Ej. Bosch, ATE, VDO, Magneti Marelli"></div><div class="field"><label for="accessories-${uid}">Accesorios incluidos</label><input id="accessories-${uid}" data-unit-field="accessories" maxlength="2000" value="${escape(unit.accessories)}" placeholder="Llaves, cables, carcasas…"></div>${state.units.length>1||unit.vehicleBrand||unit.vehicleModel?`<div class="field"><label for="ubrand-${uid}">Marca (si es otro vehículo)</label><input id="ubrand-${uid}" data-unit-field="vehicleBrand" maxlength="120" value="${escape(unit.vehicleBrand)}"></div><div class="field"><label for="umodel-${uid}">Modelo (si es otro vehículo)</label><input id="umodel-${uid}" data-unit-field="vehicleModel" maxlength="120" value="${escape(unit.vehicleModel)}"></div>`:''}</div></details>
       </div></article>`;
     }).join('');
@@ -166,7 +188,10 @@
           card.querySelector('[data-unit-field="reference"]').disabled = input.checked;
         }
         if (input.dataset.unitField === 'componentKey') {
-          input.closest('.unit-card').querySelector('.custom-component').hidden = input.value !== 'otro';
+          const card = input.closest('.unit-card');
+          card.querySelector('.custom-component').hidden = input.value !== 'otro';
+          const unit = state.units.find(item => 'unit-' + item.id === card.id), slot = card.querySelector('.unit-questions-slot');
+          if (unit && slot) { unit.componentKey = input.value; slot.innerHTML = questionsMarkup(unit); bindQuestions(card); }
         }
         input.removeAttribute('aria-invalid');
         saveDraft();
@@ -203,6 +228,7 @@
       renderUnits(); saveDraft(); attachmentNotice();
     }));
     $('addUnit').disabled = state.units.length >= 10;
+    $('unitsContainer').querySelectorAll('.unit-card').forEach(bindQuestions);
     bindMissingFileActions($('unitsContainer'));
   }
 
@@ -222,12 +248,13 @@
     if (step===1) {
       captureUnits();
       state.units.forEach((unit,index)=>{
-        if (!unit.reference.trim() && !unit.unknownReference && unit.files.length > 0) {
+        if (!unit.reference.trim() && !unit.unknownReference && hasPhoto(unit)) {
           unit.unknownReference = true;
         }
-        if (!unit.componentKey) errors.push({id:'family-'+unit.id,message:`Selecciona el tipo de la pieza ${index+1}.`});
+        if (!unit.componentKey) errors.push({id:'family-'+unit.id,message:`Indica qué pieza es la pieza ${index+1}.`});
         if (unit.componentKey==='otro' && !unit.customComponent?.trim()) errors.push({id:'custom-'+unit.id,message:`Describe qué es la pieza ${index+1}.`});
-        if (!unit.reference.trim() && !unit.unknownReference) errors.push({id:'reference-'+unit.id,message:`Indica la referencia de la pieza ${index+1} o marca que no la conoces.`});
+        questionsFor(unit).forEach(question => { if (!unit.answers?.[question.key]) errors.push({id:`q-${unit.id}-${question.key}`,message:`Pieza ${index+1}: responde «${question.label}».`}); });
+        if ((unit.unknownReference || !unit.reference.trim()) && !hasPhoto(unit)) errors.push({id:unit.unknownReference?'files-'+unit.id:'reference-'+unit.id,message:`Pieza ${index+1}: escribe la referencia o adjunta una foto de la etiqueta.`});
         if (unit.symptoms.trim().length<8) errors.push({id:'symptoms-'+unit.id,message:`Describe con algo más de detalle qué ocurre en la pieza ${index+1}.`});
       });
     }
@@ -251,7 +278,7 @@
     return {
       idempotencyKey:state.key,intent:form.elements.intent.value,contextQuery:state.contextQuery,website:$('requestWebsite')?.value || '',
       customer:{type:$('clientType').value,name:$('customerName').value,contact:$('customerContact').value,email:$('customerEmail').value,phone:$('customerPhone').value,deliveryMethod:$('deliveryMethod')?.value||'agencia_cliente',returnMethod:$('returnMethod')?.value||'mrw_menigar',taxId:$('taxId').value,address:$('address').value,city:$('city').value,province:$('province').value,postalCode:$('postalCode').value,country:$('country').value,returnDifferent:$('returnMethod')?.value!=='recogida_mano'&&$('returnDifferent').checked,returnAddress:$('returnAddress').value,returnCity:$('returnCity').value,returnPostalCode:$('returnPostalCode').value,returnCountry:$('returnCountry').value},
-      vehicle:{brand:$('vehicleBrand').value,model:$('vehicleModelUnknown').checked?'':$('vehicleModel').value,modelUnknown:$('vehicleModelUnknown').checked,plate:$('vehiclePlate').value,vin:$('vehicleVin').value,year:$('vehicleYear').value,km:$('vehicleKm').value},
+      vehicle:{brand:$('vehicleBrand').value,model:$('vehicleModelUnknown').checked?'':$('vehicleModel').value,modelUnknown:$('vehicleModelUnknown').checked,plate:$('vehiclePlate').value,vin:$('vehicleVin').value,km:$('vehicleKm').value},
       units:state.units.map(({id,files,missingFiles,customComponent,...unit})=>({...unit,reference:unit.unknownReference?'':unit.reference,attachments:[]})),
       acceptance:{privacyRead:$('privacyRead').checked,conditionsRead:$('conditionsRead').checked,version:config?.termsVersion || 'review-2026-10-13'}
     };
@@ -264,11 +291,11 @@
     if(data.intent==='repair'){
       markup+=`<div class="review-box-preview"><strong>Al enviar obtendrás la hoja para meter en la caja y la etiqueta para pegar por fuera.</strong><p>Destino del envío inicial (por tu cuenta, recomendamos MRW o entrega en mano): <strong>MENIGAR · C/ José Echegaray 16, Edificio A1, Planta 2.ª, Nave 4 · 28100 Alcobendas (Madrid)</strong> · Devolución final: <strong>${escape(returnLabel(data.customer.returnMethod))}</strong>.</p></div>`;
     }
-    markup+='<div class="review-grid">'+block('Contacto',[['Solicitante',data.customer.name],['Contacto',data.customer.contact||data.customer.name],['Email',data.customer.email],['Teléfono',data.customer.phone],['Tipo',data.intent==='repair'?'Preparar solicitud de envío':'Consultar mi pieza']],0);
-    markup+=block('Vehículo',[['Marca',data.vehicle.brand],['Modelo',data.vehicle.modelUnknown?'Desconocido · necesitas ayuda para identificarlo':data.vehicle.model],['Matrícula',data.vehicle.plate],['Bastidor',data.vehicle.vin],['Año',data.vehicle.year],['Kilómetros',data.vehicle.km]],0)+'</div>';
+    markup+='<div class="review-grid">'+block('Contacto',[['Solicitante',data.customer.name],['DNI / NIF / CIF',data.customer.taxId],['Contacto',data.customer.contact||data.customer.name],['Email',data.customer.email],['Teléfono',data.customer.phone],['Tipo',data.intent==='repair'?'Preparar solicitud de envío':'Consultar mi pieza']],0);
+    markup+=block('Vehículo',[['Marca',data.vehicle.brand],['Modelo',data.vehicle.modelUnknown?'Desconocido · necesitas ayuda para identificarlo':data.vehicle.model],['Matrícula',data.vehicle.plate],['Bastidor (VIN)',data.vehicle.vin],['Kilómetros',data.vehicle.km]],0)+'</div>';
     if(data.contextQuery)markup+=`<section class="review-block"><h3>Tu búsqueda</h3><p>${escape(data.contextQuery)}</p><p class="input-help">Es el texto que escribiste al buscar. Comprueba los datos de la pieza antes de enviar.</p></section>`;
-    if(data.intent==='repair')markup+=block('Modalidad de envío y devolución final',[['Llegada inicial a MENIGAR',deliveryLabel(data.customer.deliveryMethod)],['Devolución pieza reparada',returnLabel(data.customer.returnMethod)],['Identificación fiscal',data.customer.taxId],['Dirección',[data.customer.address,data.customer.postalCode,data.customer.city,data.customer.province,data.customer.country].filter(Boolean).join(', ')],...(data.customer.returnDifferent?[['Devolución a',[data.customer.returnAddress,data.customer.returnPostalCode,data.customer.returnCity,data.customer.returnCountry].filter(Boolean).join(', ')]]:[])],0);
-    data.units.forEach((unit,index)=>markup+=block('Pieza '+(index+1),[['Componente',unit.componentName],['Fabricante',unit.manufacturer],['Referencia que indicas',unit.reference||'No identificada (se revisará por etiqueta/foto)'],['Vehículo de esta pieza',(unit.vehicleBrand+' '+unit.vehicleModel).trim()||vehicleLabel(data.vehicle)],['Código de avería que indicas',unit.dtc],['Qué ocurre',unit.symptoms],['Accesorios',unit.accessories],['Archivos adjuntos',state.units[index].files.map(file=>file.name).join(', ')||'Sin archivos']],1)+missingFilesMarkup(state.units[index],index,true));
+    if(data.intent==='repair')markup+=block('Modalidad de envío y devolución final',[['Llegada inicial a MENIGAR',deliveryLabel(data.customer.deliveryMethod)],['Devolución pieza reparada',returnLabel(data.customer.returnMethod)],['Dirección',[data.customer.address,data.customer.postalCode,data.customer.city,data.customer.province,data.customer.country].filter(Boolean).join(', ')],...(data.customer.returnDifferent?[['Devolución a',[data.customer.returnAddress,data.customer.returnPostalCode,data.customer.returnCity,data.customer.returnCountry].filter(Boolean).join(', ')]]:[])],0);
+    data.units.forEach((unit,index)=>markup+=block('Pieza '+(index+1),[['Componente',unit.componentName],['Fabricante',unit.manufacturer],['Referencia que indicas',unit.reference||'No identificada (se revisará por etiqueta/foto)'],['Vehículo de esta pieza',(unit.vehicleBrand+' '+unit.vehicleModel).trim()||vehicleLabel(data.vehicle)],['Código de avería que indicas',unit.dtc],['Qué ocurre',unit.symptoms],...questionsFor(unit).map(question=>[question.label,question.options.find(([value])=>value===unit.answers?.[question.key])?.[1]||'Sin responder']),['Accesorios',unit.accessories],['Archivos adjuntos',state.units[index].files.map(file=>file.name).join(', ')||'Sin archivos']],1)+missingFilesMarkup(state.units[index],index,true));
     $('reviewContent').innerHTML=markup;
     $('reviewContent').querySelectorAll('[data-edit-step]').forEach(button=>button.addEventListener('click',()=>goStep(Number(button.dataset.editStep))));
     bindMissingFileActions($('reviewContent'));
@@ -371,13 +398,13 @@
   try{
     const draft=JSON.parse(sessionStorage.getItem(draftKey)||'null');
     if(draft?.units?.length&&draft.values){
-      state={...draft,units:draft.units.map(unit=>({...unit,files:[]}))};
+      state={...draft,units:draft.units.slice(0,10).map(unit=>({...unit,id:/^[A-Za-z0-9_-]{4,64}$/.test(String(unit.id||''))?String(unit.id):uuid(),files:[]}))};
       [...customerFields,...vehicleFields].forEach(id=>{if(draft.values[id]!==undefined)$(id).value=draft.values[id];});
       form.elements.intent.value=draft.values.intent||'consultation';$('returnDifferent').checked=!!draft.values.returnDifferent;
       $('vehicleModelUnknown').checked=draft.values.vehicleModelUnknown === true;
       // Older drafts used a filler string; recover it as an explicit unknown value.
       if (/^por identificar$/i.test($('vehicleModel').value.trim())) {$('vehicleModel').value='';$('vehicleModelUnknown').checked=true;}
-      if ($('vehicleOptionalDetails') && ['vehiclePlate','vehicleYear','vehicleVin','vehicleKm'].some(id => $(id).value)) $('vehicleOptionalDetails').open = true;
+      if ($('vehicleOptionalDetails') && ['vehiclePlate','vehicleVin','vehicleKm'].some(id => $(id).value)) $('vehicleOptionalDetails').open = true;
       restored=true;
     }
   }catch(_){}

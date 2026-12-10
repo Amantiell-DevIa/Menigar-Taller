@@ -65,6 +65,7 @@ final class Notifications
             if (!empty($u['dtc'])) $lines[] = '  Código de avería: ' . $u['dtc'];
             $lines[] = '  Qué ocurre: ' . ($u['symptoms'] ?? '');
             if (!empty($u['accessories'])) $lines[] = '  Accesorios: ' . $u['accessories'];
+            foreach ($u['answers'] ?? [] as $item) $lines[] = '  ' . $item['question'] . ' ' . $item['answer'];
             $attachments = count($u['attachments'] ?? []);
             $lines[] = '  Fotos o documentos: ' . ($attachments ?: 'ninguno');
             $lines[] = '';
@@ -90,6 +91,7 @@ final class Notifications
                 . (!empty($u['dtc']) ? '<tr><td style="' . $label . '">Código de avería</td><td style="' . $cell . 'font-family:monospace;">' . $e($u['dtc']) . '</td></tr>' : '')
                 . '<tr><td style="' . $label . '">Qué ocurre</td><td style="' . $cell . '">' . nl2br($e($u['symptoms'] ?? '')) . '</td></tr>'
                 . (!empty($u['accessories']) ? '<tr><td style="' . $label . '">Accesorios</td><td style="' . $cell . '">' . $e($u['accessories']) . '</td></tr>' : '')
+                . implode('', array_map(static fn(array $item): string => '<tr><td style="' . $label . '">' . $e($item['question']) . '</td><td style="' . $cell . '">' . $e($item['answer']) . '</td></tr>', $u['answers'] ?? []))
                 . '<tr><td style="' . $label . '">Fotos o documentos</td><td style="' . $cell . '">' . ($attachments ?: 'ninguno') . '</td></tr>'
                 . '</table></div>';
         }
@@ -114,6 +116,168 @@ final class Notifications
             . '</div></div>';
 
         return ['subject' => $subject, 'body' => implode("\r\n", $lines) . "\r\n", 'html' => $html];
+    }
+
+    /**
+     * Copy for the customer of what they have just sent, with the private link to their
+     * request sheet. In test mode it only goes to the addresses allowed for testing.
+     */
+    public function sendCustomerCopy(string $reference, string $token): string
+    {
+        $settings = $this->intake->config['notifications'] ?? [];
+        $row = $this->intake->one('SELECT * FROM requests WHERE reference=?', [$reference]);
+        if (!$row || ($settings['customerCopy'] ?? false) !== true) return 'disabled';
+        $payload = json_decode((string) $row['payload'], true, 512, JSON_THROW_ON_ERROR);
+        $email = strtolower(trim((string) ($payload['customer']['email'] ?? '')));
+        $test = ($this->intake->config['mode'] ?? '') !== 'production';
+        $allowed = false;
+        $mailbox = Intake::mailbox($email);
+        foreach ((array) ($settings['customerTestAllowed'] ?? []) as $rule) {
+            $rule = strtolower(trim((string) $rule));
+            if ($rule === '') continue;
+            if (str_starts_with($rule, '@') ? str_ends_with($mailbox, $rule) : Intake::mailbox($rule) === $mailbox) $allowed = true;
+        }
+        $event = fn(string $kind) => $this->intake->execute('INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)', [$reference, $kind, 'worker', $this->intake->now()]);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n,]/', $email) || ($test && !$allowed)) { $event('customer_email_skipped'); return 'skipped'; }
+        // Limit customer-copy emails per recipient mailbox to prevent email-bombing via the public form.
+        try { $this->intake->throttle('customer-copy:' . $mailbox, $test ? 50 : 5, 3600); }
+        catch (HttpError) { $event('customer_email_skipped'); return 'skipped'; }
+        $basePath = rtrim((string) ($this->intake->config['basePath'] ?? ''), '/');
+        $message = $this->buildCustomerBody($payload, $reference, (string) $row['created_at'], $this->intake->config['baseUrl'] . $basePath . '/resumen.html#' . $token, $test);
+        try {
+            $transport = $settings['transport'] ?? 'spool';
+            if ($transport === 'spool') {
+                if (!$test) throw new \RuntimeException('Test transport cannot notify production');
+                $path = $this->intake->storage . '/spool/' . $reference . '-cliente.json';
+                if (file_put_contents($path, json_encode(['testOnly' => true, 'to' => $email, ...$message], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) throw new \RuntimeException('Spool write failed');
+                chmod($path, 0600);
+                $event('customer_email_test_spooled'); return 'test_spooled';
+            }
+            if ($transport !== 'sendmail') throw new \RuntimeException('Notification transport unavailable');
+            $this->deliver([$email], $message['subject'], $message['body'], $message['html'], 'customer:' . $reference);
+            $event('customer_email_sent'); return 'sent';
+        } catch (Throwable $error) {
+            error_log('MENIGAR copia al cliente: ' . get_class($error) . ' en ' . $reference);
+            $event('customer_email_failed'); return 'failed';
+        }
+    }
+
+    private function buildCustomerBody(array $payload, string $reference, string $created, string $sheetUrl, bool $test): array
+    {
+        $c = $payload['customer'] ?? [];
+        $v = $payload['vehicle'] ?? [];
+        $units = $payload['units'] ?? [];
+        $shipping = ($payload['intent'] ?? '') === 'repair';
+        $name = trim((string) (($c['contact'] ?? '') ?: ($c['name'] ?? '')));
+        $vehicle = trim(($v['brand'] ?? '') . ' ' . (($v['modelUnknown'] ?? false) ? '(modelo por identificar)' : ($v['model'] ?? '')));
+        $address = 'C/ José Echegaray 16, Edificio A1, Planta 2.ª, Nave 4 · 28100 Alcobendas (Madrid)';
+        $subject = ($test ? 'PRUEBA · ' : '') . 'MENIGAR · Hemos recibido tu ' . ($shipping ? 'petición de reparación ' : 'consulta ') . $reference;
+        $steps = $shipping ? [
+            'Abre tu petición de reparación con el enlace de abajo, imprímela y fírmala.',
+            'Métela en la caja con la pieza bien protegida y pega la etiqueta por fuera.',
+            'Envíanos el paquete (recomendamos MRW) o tráelo en mano a: ' . $address . '.',
+            'Cuando la pieza llegue al laboratorio te enviaremos por correo la hoja de servicio.',
+        ] : [
+            'Nuestro laboratorio revisará los datos y las fotos que nos has enviado.',
+            'Te contestaremos por correo o por teléfono con la viabilidad y un presupuesto orientativo.',
+            'Si después quieres enviarnos la pieza, te diremos cómo prepararla.',
+        ];
+        $rows = [
+            'Referencia' => $reference, 'Fecha' => self::madridTime($created),
+            'Nombre o empresa' => $c['name'] ?? '', 'Persona de contacto' => $c['contact'] ?? '', 'Teléfono' => $c['phone'] ?? '', 'Correo' => $c['email'] ?? '',
+            'Vehículo' => $vehicle, 'Matrícula' => $v['plate'] ?? '', 'Bastidor (VIN)' => $v['vin'] ?? '', 'Kilómetros' => $v['km'] ?? '',
+        ];
+        if ($shipping) {
+            $rows['DNI / NIF'] = $c['taxId'] ?? '';
+            $rows['Dirección'] = implode(', ', array_filter([$c['address'] ?? '', $c['postalCode'] ?? '', $c['city'] ?? '', $c['province'] ?? '']));
+            $rows['Devolución'] = ($c['returnMethod'] ?? '') === 'recogida_mano' ? 'La recoges en mano en Alcobendas' : 'Te la devolvemos por MRW';
+        }
+        $rows = array_filter($rows, static fn($value) => (string) $value !== '');
+        $pieces = [];
+        foreach ($units as $index => $u) {
+            $piece = ['Pieza' => $u['componentName'] ?? '', 'Código de la pieza' => $reference . '-P' . ($index + 1),
+                'Marca de la pieza' => $u['manufacturer'] ?? '', 'Referencia' => ($u['reference'] ?? '') !== '' ? $u['reference'] : 'La leeremos en la foto de la etiqueta',
+                'Código de avería' => $u['dtc'] ?? '', 'Qué ocurre' => $u['symptoms'] ?? '', 'Accesorios' => $u['accessories'] ?? '',
+                'Fotos o documentos' => (string) count($u['attachments'] ?? [])];
+            foreach ($u['answers'] ?? [] as $item) $piece[(string) $item['question']] = (string) $item['answer'];
+            $pieces[] = array_filter($piece, static fn($value) => (string) $value !== '');
+        }
+
+        $lines = [];
+        if ($test) array_push($lines, 'PRUEBA: este correo viene del formulario de prueba de MENIGAR. No envíes ninguna pieza con él.', '');
+        array_push($lines, 'Hola' . ($name !== '' ? ' ' . $name : '') . ':', '',
+            'Hemos recibido tu ' . ($shipping ? 'petición de reparación' : 'consulta') . ' con la referencia ' . $reference . '.', '', 'Qué pasa ahora:');
+        foreach ($steps as $i => $step) $lines[] = ($i + 1) . '. ' . $step;
+        array_push($lines, '', ($shipping ? 'Tu petición de reparación (para imprimir y firmar): ' : 'Tu solicitud: ') . $sheetUrl,
+            'Este enlace es personal: no lo compartas.', '', 'Lo que nos has enviado:');
+        foreach ($rows as $label => $value) $lines[] = $label . ': ' . $value;
+        foreach ($pieces as $piece) { $lines[] = ''; foreach ($piece as $label => $value) $lines[] = $label . ': ' . $value; }
+        array_push($lines, '', 'Si algo no es correcto, responde a este correo o llámanos al 91 662 27 81.', '', 'MENIGAR · Laboratorio de electrónica del automóvil', $address);
+
+        $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $table = static function (array $data) use ($e): string {
+            $html = '<table style="width:100%;border-collapse:collapse;font-size:14px;color:#1e3342;">';
+            foreach ($data as $label => $value) $html .= '<tr><td style="padding:5px 0;vertical-align:top;color:#556b7d;width:40%;">' . $e($label) . '</td><td style="padding:5px 0;vertical-align:top;">' . nl2br($e($value)) . '</td></tr>';
+            return $html . '</table>';
+        };
+        $html = '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #d5dfe8;border-radius:12px;overflow:hidden;color:#162633;">'
+            . ($test ? '<div style="background:#fff4d6;color:#7a4b00;padding:10px 24px;font-size:13px;font-weight:700;">PRUEBA: este correo viene del formulario de prueba de MENIGAR. No envíes ninguna pieza con él.</div>' : '')
+            . '<div style="background:#0b1e2d;color:#ffffff;padding:22px 24px;">'
+            . '<div style="font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#8bb4d0;margin-bottom:6px;">MENIGAR · ' . ($shipping ? 'Petición de reparación' : 'Consulta') . ' recibida</div>'
+            . '<div style="font-size:24px;font-weight:800;">' . $e($reference) . '</div></div>'
+            . '<div style="padding:22px 24px;font-size:15px;line-height:1.55;">'
+            . '<p style="margin:0 0 12px;">Hola' . ($name !== '' ? ' ' . $e($name) : '') . ':</p>'
+            . '<p style="margin:0 0 16px;">Hemos recibido tu ' . ($shipping ? 'petición de reparación' : 'consulta') . '. Guarda este correo: lleva tu referencia y el enlace a tu solicitud.</p>'
+            . '<p style="margin:0 0 6px;font-weight:700;">Qué pasa ahora</p><ol style="margin:0 0 18px;padding-left:20px;">'
+            . implode('', array_map(static fn($step) => '<li style="margin:0 0 6px;">' . $e($step) . '</li>', $steps)) . '</ol>'
+            . '<p style="margin:0 0 6px;"><a href="' . $e($sheetUrl) . '" style="display:inline-block;background:#0f3852;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:700;">'
+            . ($shipping ? 'Abrir e imprimir mi petición de reparación' : 'Ver mi solicitud') . '</a></p>'
+            . '<p style="margin:0 0 22px;font-size:12px;color:#586f82;">Este enlace es personal: no lo compartas.</p>'
+            . '<p style="margin:0 0 8px;font-weight:700;">Lo que nos has enviado</p>' . $table($rows)
+            . implode('', array_map(static fn($piece) => '<div style="margin:14px 0 0;padding:12px 16px;border:1px solid #d5dfe8;border-radius:10px;background:#f8fbfd;">' . $table($piece) . '</div>', $pieces))
+            . '<p style="margin:22px 0 0;font-size:13px;color:#586f82;">Si algo no es correcto, responde a este correo o llámanos al <strong>91 662 27 81</strong>.<br>MENIGAR · Laboratorio de electrónica del automóvil · ' . $e($address) . '</p>'
+            . '</div></div>';
+        return ['subject' => $subject, 'body' => implode("\r\n", $lines) . "\r\n", 'html' => $html];
+    }
+
+    /** Hands one message (plain text plus HTML) to the server's mail program. */
+    private function deliver(array $recipients, string $subject, string $body, string $html, string $seed): void
+    {
+        $settings = $this->intake->config['notifications'] ?? [];
+        $from = (string) ($settings['from'] ?? '');
+        foreach ($recipients as $address) if (!filter_var($address, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n,]/', $address)) throw new \RuntimeException('Mail configuration unavailable');
+        if (!$recipients || !filter_var($from, FILTER_VALIDATE_EMAIL) || !preg_match('/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/D', $from) || !function_exists('mail')) throw new \RuntimeException('Mail configuration unavailable');
+        $domain = parse_url($this->intake->config['baseUrl'], PHP_URL_HOST);
+        $messageId = hash_hmac('sha256', $seed, $this->intake->config['secret']);
+        $cleanSubject = preg_replace('/[\r\n]+/', ' ', $subject) ?? $subject;
+        $encodedSubject = '=?UTF-8?B?' . base64_encode($cleanSubject) . '?=';
+        if ($html !== '') {
+            $boundary = '=_Menigar_' . substr($messageId, 0, 24);
+            $headers = [
+                'From' => '=?UTF-8?B?' . base64_encode('MENIGAR Recepción') . '?= <' . $from . '>',
+                'Reply-To' => $from,
+                'MIME-Version' => '1.0',
+                'Content-Type' => 'multipart/alternative; boundary="' . $boundary . '"',
+                'Message-ID' => '<' . $messageId . '@' . $domain . '>',
+            ];
+            // Base64-encode MIME parts to guarantee RFC 5322 line length compliance and prevent boundary/dot spoofing.
+            $mimeBody = "--{$boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body))
+                . "--{$boundary}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($html)) . "--{$boundary}--\r\n";
+        } else {
+            $headers = [
+                'From' => '=?UTF-8?B?' . base64_encode('MENIGAR Recepción') . '?= <' . $from . '>',
+                'Reply-To' => $from,
+                'MIME-Version' => '1.0',
+                'Content-Type' => 'text/plain; charset=UTF-8',
+                'Content-Transfer-Encoding' => 'base64',
+                'Message-ID' => '<' . $messageId . '@' . $domain . '>',
+            ];
+            $mimeBody = chunk_split(base64_encode($body));
+        }
+        $to = implode(', ', $recipients);
+        if (!@mail($to, $encodedSubject, $mimeBody, $headers, '-f' . $from) && !@mail($to, $encodedSubject, $mimeBody, $headers)) {
+            throw new \RuntimeException('Mail transport rejected message');
+        }
     }
 
     private static function madridTime(string $utc): string
@@ -151,7 +315,9 @@ final class Notifications
 
     public function run(int $limit = 30): array
     {
-        $lock = fopen($this->intake->storage . '/notifications.lock', 'c');
+        $lockPath = $this->intake->storage . '/notifications.lock';
+        $lock = fopen($lockPath, 'c');
+        if ($lock) @chmod($lockPath, 0600);
         if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) return ['busy' => true, 'acceptedByMailServer' => 0, 'testSpooled' => 0];
         $result = ['busy' => false, 'acceptedByMailServer' => 0, 'testSpooled' => 0, 'retry' => 0, 'failed' => 0];
         try {
@@ -185,41 +351,14 @@ final class Notifications
                         if (file_put_contents($path, json_encode(['testOnly' => true, ...$message], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) throw new \RuntimeException('Spool write failed');
                         chmod($path, 0600); $state = 'test_spooled'; $result['testSpooled']++;
                     } elseif ($transport === 'sendmail' && in_array($this->intake->config['mode'], ['production', 'review'], true)) {
-                        $recipients = $this->recipients($settings); $from = $settings['from'] ?? '';
-                        foreach ($recipients as $address) if (!filter_var($address, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n,]/', $address)) throw new \RuntimeException('Mail configuration unavailable');
-                        if (!$recipients || !filter_var($from, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $from) || !function_exists('mail')) throw new \RuntimeException('Mail configuration unavailable');
-                        $to = implode(', ', $recipients);
-                        $domain = parse_url($this->intake->config['baseUrl'], PHP_URL_HOST);
-                        $messageId = hash_hmac('sha256', 'notification:' . $reference, $this->intake->config['secret']);
+                        $recipients = $this->recipients($settings);
                         $deliveryUncertain = true;
-                        $encodedSubject = '=?UTF-8?B?' . base64_encode($message['subject']) . '?=';
-                        if (!empty($message['html'])) {
-                            $boundary = '=_Menigar_' . substr($messageId, 0, 24);
-                            $headers = [
-                                'From' => '=?UTF-8?B?' . base64_encode('MENIGAR Recepción') . '?= <' . $from . '>',
-                                'Reply-To' => $from,
-                                'MIME-Version' => '1.0',
-                                'Content-Type' => 'multipart/alternative; boundary="' . $boundary . '"',
-                                'Message-ID' => '<' . $messageId . '@' . $domain . '>',
-                            ];
-                            $mimeBody = "--{$boundary}\r\n"
-                                . "Content-Type: text/plain; charset=UTF-8\r\n"
-                                . "Content-Transfer-Encoding: 8bit\r\n\r\n"
-                                . $message['body'] . "\r\n"
-                                . "--{$boundary}\r\n"
-                                . "Content-Type: text/html; charset=UTF-8\r\n"
-                                . "Content-Transfer-Encoding: 8bit\r\n\r\n"
-                                . $message['html'] . "\r\n"
-                                . "--{$boundary}--\r\n";
-                        } else {
-                            $headers = ['From' => '=?UTF-8?B?' . base64_encode('MENIGAR Recepción') . '?= <' . $from . '>', 'Reply-To' => $from, 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8', 'Message-ID' => '<' . $messageId . '@' . $domain . '>'];
-                            $mimeBody = $message['body'];
+                        try {
+                            $this->deliver($recipients, $message['subject'], $message['body'], (string) ($message['html'] ?? ''), 'notification:' . $reference);
+                        } catch (\RuntimeException $mailError) {
+                            $deliveryUncertain = false;
+                            throw $mailError;
                         }
-                        $accepted = @mail($to, $encodedSubject, $mimeBody, $headers, '-f' . $from);
-                        if (!$accepted) {
-                            $accepted = @mail($to, $encodedSubject, $mimeBody, $headers);
-                        }
-                        if (!$accepted) { $deliveryUncertain = false; throw new \RuntimeException('Mail transport rejected message'); }
                         $state = 'sent'; $result['acceptedByMailServer']++;
                     } else throw new \RuntimeException('Notification transport unavailable');
                     $this->intake->execute('UPDATE notifications SET state=?,last_error=NULL,sent_at=? WHERE id=?', [$state, $state === 'sent' ? $this->intake->now() : null, $job['id']]);

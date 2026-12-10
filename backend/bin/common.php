@@ -3,6 +3,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/Intake.php';
 require dirname(__DIR__) . '/Notifications.php';
 require dirname(__DIR__) . '/Backup.php';
+if (is_file(dirname(__DIR__) . '/OdooSync.php')) require dirname(__DIR__) . '/OdooSync.php';
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 function intakeFromOptions(array $options): \Menigar\Intake {
     $path = $options['config'] ?? getenv('MENIGAR_CONFIG');

@@ -55,10 +55,12 @@ final class ReviewGate
 
     public static function headers(): void
     {
+        header_remove('X-Powered-By');
         header('Cache-Control: no-store, private');
         header('X-Robots-Tag: noindex, nofollow, noarchive');
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: no-referrer');
+        header('X-Frame-Options: DENY');
     }
 
     private function startSession(): void

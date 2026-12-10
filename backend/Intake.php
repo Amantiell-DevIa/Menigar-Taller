@@ -17,6 +17,27 @@ final class Intake
     public readonly PDO $db;
     public readonly array $limits;
     public readonly string $storage;
+    public readonly string $publicRoot;
+    private ?array $questions = null;
+
+    /**
+     * The mailbox an address reaches, to compare it with the addresses allowed while testing:
+     * case and a «+tag» before the @ do not change the mailbox, and Gmail also ignores dots.
+     * The mail itself still goes to the address exactly as the customer wrote it.
+     */
+    public static function mailbox(string $email): string
+    {
+        $email = strtolower(trim($email));
+        $at = strrpos($email, '@');
+        if ($at === false) return $email;
+        $local = substr($email, 0, $at);
+        $domain = substr($email, $at + 1);
+        $plus = strpos($local, '+');
+        if ($plus !== false) $local = substr($local, 0, $plus);
+        if ($domain === 'googlemail.com') $domain = 'gmail.com';
+        if ($domain === 'gmail.com') $local = str_replace('.', '', $local);
+        return $local . '@' . $domain;
+    }
 
     public static function bytes(string $value): int
     {
@@ -45,12 +66,15 @@ final class Intake
             if (!is_dir($directory) && !mkdir($directory, 0700, true)) throw new RuntimeException('Private directory unavailable');
             $this->storage = realpath($directory) ?: throw new RuntimeException('Private directory unavailable');
             $public = realpath($publicRoot) ?: throw new RuntimeException('Public directory unavailable');
+            $this->publicRoot = $public;
             if ($this->storage === $public || str_starts_with($this->storage . '/', $public . '/')) {
                 throw new HttpError(503, 'El almacenamiento de solicitudes debe ser privado.');
             }
-            foreach (['uploads', 'spool'] as $sub) {
-                if (!is_dir($this->storage . '/' . $sub)) mkdir($this->storage . '/' . $sub, 0700);
-                if (is_link($this->storage . '/' . $sub)) throw new RuntimeException('Unexpected symbolic directory');
+            foreach (['uploads', 'spool', 'sessions'] as $sub) {
+                $subDir = $this->storage . '/' . $sub;
+                if (!is_dir($subDir)) mkdir($subDir, 0700);
+                if (is_link($subDir)) throw new RuntimeException('Unexpected symbolic directory');
+                chmod($subDir, 0700);
             }
             chmod($this->storage, 0700);
             $this->db = new PDO('sqlite:' . $this->storage . '/solicitudes.sqlite3', null, null,
@@ -77,7 +101,9 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE TABLE IF NOT EXISTS rate_limits (bucket TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(bucket,window));
 SQL);
-            chmod($this->storage . '/solicitudes.sqlite3', 0600);
+            foreach (['solicitudes.sqlite3', 'solicitudes.sqlite3-wal', 'solicitudes.sqlite3-shm'] as $dbFile) {
+                if (is_file($this->storage . '/' . $dbFile)) chmod($this->storage . '/' . $dbFile, 0600);
+            }
         } finally { umask($oldMask); }
         $postLimit = self::bytes((string) ini_get('post_max_size'));
         $headroom = min(256 * 1024, (int) ($postLimit / 8));
@@ -93,6 +119,17 @@ SQL);
             'maxBodyBytes' => min($postLimit, $total + 256 * 1024),
         ];
         if ($total < 1024 * 1024 || $this->limits['maxTotalFiles'] < 1) throw new HttpError(503, 'Los adjuntos todavía no están habilitados.');
+    }
+
+    /** Extra questions per piece (data/preguntas-pieza.js, shared with the form). */
+    public function unitQuestions(): array
+    {
+        if ($this->questions !== null) return $this->questions;
+        $source = @file_get_contents($this->publicRoot . '/data/preguntas-pieza.js');
+        $start = $source === false ? false : strpos($source, '{');
+        $end = $source === false ? false : strrpos($source, '}');
+        $decoded = $start !== false && $end !== false ? json_decode(substr($source, $start, $end - $start + 1), true) : null;
+        return $this->questions = is_array($decoded) ? $decoded : [];
     }
 
     public function enabled(): bool
@@ -119,6 +156,17 @@ SQL);
     }
     public function execute(string $query, array $params = []): void { $s = $this->db->prepare($query); $s->execute($params); }
 
+    public function checkThrottle(string $bucket, int $limit, int $seconds = 3600): void
+    {
+        $bucket = hash_hmac('sha256', $bucket, $this->config['secret']);
+        $window = (int) floor(time() / $seconds) * $seconds;
+        $row = $this->one('SELECT count FROM rate_limits WHERE bucket=? AND window=?', [$bucket, $window]);
+        if (($row['count'] ?? 0) >= $limit) {
+            header('Retry-After: ' . max(60, ($window + $seconds) - time()));
+            throw new HttpError(429, 'Se han realizado varios intentos. Espera unos minutos o contacta con el taller.');
+        }
+    }
+
     public function throttle(string $bucket, int $limit, int $seconds = 3600): void
     {
         $bucket = hash_hmac('sha256', $bucket, $this->config['secret']);
@@ -126,7 +174,10 @@ SQL);
         $this->db->exec('BEGIN IMMEDIATE');
         try {
             $row = $this->one('SELECT count FROM rate_limits WHERE bucket=? AND window=?', [$bucket, $window]);
-            if (($row['count'] ?? 0) >= $limit) throw new HttpError(429, 'Se han realizado varios intentos. Espera unos minutos o contacta con el taller.');
+            if (($row['count'] ?? 0) >= $limit) {
+                header('Retry-After: ' . max(60, ($window + $seconds) - time()));
+                throw new HttpError(429, 'Se han realizado varios intentos. Espera unos minutos o contacta con el taller.');
+            }
             $this->execute('INSERT OR REPLACE INTO rate_limits VALUES (?,?,?)', [$bucket, $window, ($row['count'] ?? 0) + 1]);
             $this->execute('DELETE FROM rate_limits WHERE window < ?', [time() - 86400]);
             $this->db->exec('COMMIT');
@@ -159,7 +210,7 @@ SQL);
             $customer['returnMethod'] = 'mrw_menigar';
         }
         $customer['returnDifferent'] = ($raw['customer']['returnDifferent'] ?? false) === true;
-        if (!in_array($customer['type'], ['particular', 'taller'], true) || mb_strlen($customer['name']) < 2 || !filter_var($customer['email'], FILTER_VALIDATE_EMAIL) || strlen(preg_replace('/\D/', '', $customer['phone'])) < 7) throw new HttpError(422, 'Revisa tu nombre, correo y teléfono de contacto.');
+        if (!in_array($customer['type'], ['particular', 'taller'], true) || mb_strlen($customer['name']) < 2 || !filter_var($customer['email'], FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n,]/', $customer['email']) || strlen(preg_replace('/\D/', '', $customer['phone'])) < 7) throw new HttpError(422, 'Revisa tu nombre, correo y teléfono de contacto.');
         if ($customer['type'] === 'taller' && !$customer['contact']) throw new HttpError(422, 'Indica la persona de contacto del taller.');
         if ($intent === 'repair') {
             foreach (['taxId', 'address', 'city', 'postalCode', 'country'] as $field) if (!$customer[$field]) throw new HttpError(422, 'Completa el NIF y la dirección de facturación para preparar el envío.');
@@ -181,7 +232,18 @@ SQL);
             $unit = [];
             foreach (['catalogUid', 'componentKey', 'componentName', 'manufacturer', 'reference', 'dtc', 'symptoms', 'accessories', 'vehicleBrand', 'vehicleModel'] as $field) $unit[$field] = $this->text($unitRaw[$field] ?? null, in_array($field, ['symptoms', 'accessories'], true) ? 2000 : 200);
             $unit['unknownReference'] = ($unitRaw['unknownReference'] ?? false) === true;
-            if (!$unit['componentName'] || mb_strlen($unit['symptoms']) < 8 || (!$unit['reference'] && !$unit['unknownReference'])) throw new HttpError(422, 'Completa la pieza, su referencia o «No sé identificarla», y describe el fallo.');
+            if (!$unit['componentName'] || mb_strlen($unit['symptoms']) < 8) throw new HttpError(422, 'Indica qué pieza es y describe el fallo.');
+            // Questions for this kind of piece: every one answered with one of its options.
+            $unit['answers'] = [];
+            $asked = $this->unitQuestions()[$unit['componentKey']]['questions'] ?? [];
+            $given = is_array($unitRaw['answers'] ?? null) ? $unitRaw['answers'] : [];
+            foreach ($asked as $question) {
+                $value = is_string($given[$question['key']] ?? null) ? $given[$question['key']] : '';
+                $label = null;
+                foreach ($question['options'] as [$optionValue, $optionLabel]) if ($optionValue === $value) $label = $optionLabel;
+                if ($label === null) throw new HttpError(422, 'Responde a las preguntas de la pieza ' . ($position + 1) . '.');
+                $unit['answers'][] = ['key' => $question['key'], 'question' => $question['label'], 'value' => $value, 'answer' => $label];
+            }
             $attachments = $unitRaw['attachments'] ?? [];
             if (!is_array($attachments) || !array_is_list($attachments) || count($attachments) > $this->limits['maxFilesPerUnit']) throw new HttpError(422, 'Hay demasiados archivos en una pieza.');
             $unit['attachments'] = [];
@@ -196,12 +258,18 @@ SQL);
                 if (!$size || $size > $this->limits['maxFileBytes']) throw new HttpError(422, 'Uno de los archivos supera el tamaño permitido.');
                 $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($upload['tmp_name']);
                 if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true)) throw new HttpError(422, 'Solo se admiten fotos JPG, PNG, WebP e informes PDF.');
-                $start = file_get_contents($upload['tmp_name'], false, null, 0, 12);
+                $start = (string) file_get_contents($upload['tmp_name'], false, null, 0, 12);
                 if ($mime === 'application/pdf') {
                     if (!str_starts_with($start, '%PDF-')) throw new HttpError(422, 'El PDF no tiene un formato válido.');
                 } else {
-                    $dimensions = @getimagesize($upload['tmp_name']);
-                    if (!$dimensions || $dimensions['mime'] !== $mime || $dimensions[0] * $dimensions[1] > 100000000) throw new HttpError(422, 'La imagen no tiene un formato o tamaño válido.');
+                    $validMagic = match ($mime) {
+                        'image/jpeg' => str_starts_with($start, "\xFF\xD8\xFF"),
+                        'image/png' => str_starts_with($start, "\x89PNG\r\n\x1A\n"),
+                        'image/webp' => str_starts_with($start, 'RIFF') && substr($start, 8, 4) === 'WEBP',
+                        default => false,
+                    };
+                    $dimensions = $validMagic ? @getimagesize($upload['tmp_name']) : false;
+                    if (!$dimensions || $dimensions['mime'] !== $mime || $dimensions[0] <= 0 || $dimensions[1] <= 0 || $dimensions[0] * $dimensions[1] > 50000000) throw new HttpError(422, 'La imagen no tiene un formato o tamaño válido.');
                 }
                 if (($attachment['mime'] ?? $mime) !== $mime) throw new HttpError(422, 'El contenido de un archivo no coincide con su formato.');
                 $name = basename(str_replace('\\', '/', $this->text($attachment['name'] ?? $upload['name'], 180)));
@@ -215,6 +283,10 @@ SQL);
                 $total += $size;
                 if ($total > $this->limits['maxTotalBytes'] || count($files) > $this->limits['maxTotalFiles']) throw new HttpError(422, 'El conjunto de archivos supera el límite indicado en el formulario.');
             }
+            // The laboratory needs the reference, or a photo of the label to read it.
+            $photo = array_filter($unit['attachments'], static fn(array $file) => str_starts_with($file['mime'], 'image/'));
+            if ($unit['reference'] === '' && !$photo) throw new HttpError(422, 'Escribe la referencia de la pieza ' . ($position + 1) . ' o adjunta una foto de su etiqueta.');
+            $unit['unknownReference'] = $unit['reference'] === '';
             $units[] = $unit;
         }
         if (count($usedUploads) !== count($uploads)) throw new HttpError(422, 'Hay archivos sin una pieza asociada.');
@@ -230,6 +302,8 @@ SQL);
         if (!$this->enabled()) throw new HttpError(503, 'La recepción de solicitudes todavía no está habilitada. Contacta con el taller.');
         [$key, $payload, $files] = $this->normalize($raw, $uploads);
         $digest = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $odooSync = class_exists(OdooSync::class) ? new OdooSync($this) : null;
+        $sendToOdoo = $odooSync !== null && $odooSync->configured();
         $this->db->exec('BEGIN IMMEDIATE'); $savedFiles = []; $directory = null;
         try {
             $previous = $this->one('SELECT reference,payload_hash,payload,created_at FROM requests WHERE key_hash=?', [$this->keyHash($key)]);
@@ -258,6 +332,7 @@ SQL);
             $this->execute('INSERT INTO requests(reference,key_hash,token_hash,payload_hash,payload,created_at) VALUES (?,?,?,?,?,?)', [$reference, $this->keyHash($key), hash('sha256', $this->token($key)), $digest, $encoded, $created]);
             foreach ($files as $file) $this->execute('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', [$file['id'], $reference, $file['unit'], $file['meta']['name'], $file['meta']['mime'], $file['meta']['size'], $file['meta']['sha256'], $file['path']]);
             $this->execute('INSERT INTO notifications(request_reference) VALUES (?)', [$reference]);
+            if ($sendToOdoo) $this->execute('INSERT OR IGNORE INTO odoo_sync(request_reference) VALUES (?)', [$reference]);
             $this->execute('INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)', [$reference, 'submitted', 'customer', $created]);
             $this->db->exec('COMMIT');
             $savedRow = ['reference' => $reference, 'payload' => $encoded, 'created_at' => $created];
@@ -277,6 +352,26 @@ SQL);
                     // Leave a trace so a silent mail failure can be found in the server log.
                     error_log('MENIGAR aviso inmediato: ' . get_class($error) . ' en ' . $reference);
                 }
+            }
+            if (($this->config['notifications']['customerCopy'] ?? false) === true) {
+                // The customer's copy of what they sent, once they already have their answer on screen.
+                $intake = $this; $token = $this->token($key);
+                register_shutdown_function(static function () use ($intake, $reference, $token): void {
+                    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+                    try {
+                        if (!class_exists(Notifications::class) && is_file(__DIR__ . '/Notifications.php')) require_once __DIR__ . '/Notifications.php';
+                        if (class_exists(Notifications::class)) (new Notifications($intake))->sendCustomerCopy($reference, $token);
+                    } catch (Throwable $error) { error_log('MENIGAR copia al cliente: ' . get_class($error) . ' en ' . $reference); }
+                });
+            }
+            if ($sendToOdoo) {
+                // Hand the request to Odoo after the customer has their answer. If Odoo fails,
+                // it stays queued for the inbox button or the scheduled bin/odoo-sync.php.
+                register_shutdown_function(static function () use ($odooSync, $reference): void {
+                    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+                    try { $odooSync->run(1, $reference); }
+                    catch (Throwable $error) { error_log('MENIGAR Odoo: ' . get_class($error) . ' en ' . $reference); }
+                });
             }
             return [201, $this->receipt($savedRow, $this->token($key))];
         } catch (Throwable $e) {

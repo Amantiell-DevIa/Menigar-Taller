@@ -12,7 +12,8 @@ final class Backup
     {
         if (!extension_loaded('sqlite3') || !extension_loaded('zip')) throw new RuntimeException('SQLite3 and ZIP are required');
         $parent = realpath(dirname($destination)); $public = realpath($publicRoot);
-        if (!$parent || !$public || str_starts_with($parent . '/', $public . '/') || file_exists($destination)) throw new RuntimeException('Use a new backup path outside public/');
+        if (!$parent || !$public || str_starts_with($parent . '/', $public . '/') || file_exists($destination) || is_link($destination)) throw new RuntimeException('Use a new backup path outside public/');
+        $oldMask = umask(0077);
         $stage = $parent . '/.menigar-snapshot-' . bin2hex(random_bytes(8)); mkdir($stage, 0700);
         $partial = $destination . '.partial';
         try {
@@ -64,13 +65,14 @@ final class Backup
             foreach (glob($stage . '/*') ?: [] as $file) if (is_file($file)) unlink($file);
             if (is_dir($stage)) rmdir($stage);
             if (is_file($partial)) unlink($partial);
+            umask($oldMask);
         }
     }
 
     public static function restore(string $archive, string $expectedSha, string $destination, string $baseUrl, string $publicRoot): array
     {
         if (!preg_match('/^[a-f0-9]{64}$/D', $expectedSha) || !hash_equals($expectedSha, hash_file('sha256', $archive))) throw new RuntimeException('Backup SHA-256 mismatch');
-        if (file_exists($destination) || !str_starts_with($destination, '/')) throw new RuntimeException('Use a new private restore directory');
+        if (file_exists($destination) || is_link($destination) || !str_starts_with($destination, '/')) throw new RuntimeException('Use a new private restore directory');
         $parent = realpath(dirname($destination)); $public = realpath($publicRoot);
         if (!$parent || !$public || str_starts_with($parent . '/', $public . '/')) throw new RuntimeException('Restore outside the public document root');
         if (!preg_match('~^http://(?:127\.0\.0\.1|localhost)(?::\d+)?$~D', $baseUrl)) throw new RuntimeException('Recovery tests must use a loopback URL');

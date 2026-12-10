@@ -27,18 +27,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 PUBLIC_FILES = [
     'solicitud.html', 'resumen.html', 'style.css', 'solicitud.css', 'app.js', 'solicitud.js',
-    'receipt.js', 'resumen.js', 'data/catalogo-v2.js', 'favicon.ico', 'apple-touch-icon.png',
+    'receipt.js', 'resumen.js', 'data/catalogo-v2.js', 'data/preguntas-pieza.js', 'favicon.ico', 'apple-touch-icon.png',
     'assets/equipo.css', 'assets/equipo.js', 'assets/ayuda-referencia.svg',
     'assets/marca/menigar-logo-1x.webp', 'assets/marca/menigar-logo-2x.webp', 'assets/marca/menigar-logo-3x.webp',
     'assets/fonts/inter/InterVariable.woff2',
 ]
 BACKEND_FILES = [
-    'Intake.php', 'Http.php', 'Views.php', 'Notifications.php', 'OdooConnector.php', 'Backup.php', 'README.md',
-    'bin/common.php', 'bin/check.php', 'bin/notify.php', 'bin/backup.php', 'bin/restore.php',
+    'Intake.php', 'Http.php', 'Views.php', 'Notifications.php', 'OdooConnector.php', 'OdooSync.php', 'Backup.php', 'README.md',
+    'bin/common.php', 'bin/check.php', 'bin/notify.php', 'bin/backup.php', 'bin/restore.php', 'bin/odoo-sync.php',
 ]
 # Same policy as vercel.json, so the test pages behave like the new site.
 CSP = ("default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; "
-       "connect-src 'self'; frame-src https://www.youtube-nocookie.com https://www.google.com; "
+       "connect-src 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com https://www.google.com; "
        "frame-ancestors 'none'; form-action 'self'; base-uri 'none'")
 ATTRIBUTE = re.compile(r'\b(href|src|action|poster)="(/[^"]*)"')
 SRCSET = re.compile(r'\bsrcset="([^"]+)"')
@@ -93,11 +93,19 @@ Options -Indexes -MultiViews
 DirectoryIndex solicitud.html
 
 <IfModule mod_headers.c>
+  Header always unset X-Powered-By
   Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
   Header always set Referrer-Policy "same-origin"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
   Header always set X-Robots-Tag "noindex, nofollow"
   <FilesMatch "\\.html$">
     Header always set Content-Security-Policy "{CSP}"
+  </FilesMatch>
+  <FilesMatch "^resumen\\.html$">
+    Header always set Referrer-Policy "no-referrer"
+    Header always set Cache-Control "no-store, private"
   </FilesMatch>
   # Pages, styles and scripts: the browser always checks for a newer version (cheap 304 if unchanged).
   <FilesMatch "\\.(html|css|js)$">

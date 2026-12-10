@@ -94,7 +94,7 @@ class UploadTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_upload(self, answers):
+    def run_upload(self, answers, extra=(), secrets=('ftp-de-prueba',)):
         manifest = json.loads((self.package / 'MANIFIESTO.json').read_text())
         def http(url, headers=None):
             if url.endswith('/api/config'):
@@ -109,14 +109,31 @@ class UploadTests(unittest.TestCase):
             return 200, b'solicitud.js'
         output = io.StringIO()
         with mock.patch.object(upload.ftplib, 'FTP_TLS', FakeFTP), mock.patch.object(upload, 'http', http), \
-             mock.patch('builtins.input', side_effect=answers), mock.patch.object(upload.getpass, 'getpass', return_value='ftp-de-prueba'), \
+             mock.patch('builtins.input', side_effect=answers), mock.patch.object(upload.getpass, 'getpass', side_effect=list(secrets)), \
              mock.patch.object(upload.time, 'sleep'), mock.patch('sys.stdout', output), \
-             mock.patch.object(sys, 'argv', ['subir', str(self.package), str(self.private), '--host', 'ftp.example.invalid']):
+             mock.patch.object(sys, 'argv', ['subir', str(self.package), str(self.private), '--host', 'ftp.example.invalid', *extra]):
             try:
                 upload.main()
             except SystemExit as stop:
                 return output.getvalue() + str(stop)
         return output.getvalue()
+
+    def test_the_odoo_key_goes_only_to_the_private_folder_and_never_to_the_screen(self):
+        config = self.private / 'config-subpath.php'
+        log = self.run_upload(['usuario', 'si', 'si'], ['--clave-odoo'])
+        self.assertIn('bloque «odoo»', log)
+        self.assertNotIn('/pruebas.menigar.com/private/odoo-clave.txt', FakeFTP.tree)
+        config.write_text(config.read_text().replace('"dataDir"', '"odoo": {"keyFile": "/var/www/vhosts/menigar.com/pruebas.menigar.com/private/odoo-clave.txt"}, "dataDir"'))
+        log = self.run_upload(['usuario', 'si', 'si'], ['--clave-odoo'], ('ftp-de-prueba', 'clave-de-odoo-inventada-1234567890'))
+        self.assertEqual(FakeFTP.tree['/pruebas.menigar.com/private/odoo-clave.txt'], b'clave-de-odoo-inventada-1234567890\n')
+        self.assertFalse(any(k.startswith('/httpdocs/') and 'clave' in k for k in FakeFTP.tree))
+        self.assertNotIn('clave-de-odoo-inventada', log)
+        # The key already saved on this computer can be uploaded without typing it again.
+        saved = self.private / 'odoo-clave-local.txt'
+        saved.write_text('clave-guardada-en-el-mac-1234567890\n')
+        log = self.run_upload(['usuario', 'si', 'si'], ['--clave-odoo-archivo', str(saved)])
+        self.assertEqual(FakeFTP.tree['/pruebas.menigar.com/private/odoo-clave.txt'], b'clave-guardada-en-el-mac-1234567890\n')
+        self.assertNotIn('clave-guardada', log)
 
     def test_upload_replaces_the_test_closes_the_old_one_and_never_touches_wordpress(self):
         log = self.run_upload(['usuario', 'si', 'si'])

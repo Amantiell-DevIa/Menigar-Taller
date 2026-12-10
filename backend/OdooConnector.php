@@ -118,19 +118,18 @@ SQL);
         $unitRef = $current['unit_reference'];
         $now = $this->intake->now();
 
-        $confirmedRef = trim((string) ($input['confirmed_reference'] ?? $current['confirmed_reference']));
+        $clean = static function (array $src, string $key, string $fallback, int $max): string {
+            $raw = $src[$key] ?? null;
+            if (!is_string($raw)) return $fallback;
+            $raw = preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u', '', $raw) ?? '';
+            return mb_substr(trim($raw), 0, $max, 'UTF-8');
+        };
+
+        $confirmedRef = $clean($input, 'confirmed_reference', (string) $current['confirmed_reference'], 120);
         $refBy = $current['reference_updated_by'];
         $refAt = $current['reference_updated_at'];
-        if ($confirmedRef !== $current['confirmed_reference']) {
-            $refBy = $actor;
-            $refAt = $now;
-            $this->intake->execute(
-                'INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)',
-                [$requestReference, 'ref_updated_P' . $unitNumber, $actor, $now]
-            );
-        }
 
-        $receptionState = (string) ($input['reception_state'] ?? $current['reception_state']);
+        $receptionState = is_string($input['reception_state'] ?? null) ? $input['reception_state'] : (string) $current['reception_state'];
         if (!isset(self::RECEPTION_STATES[$receptionState])) {
             $receptionState = $current['reception_state'];
         }
@@ -141,29 +140,44 @@ SQL);
             $receivedAt = '';
         }
 
-        $technicalState = (string) ($input['technical_state'] ?? $current['technical_state']);
+        $technicalState = is_string($input['technical_state'] ?? null) ? $input['technical_state'] : (string) $current['technical_state'];
         if (!isset(self::TECHNICAL_STATES[$technicalState])) {
             $technicalState = $current['technical_state'];
         }
 
-        $commercialState = (string) ($input['commercial_state'] ?? $current['commercial_state']);
+        $commercialState = is_string($input['commercial_state'] ?? null) ? $input['commercial_state'] : (string) $current['commercial_state'];
         if (!isset(self::COMMERCIAL_STATES[$commercialState])) {
             $commercialState = $current['commercial_state'];
         }
 
-        $receptionNotes = mb_substr(trim((string) ($input['reception_notes'] ?? $current['reception_notes'])), 0, 500);
-        $estimatedEur = mb_substr(trim((string) ($input['estimated_eur'] ?? $current['estimated_eur'])), 0, 40);
-        $benchTicket = mb_substr(trim((string) ($input['bench_ticket'] ?? $current['bench_ticket'])), 0, 80);
-        $techNotes = mb_substr(trim((string) ($input['technician_notes'] ?? $current['technician_notes'])), 0, 1000);
+        $receptionNotes = $clean($input, 'reception_notes', (string) $current['reception_notes'], 500);
+        $estimatedEur = $clean($input, 'estimated_eur', (string) $current['estimated_eur'], 40);
+        $benchTicket = $clean($input, 'bench_ticket', (string) $current['bench_ticket'], 80);
+        $techNotes = $clean($input, 'technician_notes', (string) $current['technician_notes'], 1000);
 
-        $this->intake->execute(
-            'INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)',
-            [$requestReference, 'unit_updated_P' . $unitNumber, $actor, $now]
-        );
-        $this->intake->execute(
-            'UPDATE workshop_units SET confirmed_reference=?, reference_updated_by=?, reference_updated_at=?, reception_state=?, reception_notes=?, received_at=?, technical_state=?, commercial_state=?, estimated_eur=?, bench_ticket=?, technician_notes=?, odoo_synced_at=?, updated_at=? WHERE unit_reference=?',
-            [$confirmedRef, $refBy, $refAt, $receptionState, $receptionNotes, $receivedAt, $technicalState, $commercialState, $estimatedEur, $benchTicket, $techNotes, $now, $now, $unitRef]
-        );
+        $this->intake->db->exec('BEGIN IMMEDIATE');
+        try {
+            if ($confirmedRef !== $current['confirmed_reference']) {
+                $refBy = $actor;
+                $refAt = $now;
+                $this->intake->execute(
+                    'INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)',
+                    [$requestReference, 'ref_updated_P' . $unitNumber, $actor, $now]
+                );
+            }
+            $this->intake->execute(
+                'INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)',
+                [$requestReference, 'unit_updated_P' . $unitNumber, $actor, $now]
+            );
+            $this->intake->execute(
+                'UPDATE workshop_units SET confirmed_reference=?, reference_updated_by=?, reference_updated_at=?, reception_state=?, reception_notes=?, received_at=?, technical_state=?, commercial_state=?, estimated_eur=?, bench_ticket=?, technician_notes=?, odoo_synced_at=?, updated_at=? WHERE unit_reference=?',
+                [$confirmedRef, $refBy, $refAt, $receptionState, $receptionNotes, $receivedAt, $technicalState, $commercialState, $estimatedEur, $benchTicket, $techNotes, $now, $now, $unitRef]
+            );
+            $this->intake->db->exec('COMMIT');
+        } catch (Throwable $e) {
+            $this->intake->db->exec('ROLLBACK');
+            throw $e;
+        }
     }
 
     /**
@@ -310,7 +324,8 @@ SQL);
 
         $escape = static function (string $val): string {
             $val = str_replace(["\r\n", "\r", "\n"], ' | ', $val);
-            if (preg_match('/^[=+\-@]/', $val)) {
+            // Neutralize spreadsheet formula triggers even when preceded by spaces or tabs.
+            if (preg_match('/^[\t ]*[=+\-@]|^\t/', $val)) {
                 $val = "'" . $val;
             }
             return '"' . str_replace('"', '""', $val) . '"';

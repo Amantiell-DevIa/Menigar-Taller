@@ -17,7 +17,7 @@ const ROOT_FILES = ['index.html', 'solicitud.html',
 const PAGE_FOLDERS = ['servicios/', 'envios/', 'garantias/', 'preguntas-frecuentes/', 'sobre-nosotros/',
   'politica-de-privacidad/', 'politica-de-cookies/', 'avisos-legales/'];
 const FICHA_PATH = /^\/(?:reparacion|fallo|programacion|sustitucion)-[a-z0-9_-]+\/(?:[a-z0-9_-]+\/){0,3}$/;
-const DATA_FILES = ['catalogo-v2.js'];
+const DATA_FILES = ['catalogo-v2.js', 'preguntas-pieza.js'];
 const ASSET_TYPES = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico', '.pdf', '.css', '.woff2', '.mp4']);
 
 let files = 0;

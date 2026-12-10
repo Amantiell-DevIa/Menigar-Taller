@@ -7,6 +7,9 @@ require $applicationRoot . '/backend/Intake.php';
 if (is_file($applicationRoot . '/backend/OdooConnector.php')) {
     require_once $applicationRoot . '/backend/OdooConnector.php';
 }
+if (is_file($applicationRoot . '/backend/OdooSync.php')) {
+    require_once $applicationRoot . '/backend/OdooSync.php';
+}
 require $applicationRoot . '/backend/Views.php';
 require $applicationRoot . '/backend/Http.php';
 \Menigar\Http::headers();

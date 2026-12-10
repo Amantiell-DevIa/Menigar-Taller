@@ -9,9 +9,16 @@ final class Http
     public function __construct(private readonly Intake $intake) {}
     public static function headers(): void
     {
+        header_remove('X-Powered-By');
         header('Cache-Control: no-store, private'); header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: same-origin'); header('X-Robots-Tag: noindex, nofollow');
-        header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+        header('X-Frame-Options: DENY');
+        header('Cross-Origin-Opener-Policy: same-origin');
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+        header("Content-Security-Policy: default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+        if (in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['on', '1'], true) || (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
+            header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+        }
     }
     public static function json(array $data, int $status = 200): void
     {
@@ -21,9 +28,14 @@ final class Http
     private function session(): void
     {
         if (session_status() !== PHP_SESSION_ACTIVE) {
+            $basePath = rtrim((string) ($this->intake->config['basePath'] ?? ''), '/');
+            $cookiePath = $basePath !== '' ? $basePath . '/' : '/';
+            $savePath = $this->intake->storage . '/sessions';
+            if (!is_dir($savePath)) mkdir($savePath, 0700);
             session_name('MENIGAR_INTAKE');
-            session_start(['use_strict_mode' => 1, 'cookie_httponly' => true, 'cookie_samesite' => 'Lax',
-                'cookie_secure' => str_starts_with($this->intake->config['baseUrl'], 'https://'), 'cookie_path' => '/']);
+            session_start(['save_path' => $savePath, 'use_strict_mode' => 1, 'use_only_cookies' => 1,
+                'cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'cookie_lifetime' => 0, 'gc_maxlifetime' => 7200,
+                'cookie_secure' => str_starts_with($this->intake->config['baseUrl'], 'https://'), 'cookie_path' => $cookiePath]);
         }
         if (!isset($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
     }
@@ -54,29 +66,41 @@ final class Http
     }
     private function bearerRow(): array
     {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        $this->intake->checkThrottle('receipt-failure:' . $ip, 30);
+        $this->intake->throttle('receipt-read:' . $ip, 180);
         $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+        $token = '';
         if (preg_match('/^Bearer ([A-Za-z0-9_-]{43})$/D', $header, $match)) {
-            return $this->intake->byToken($match[1]);
+            $token = $match[1];
+        } else {
+            $xToken = $_SERVER['HTTP_X_RECEIPT_TOKEN'] ?? '';
+            if (preg_match('/^[A-Za-z0-9_-]{43}$/D', $xToken)) $token = $xToken;
         }
-        $xToken = $_SERVER['HTTP_X_RECEIPT_TOKEN'] ?? '';
-        if (preg_match('/^[A-Za-z0-9_-]{43}$/D', $xToken)) {
-            return $this->intake->byToken($xToken);
+        if ($token !== '') {
+            try { return $this->intake->byToken($token); }
+            catch (HttpError $error) { $this->intake->throttle('receipt-failure:' . $ip, 30); throw $error; }
         }
+        $this->intake->throttle('receipt-failure:' . $ip, 30);
         throw new HttpError(404, 'Solicitud no encontrada.');
     }
     private function staff(): string
     {
         $users = $this->intake->config['staffUsers'] ?? [];
         if (!$users) throw new HttpError(503, 'El acceso del equipo todavía no está habilitado.');
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
+        // Enforce rate-limit BEFORE verifying credentials so locked-out attackers cannot bypass lockout.
+        $this->intake->checkThrottle('staff-failure:' . $ip, 20);
         $name = $_SERVER['PHP_AUTH_USER'] ?? ''; $password = $_SERVER['PHP_AUTH_PW'] ?? '';
-        if (!$name && preg_match('/^Basic (.+)$/D', $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '', $m)) {
+        if (!$name && preg_match('/^Basic ([A-Za-z0-9+\/=]{1,2048})$/D', $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '', $m)) {
             $decoded = base64_decode($m[1], true);
             if (is_string($decoded) && str_contains($decoded, ':')) [$name, $password] = explode(':', $decoded, 2);
         }
-        $hash = $users[$name] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi';
-        $valid = password_verify($password, $hash) && isset($users[$name]);
+        $hash = (is_string($name) && strlen($name) <= 64 && isset($users[$name])) ? $users[$name] : '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi';
+        $valid = is_string($name) && strlen($name) <= 64 && is_string($password) && strlen($password) <= 1024
+            && password_verify($password, $hash) && isset($users[$name]);
         if (!$valid) {
-            $this->intake->throttle('staff-failure:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 20);
+            $this->intake->throttle('staff-failure:' . $ip, 20);
             header('WWW-Authenticate: Basic realm="MENIGAR equipo", charset="UTF-8"');
             throw new HttpError(401, 'Identifícate con tu acceso del equipo.');
         }
@@ -103,10 +127,12 @@ final class Http
         $root = $this->intake->storage . '/uploads/'; $path = realpath($root . $file['path']);
         if (!$path || !str_starts_with($path, $root) || !is_file($path)) throw new HttpError(404, 'Archivo no encontrado.');
         if (filesize($path) !== (int) $file['bytes'] || !hash_equals($file['sha256'], hash_file('sha256', $path))) throw new HttpError(503, 'El archivo no está disponible. Contacta con el taller.');
-        $suffix = ['image/jpeg' => '.jpg', 'image/png' => '.png', 'image/webp' => '.webp', 'application/pdf' => '.pdf'][$file['mime']];
+        $suffix = ['image/jpeg' => '.jpg', 'image/png' => '.png', 'image/webp' => '.webp', 'application/pdf' => '.pdf'][$file['mime']] ?? null;
+        if ($suffix === null) throw new HttpError(503, 'El archivo no está disponible. Contacta con el taller.');
         header('Content-Type: ' . $file['mime']); header('Content-Length: ' . $file['bytes']);
         $downloadName = (pathinfo($file['name'], PATHINFO_FILENAME) ?: 'archivo') . $suffix;
         $disposition = $inline && str_starts_with($file['mime'], 'image/') ? 'inline' : 'attachment';
+        header("Content-Security-Policy: default-src 'none'; " . ($disposition === 'inline' ? "img-src 'self'; " : '') . 'sandbox');
         header('Content-Disposition: ' . $disposition . '; filename="archivo' . $suffix . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName));
         if ($_SERVER['REQUEST_METHOD'] !== 'HEAD') readfile($path);
     }
@@ -117,12 +143,14 @@ final class Http
             $host = strtolower($_SERVER['HTTP_HOST'] ?? '');
             $validHosts = array_map(static fn($u) => strtolower((string) parse_url($u, PHP_URL_HOST)) . (parse_url($u, PHP_URL_PORT) ? ':' . parse_url($u, PHP_URL_PORT) : ''), $this->allowedOrigins());
             if (!in_array($host, $validHosts, true)) throw new HttpError(403, 'Dominio de solicitud no permitido.');
-            if ($this->intake->config['mode'] === 'production' && !in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['on','1'], true) && (int) ($_SERVER['SERVER_PORT'] ?? 0) !== 443) throw new HttpError(403, 'Utiliza la dirección HTTPS de MENIGAR.');
+            $httpsRequired = $this->intake->config['mode'] === 'production' || str_starts_with($this->intake->config['baseUrl'], 'https://');
+            if ($httpsRequired && !in_array(strtolower($_SERVER['HTTPS'] ?? ''), ['on','1'], true) && (int) ($_SERVER['SERVER_PORT'] ?? 0) !== 443) throw new HttpError(403, 'Utiliza la dirección HTTPS de MENIGAR.');
             $rawPath = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
             $basePath = rtrim((string) ($this->intake->config['basePath'] ?? ''), '/');
             $path = ($basePath !== '' && str_starts_with($rawPath, $basePath . '/')) ? substr($rawPath, strlen($basePath)) : $rawPath;
             $method = $_SERVER['REQUEST_METHOD'];
             if ($path === '/api/config' && $method === 'GET') {
+                $this->intake->throttle('config:' . ($_SERVER['REMOTE_ADDR'] ?? ''), max(300, (int) ($this->intake->config['requestsPerHour'] ?? 30) * 10));
                 self::json(['mode' => $this->intake->config['mode'], 'submissions' => $this->intake->enabled(),
                     'transport' => 'multipart', 'receiptTransport' => 'bearer_fragment', 'recovery' => true,
                     'csrfToken' => $this->csrf(), 'emailConfigured' => ($this->intake->config['notifications']['transport'] ?? '') === 'sendmail',
@@ -159,8 +187,9 @@ final class Http
                     header('Location: ' . $basePath . '/equipo/solicitudes', true, 302); return;
                 }
                 if ($path === '/equipo/solicitudes' && $method === 'GET') {
+                    // Match "intent" strictly at the start of the JSON object so user symptoms cannot spoof filters.
                     $views = ['todas' => '1=1', 'sin-revisar' => 'r.reviewed_at IS NULL',
-                        'envios' => "r.payload LIKE '%\"intent\":\"repair\"%'", 'consultas' => "r.payload LIKE '%\"intent\":\"consultation\"%'"];
+                        'envios' => "r.payload LIKE '{\"intent\":\"repair\",%'", 'consultas' => "r.payload LIKE '{\"intent\":\"consultation\",%'"];
                     $view = is_string($_GET['vista'] ?? null) && isset($views[$_GET['vista']]) ? $_GET['vista'] : 'todas';
                     $query = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 80) : '';
                     $counts = [];
@@ -175,15 +204,30 @@ final class Http
                     echo Views::inbox($rows, $page, $found, $basePath, $test, ['view' => $view, 'query' => $query, 'counts' => $counts, 'actor' => $actor]);
                     return;
                 }
-                if (preg_match('~^/equipo/solicitudes/(SOL-\d{8}-[A-F0-9]{8})(?:/(revisada|correo|hoja-tecnica|datos\.csv|unidad/(\d+)|archivo/([a-f0-9]{48})))?/?$~D', $path, $m)) {
+                if (preg_match('~^/equipo/solicitudes/(SOL-\d{8}-[A-F0-9]{8})(?:/(revisada|correo|hoja-tecnica|datos\.csv|odoo|unidad/(\d+)|archivo/([a-f0-9]{48})))?/?$~D', $path, $m)) {
                     $row = $this->intake->byReference($m[1]); $action = $m[2] ?? '';
                     $odoo = class_exists(OdooConnector::class) ? new OdooConnector($this->intake) : null;
+                    $sync = class_exists(OdooSync::class) ? new OdooSync($this->intake) : null;
+                    if ($action === 'odoo') {
+                        if ($method === 'POST' && $sync && $sync->configured()) {
+                            $this->checkPost(true);
+                            $sync->run(1, $m[1]);
+                        }
+                        header('Location: ' . $basePath . '/equipo/solicitudes/' . $m[1] . '#odoo', true, $method === 'POST' ? 303 : 302);
+                        return;
+                    }
                     if ($action === '' && $method === 'GET') {
                         $odooPayload = $odoo ? $odoo->buildOdooPayload($row) : [];
                         header('Content-Type: text/html; charset=utf-8');
                         $events = $this->intake->db->prepare('SELECT kind,actor,created_at FROM events WHERE request_reference=? ORDER BY id');
                         $events->execute([$m[1]]);
-                        echo Views::staffRequest($row, $csrf, $this->intake->config['mode'], $odooPayload, $basePath, isset($_GET['guardado']) ? (int) $_GET['guardado'] : 0, $events->fetchAll(), $actor);
+                        $odooState = [];
+                        if ($sync && $sync->configured()) {
+                            $state = $sync->state($m[1]) ?? ['state' => 'nuevo', 'orders' => [], 'last_error' => '', 'synced_at' => '', 'attempts' => 0];
+                            $state['links'] = array_map(fn($id) => $sync->orderUrl((int) $id), $state['orders']);
+                            $odooState = $state;
+                        }
+                        echo Views::staffRequest($row, $csrf, $this->intake->config['mode'], $odooPayload, $basePath, isset($_GET['guardado']) ? (int) $_GET['guardado'] : 0, $events->fetchAll(), $actor, $odooState);
                         return;
                     }
                     if ($action === 'correo' && $method === 'GET') {

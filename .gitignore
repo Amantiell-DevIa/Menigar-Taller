@@ -10,8 +10,15 @@ data/cache/
 data/cache_abs/
 data/wordpress_exports/
 screenshot_*.png
-# Internal working documents stay on this computer (public repository).
+# Internal working documents and credentials stay on this computer (public repository).
 /README.md
 /PLAN_NUEVA_WEB.md
 DISEÑOS/
+.claude/launch.json
+.claude/worktrees/
 *.code-workspace
+*.env
+*.env.*
+*clave*.txt
+*.sqlite3
+*.sqlite3-*

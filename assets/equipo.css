@@ -326,3 +326,7 @@
   .eq-sheet-sign { margin-top: 10px; }
   .eq-sheet-sign p { min-height: 34px; }
 }
+
+/* Odoo test connection card */
+.eq-odoo-links { margin: 8px 0 12px; padding-left: 18px; }
+.eq-odoo-links li { margin: 4px 0; overflow-wrap: anywhere; }

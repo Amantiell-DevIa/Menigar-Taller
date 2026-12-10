@@ -206,6 +206,10 @@ def init_db(storage):
                 FOREIGN KEY(request_token) REFERENCES requests(token)
             );
         ''')
+    try:
+        (storage / 'solicitudes.sqlite3').chmod(0o600)
+    except OSError:
+        pass
 
 
 def summary_html(reference, created, payload, token=''):
@@ -331,7 +335,7 @@ def make_handler(storage):
             path = unquote(urlparse(self.path).path).lstrip('/')
             if not path:
                 return True
-            if path in STATIC_ROOT_FILES or path in ('data/catalogo-v2.js', 'data/catalogo-v2.json'):
+            if path in STATIC_ROOT_FILES or path in ('data/catalogo-v2.js', 'data/catalogo-v2.json', 'data/preguntas-pieza.js'):
                 return True
             if any(part.startswith('.') or part == '..' for part in Path(path).parts):
                 return False
