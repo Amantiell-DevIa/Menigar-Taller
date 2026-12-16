@@ -762,7 +762,7 @@ async function testAsync(name, run) {
     assert.match(view.page.get('results-count').textContent, /^\d+ opciones/);
   });
 
-  await testAsync('El hub de especialidad abre en 0 ms sin volcar fichas, filtra marcas y bloquea la pieza en Nivel 2.', async () => {
+  await testAsync('El embudo de 3 pasos (Especialidad -> Marca -> Modelo -> Servicios) no vuelca fichas antes de elegir modelo.', async () => {
     class HubEl {
       constructor(id = '', dataset = {}, classes = []) {
         this.id = id; this.dataset = dataset; this.hidden = false; this.value = ''; this.textContent = '';
@@ -790,14 +790,15 @@ async function testAsync(name, run) {
       focus() {}
       scrollIntoView() {}
     }
-    const ids = ['catalog-filter-form', 'catalog-query', 'catalog-brand', 'catalog-model', 'catalog-component',
+    const ids = ['catalog-filter-form', 'catalog-search-box', 'catalog-query', 'catalog-brand', 'catalog-model', 'catalog-component',
       'catalog-related-brand', 'catalog-results', 'catalog-selection', 'catalog-selection-text',
-      'catalog-showcase', 'catalog-filter-panel', 'catalogo', 'family-brands', 'brand-models', 'resultados',
+      'catalog-showcase', 'catalog-model-step', 'catalog-filter-panel', 'catalogo', 'family-brands', 'brand-models', 'resultados',
       'results-count', 'results-guidance', 'results-pagination', 'results-title', 'results-back', 'active-filters',
       'catalog-breadcrumbs', 'catalog-eyebrow', 'catalog-heading', 'catalog-lead', 'catalog-intro-links'];
     const page = new Map(ids.map(id => [id, new HubEl(id)]));
     page.get('catalog-filter-form').dataset.catalogSrc = '/data/catalogo-v2.js';
     page.get('resultados').hidden = true;
+    page.get('catalog-model-step').hidden = true;
     const bmwItem = new HubEl('', { brandSearch: 'bmw' });
     const skodaItem = new HubEl('', { brandSearch: 'skoda' }, ['s-brand-extra']);
     skodaItem.hidden = true;
@@ -810,7 +811,7 @@ async function testAsync(name, run) {
     emptyNote.hidden = true;
     const hub = new HubEl('hub-cuadro', {
       hub: 'cuadro', hubTitle: 'Cuadros de instrumentos', hubMeta: '51 marcas',
-      hubLead: 'Elige tu marca.', hubPlaceholder: 'Referencia o modelo de cuadro'
+      hubLead: 'Elige tu marca.', hubPlaceholder: 'Referencia, código o modelo'
     });
     hub.hidden = true;
     hub.querySelector = sel => sel === '[data-hub-brand-filter]' ? filterInput : sel === '[data-hub-expand]' ? expandBtn : sel === '[data-hub-empty]' ? emptyNote : null;
@@ -841,12 +842,14 @@ async function testAsync(name, run) {
     };
     vm.createContext(ctx);
     vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
-    // Instant 0ms hub arrival without downloading catalogo-v2.js!
+    // Step 1: Instant 0ms Specialty Hub without downloading catalogo-v2.js!
     assert.equal(scripts.length, 0, 'Entrar al hub de Cuadros no bloquea ni descarga el catálogo todavía.');
     assert.equal(hub.hidden, false);
     assert.equal(page.get('catalog-showcase').hidden, true);
+    assert.equal(page.get('catalog-model-step').hidden, true);
     assert.equal(page.get('catalogo').hidden, true);
     assert.equal(page.get('resultados').hidden, true);
+    assert.equal(page.get('catalog-search-box').hidden, false);
     assert.equal(page.get('catalog-heading').textContent, 'Cuadros de instrumentos');
     // Live filter reveals extra hidden brand immediately!
     filterInput.value = 'skod';
@@ -862,7 +865,7 @@ async function testAsync(name, run) {
     expandBtn.emit('click');
     assert.equal(skodaItem.hidden, false);
     assert.equal(expandBtn.getAttribute('aria-expanded'), 'true');
-    // Click BMW logo -> loads catalogue and opens Level 2 locked to Cuadros!
+    // Step 2: Click BMW logo -> shows ONLY Model Picker (ZERO service cards, ZERO generic search, ZERO Brand/Piece dropdowns)!
     const bmwCard = { dataset: { hubBrand: 'BMW', hubComponent: 'cuadro' } };
     for (const cb of docEvents.click || []) cb({ preventDefault() {}, target: { closest: sel => sel === 'a[data-hub-brand]' ? bmwCard : null } });
     assert.equal(scripts.length, 1);
@@ -870,12 +873,34 @@ async function testAsync(name, run) {
     scripts[0].onload();
     for (let i = 0; i < 5; i += 1) await new Promise(r => setImmediate(r));
     assert.equal(hub.hidden, true);
+    assert.equal(page.get('catalog-model-step').hidden, false, 'Paso 2 abre el selector exclusivo de modelo de BMW.');
+    assert.equal(page.get('catalogo').hidden, true, 'Paso 2 oculta los desplegables de marca/pieza.');
+    assert.equal(page.get('resultados').hidden, true, 'Paso 2 NO vuelca tarjetas de servicios antes de elegir modelo.');
+    assert.equal(page.get('catalog-search-box').hidden, true, 'Paso 2 oculta el buscador genérico para que solo se busque modelo.');
+    assert.match(page.get('catalog-model-step').innerHTML, /data-model-step-pick="Serie 3"/);
+    assert.match(page.get('catalog-model-step').innerHTML, /data-model-step-filter/);
+    // Step 3: Pick model "Serie 3" -> NOW shows ONLY BMW Serie 3 Cuadro cards (with no dropdowns, no redundant chips)!
+    const serie3Btn = { dataset: { modelStepPick: 'Serie 3' } };
+    for (const cb of docEvents.click || []) cb({ preventDefault() {}, target: { closest: sel => sel === '[data-model-step-pick]' ? serie3Btn : null } });
+    assert.equal(page.get('catalog-model-step').hidden, true);
     assert.equal(page.get('catalogo').hidden, false);
-    assert.equal(page.get('catalogo').classes.has('is-specialty-locked'), true, 'Nivel 2 bloquea la especialidad y oculta 3. Pieza.');
+    assert.equal(page.get('catalogo').classes.has('is-guided-results'), true, 'Paso 3 oculta filtros y chips redundantes.');
     assert.equal(page.get('resultados').hidden, false);
-    assert.equal(page.get('catalog-heading').textContent, 'Cuadros de instrumentos · BMW');
-    assert.equal(page.get('brand-models').hidden, false, 'Muestra accesos directos a los modelos BMW de Cuadros.');
-    assert.match(page.get('brand-models').innerHTML, /data-model-shortcut="/);
+    assert.equal(page.get('catalog-search-box').hidden, true);
+    assert.equal(page.get('active-filters').innerHTML, '');
+    assert.equal(page.get('catalog-related-brand').hidden, true, 'No mezcla servicios generales de otros modelos cuando hay ficha exacta.');
+    assert.match(page.get('catalog-results').innerHTML, /Serie 3/);
+    assert.equal(new URLSearchParams(address.search).get('pieza'), 'cuadro');
+    assert.equal(new URLSearchParams(address.search).get('marca'), 'BMW');
+    assert.equal(new URLSearchParams(address.search).get('modelo'), 'Serie 3');
+    // Back to brand models returns cleanly to Step 2 (still preserving pieza=cuadro & marca=BMW)!
+    const backBrand = { dataset: { backToBrand: 'BMW' } };
+    for (const cb of docEvents.click || []) cb({ preventDefault() {}, target: { closest: sel => sel === '[data-back-to-brand]' ? backBrand : null } });
+    assert.equal(page.get('catalog-model-step').hidden, false);
+    assert.equal(page.get('resultados').hidden, true);
+    assert.equal(new URLSearchParams(address.search).get('pieza'), 'cuadro');
+    assert.equal(new URLSearchParams(address.search).get('marca'), 'BMW');
+    assert.equal(new URLSearchParams(address.search).has('modelo'), false);
   });
 
   console.log('\n' + passed + ' pruebas de búsqueda y recorrido superadas · ' + catalog.length + ' fichas reales.');

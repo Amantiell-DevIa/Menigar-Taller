@@ -230,6 +230,11 @@ def ordered_brands_for_hub(services, key):
     return popular + rest
 
 
+def prose_name(name):
+    """Lowercase a specialty name for mid-sentence prose while preserving acronyms like ABS/ESP."""
+    return ' '.join(word if word.isupper() else word.lower() for word in name.split())
+
+
 def build_hub(key, name, services, by_uid, public):
     lead, placeholder = HUB_INTRO[key]
     fam_brands = ordered_brands_for_hub(services, key)
@@ -274,7 +279,7 @@ def build_hub(key, name, services, by_uid, public):
     recurring_html = (
         f'<div class="s-hub-band"><div class="container">'
         f'<div class="s-head"><p class="eyebrow">Averías frecuentes</p>'
-        f'<h2>Servicios recurrentes en {escape(name.lower())}</h2></div>'
+        f'<h2>Servicios recurrentes en {escape(prose_name(name))}</h2></div>'
         f'<ul class="s-hub-recurring{recurring_cols}">{"".join(recurring_cards)}</ul>'
         f'</div></div>'
     )
@@ -316,7 +321,7 @@ def build_hub(key, name, services, by_uid, public):
         f'<div class="s-brands-head">'
         f'<div class="s-head"><p class="eyebrow">Busca tu vehículo</p>'
         f'<h2>Elige la marca de tu coche</h2>'
-        f'<p>Te mostraremos solo los modelos y averías de {escape(name.lower())} para tu marca.</p></div>'
+        f'<p>Te mostraremos solo los modelos y averías de {escape(prose_name(name))} para tu marca.</p></div>'
         f'{filter_html}</div>'
         f'<ul class="s-brands-grid" id="hub-brands-{key}">{"".join(brand_items)}</ul>'
         f'<p class="s-brands-empty" data-hub-empty="{key}" hidden>No encontramos esa marca en esta especialidad. '

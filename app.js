@@ -89,6 +89,12 @@
   const brandsForComponent = component => component
     ? unique(all.filter(record => record.componentKey === component).map(record => record.brand).filter(value => !genericBrand(value)))
     : brands;
+  const brandLogoUrl = value => {
+    const matched = findBrand(value);
+    if (!matched) return '';
+    return '/assets/logos/' + normalize(matched).replace(/\s+/g, '-') + '.webp';
+  };
+  const proseTitle = text => String(text || '').split(' ').map(word => word && word === word.toUpperCase() ? word : word.toLowerCase()).join(' ');
   const literalPhrase = (text, phrase) => (' ' + normalize(text) + ' ').includes(' ' + normalize(phrase) + ' ');
   const titleModelCache = new Map();
   const titleModelsFor = record => {
@@ -272,8 +278,10 @@
     const eyebrow = document.getElementById('catalog-eyebrow');
     const heading = document.getElementById('catalog-heading');
     const lead = document.getElementById('catalog-lead');
+    const searchBox = document.getElementById('catalog-search-box');
     const queryInput = document.getElementById('catalog-query');
     const introLinks = document.getElementById('catalog-intro-links');
+    const modelStep = document.getElementById('catalog-model-step');
     const defaultTitle = typeof document.title === 'string' ? document.title : '';
     const defaults = {
       breadcrumbs: breadcrumbs ? breadcrumbs.innerHTML : '',
@@ -291,7 +299,19 @@
       });
     };
 
-    const syncIntro = (state = {}) => {
+    const headingWithLogo = (text, brandName) => {
+      if (!heading) return;
+      const logo = brandName ? brandLogoUrl(brandName) : '';
+      if (logo && typeof heading.innerHTML === 'string') {
+        heading.innerHTML =
+          '<span class="s-heading-brand"><span class="s-heading-logo"><img src="' + escape(logo) + '" alt="" width="40" height="40" decoding="async"></span>' +
+          '<span>' + escape(text) + '</span></span>';
+      } else {
+        heading.textContent = text;
+      }
+    };
+
+    const syncIntro = (state = {}, opts = {}) => {
       const hub = state.component ? hubByKey.get(state.component) : null;
       const key = hub ? hub.dataset.hub : '';
       const hubTitle = hub ? (hub.dataset.hubTitle || '') : '';
@@ -304,47 +324,88 @@
         if (eyebrow) eyebrow.innerHTML = defaults.eyebrow;
         if (heading) heading.textContent = defaults.heading;
         if (lead) lead.textContent = defaults.lead;
+        if (searchBox) searchBox.hidden = false;
         if (queryInput) queryInput.placeholder = defaults.placeholder;
         if (introLinks) introLinks.innerHTML = defaults.links;
         if (defaultTitle) document.title = defaultTitle;
         return;
       }
       const inHub = !state.brand && !state.model && !state.q;
+      const inModelStep = Boolean(opts.inModelStep);
+      const hasModelsStep = Boolean(opts.hasModelsStep);
+      const guidedClean = !state.q && (inModelStep || Boolean(state.brand));
+
       if (breadcrumbs) {
-        breadcrumbs.innerHTML =
+        let crumb =
           '<a href="/">Inicio</a><span aria-hidden="true">/</span>' +
-          '<a href="/servicios/" data-show-showcase>Servicios</a><span aria-hidden="true">/</span>' +
-          (inHub
-            ? '<span>' + escape(hubTitle) + '</span>'
-            : '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">' + escape(hubTitle) + '</a>' +
-              (state.brand ? '<span aria-hidden="true">/</span><span>' + escape(state.brand) + '</span>' : ''));
+          '<a href="/servicios/" data-show-showcase>Servicios</a><span aria-hidden="true">/</span>';
+        if (inHub) {
+          crumb += '<span>' + escape(hubTitle) + '</span>';
+        } else {
+          crumb += '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">' + escape(hubTitle) + '</a>';
+          if (state.brand) {
+            crumb += '<span aria-hidden="true">/</span>';
+            crumb += state.model && hasModelsStep
+              ? '<a href="/servicios/?' + escape(newSearchParams({ component: key, brand: state.brand }).toString()) + '" data-back-to-brand="' + escape(state.brand) + '">' + escape(state.brand) + '</a>'
+              : '<span>' + escape(state.brand) + '</span>';
+          }
+          if (state.model) {
+            crumb += '<span aria-hidden="true">/</span><span>' + escape(state.model) + '</span>';
+          }
+        }
+        breadcrumbs.innerHTML = crumb;
       }
       if (eyebrow) {
         eyebrow.innerHTML = inHub
           ? 'Especialidad · <strong>' + escape(hubMeta) + '</strong>'
           : 'Especialidad · ' + escape(hubTitle);
       }
-      if (heading) heading.textContent = state.brand ? hubTitle + ' · ' + state.brand : hubTitle;
-      if (lead) {
-        lead.textContent = state.brand
-          ? 'Elige tu modelo o busca una referencia de ' + state.brand + '.'
-          : hubLead;
+      if (heading) {
+        if (inHub) heading.textContent = hubTitle;
+        else if (state.brand && state.model) headingWithLogo(state.brand + ' ' + state.model, state.brand);
+        else if (state.brand) headingWithLogo(state.brand, state.brand);
+        else heading.textContent = hubTitle;
       }
+      if (lead) {
+        const hubProse = proseTitle(hubTitle);
+        if (inHub) lead.textContent = hubLead;
+        else if (inModelStep) lead.textContent = 'Elige el modelo de tu ' + state.brand + ' para ver solo los servicios de tu coche.';
+        else if (state.brand && state.model) lead.textContent = 'Servicios de ' + hubProse + ' para ' + state.brand + ' ' + state.model + '.';
+        else if (state.brand) lead.textContent = 'Servicios de ' + hubProse + ' disponibles para ' + state.brand + '.';
+        else lead.textContent = hubLead;
+      }
+      // Inside Step 2 (only model choice allowed) and Step 3 (exact vehicle results), hide the generic
+      // catalog search bar so there are no competing inputs or off-vehicle searches.
+      if (searchBox) searchBox.hidden = guidedClean;
       if (queryInput) {
         queryInput.placeholder = state.brand
           ? 'Referencia o modelo de ' + state.brand
           : hubPlaceholder;
       }
       if (introLinks) {
-        introLinks.innerHTML = inHub
-          ? '<a href="/servicios/" data-show-showcase>← Todas las especialidades</a>' +
-            '<a href="' + consultHref + '" data-context-consult>¿No ves tu marca o modelo? Consultar con una foto</a>'
-          : '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">← Elegir otra marca</a>' +
+        if (inHub) {
+          introLinks.innerHTML =
+            '<a href="/servicios/" data-show-showcase>← Todas las especialidades</a>' +
+            '<a href="' + consultHref + '" data-context-consult>¿No ves tu marca o modelo? Consultar con una foto</a>';
+        } else if (state.model && hasModelsStep && !state.q) {
+          introLinks.innerHTML =
+            '<a href="/servicios/?' + escape(newSearchParams({ component: key, brand: state.brand }).toString()) + '" data-back-to-brand="' + escape(state.brand) + '">← Elegir otro modelo de ' + escape(state.brand) + '</a>' +
+            '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">Cambiar marca</a>' +
+            '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>';
+        } else {
+          introLinks.innerHTML =
+            '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">← Elegir otra marca</a>' +
             '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>' +
-            '<a href="' + consultHref + '" data-context-consult>Consultar con una foto</a>';
+            '<a href="' + consultHref + '" data-context-consult>¿No ves tu modelo? Consultar con una foto</a>';
+        }
       }
       if (defaultTitle) {
-        document.title = (state.brand ? hubTitle + ' ' + state.brand : hubTitle) + ' | MENIGAR';
+        const pageLabel = state.brand && state.model
+          ? hubTitle + ' ' + state.brand + ' ' + state.model
+          : state.brand
+            ? hubTitle + ' ' + state.brand
+            : hubTitle;
+        document.title = pageLabel + ' | MENIGAR';
       }
     };
 
@@ -359,10 +420,12 @@
       const helpBand = document.querySelector('.s-help');
       const compSelect = document.getElementById('catalog-component');
       if (showcase) showcase.hidden = true;
+      if (modelStep) modelStep.hidden = true;
       if (catalogo) {
         catalogo.hidden = true;
         catalogo.classList?.toggle('is-filtering', false);
         catalogo.classList?.toggle('is-specialty-locked', false);
+        catalogo.classList?.toggle('is-guided-results', false);
       }
       if (area) area.hidden = true;
       if (helpBand) helpBand.hidden = false;
@@ -376,8 +439,86 @@
     const hideAll = () => {
       pauseVideos('');
       hubs.forEach(node => { node.hidden = true; });
+      if (modelStep) modelStep.hidden = true;
       const catalogo = document.getElementById('catalogo');
       if (catalogo) catalogo.hidden = false;
+    };
+
+    const showModelStep = (state, models) => {
+      const hub = hubByKey.get(state.component);
+      if (!hub || !modelStep) return false;
+      pauseVideos('');
+      hubs.forEach(node => { node.hidden = true; });
+      const showcase = document.getElementById('catalog-showcase');
+      const catalogo = document.getElementById('catalogo');
+      const area = document.getElementById('resultados');
+      const helpBand = document.querySelector('.s-help');
+      if (showcase) showcase.hidden = true;
+      if (catalogo) {
+        catalogo.hidden = true;
+        catalogo.classList?.toggle('is-filtering', false);
+        catalogo.classList?.toggle('is-specialty-locked', false);
+        catalogo.classList?.toggle('is-guided-results', false);
+      }
+      if (area) area.hidden = true;
+      if (helpBand) helpBand.hidden = false;
+
+      const hubTitle = hub.dataset.hubTitle || '';
+      const hubProse = proseTitle(hubTitle);
+      const baseConsult = consultUrl({ brand: state.brand, component: state.component });
+      const filterHtml = models.length > 6
+        ? '<div class="s-model-tools">' +
+            '<label class="p-visually-hidden" for="model-step-filter">Filtrar modelo de ' + escape(state.brand) + '</label>' +
+            '<svg class="s-model-filter-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>' +
+            '<input type="search" id="model-step-filter" class="s-model-filter" data-model-step-filter placeholder="Filtrar modelo de ' + escape(state.brand) + '…" autocomplete="off">' +
+          '</div>'
+        : '';
+      const cardsHtml = models.map(name =>
+        '<li data-model-item data-model-search="' + escape(normalize(name)) + '">' +
+          '<button type="button" class="s-model-card" data-model-step-pick="' + escape(name) + '">' +
+            '<span class="s-model-card-name">' + escape(name) + '</span>' +
+            '<span class="s-model-card-go" aria-hidden="true">→</span>' +
+          '</button>' +
+        '</li>'
+      ).join('');
+      modelStep.innerHTML =
+        '<div class="container">' +
+          '<div class="s-models-head">' +
+            '<div class="s-head">' +
+              '<p class="eyebrow">Paso 2 · Elige tu modelo</p>' +
+              '<h2 id="model-step-title">¿Qué modelo de ' + escape(state.brand) + ' tienes?</h2>' +
+              '<p>' + models.length + ' modelos en ' + escape(hubProse) + '. Solo te mostraremos los servicios de ese modelo.</p>' +
+            '</div>' +
+            filterHtml +
+          '</div>' +
+          '<ul class="s-models-grid">' + cardsHtml + '</ul>' +
+          '<p class="s-models-empty" data-model-step-empty hidden>No encontramos ese modelo de ' + escape(state.brand) + ' en ' + escape(hubProse) + '. ' +
+            '<a href="' + escape(baseConsult) + '" data-model-empty-consult>Consúltanos con una foto →</a></p>' +
+        '</div>';
+      modelStep.hidden = false;
+
+      const filterInput = modelStep.querySelector('[data-model-step-filter]');
+      if (filterInput) {
+        filterInput.addEventListener('input', () => {
+          const raw = filterInput.value.trim();
+          const term = normalize(raw);
+          const items = [...modelStep.querySelectorAll('[data-model-item]')];
+          let visible = 0;
+          items.forEach(item => {
+            const match = !term || (item.dataset.modelSearch || '').includes(term);
+            item.hidden = !match;
+            if (match) visible += 1;
+          });
+          const emptyEl = modelStep.querySelector('[data-model-step-empty]');
+          if (emptyEl) emptyEl.hidden = visible > 0;
+          const emptyLink = modelStep.querySelector('[data-model-empty-consult]');
+          if (emptyLink) emptyLink.href = consultUrl({ brand: state.brand, model: raw, component: state.component });
+        });
+      }
+
+      syncIntro(state, { inModelStep: true, hasModelsStep: true });
+      document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(state); });
+      return true;
     };
 
     const applyBrandFilter = (hub, term) => {
@@ -421,7 +562,7 @@
       }
     });
 
-    return { has: key => hubByKey.has(key), get: key => hubByKey.get(key), showHub, hideAll, syncIntro };
+    return { has: key => hubByKey.has(key), get: key => hubByKey.get(key), hasModelStep: Boolean(modelStep), showHub, showModelStep, hideAll, syncIntro };
   }
 
   // The services page opens with its specialties and featured services, which need no data. The
@@ -472,7 +613,7 @@
       if (count) count.textContent = 'No se ha podido cargar el catálogo. Vuelve a intentarlo o consúltanos directamente.';
     });
     // While the catalogue arrives, the visitor already sees where the results will be.
-    const showLoading = () => {
+    const showLoading = (scroll = true) => {
       hubCtrl.hideAll();
       const area = document.getElementById('resultados');
       const showcase = document.getElementById('catalog-showcase');
@@ -481,7 +622,7 @@
       area.hidden = false;
       if (showcase) showcase.hidden = true;
       document.getElementById('results-count').textContent = 'Cargando catálogo…';
-      area.scrollIntoView({block:'start', behavior:'instant'});
+      if (scroll) area.scrollIntoView({block:'start', behavior:'instant'});
     };
     const showShowcasePreload = () => {
       hubCtrl.hideAll();
@@ -518,7 +659,8 @@
         history.pushState(null, '', location.pathname + '?' + nextParams.toString());
         pending = null;
         pendingScroll = false;
-        showLoading();
+        showLoading(false);
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
         load();
         return;
       }
@@ -685,8 +827,12 @@
     };
     const render = () => {
       const browsing = !state.q && !state.brand && !state.model && !state.component;
-      const inHub = Boolean(state.component && !state.brand && !state.model && !state.q && hubCtrl.has(state.component));
       const locked = isSpecialtyLocked();
+      const inHub = Boolean(locked && !state.brand && !state.model && !state.q);
+      const scopedBrandModels = locked && state.brand ? modelsFor(state.brand, state.component) : [];
+      const hasModelsStep = Boolean(locked && state.brand && scopedBrandModels.length >= 2 && hubCtrl.hasModelStep);
+      const inModelStep = Boolean(hasModelsStep && !state.model && !state.q);
+      const guidedResults = Boolean(locked && !state.q && !inHub && !inModelStep);
       const helpBand = document.querySelector('.s-help');
       const catalogo = document.getElementById('catalogo');
 
@@ -699,12 +845,22 @@
         return;
       }
 
+      // Mode 2: Model Step (Specialty + Brand -> ONLY choose the car model; ZERO service cards shown yet).
+      if (inModelStep) {
+        hubCtrl.showModelStep(state, scopedBrandModels);
+        pagination.innerHTML = '';
+        if (familyBrands) familyBrands.hidden = true;
+        if (brandModelsEl) brandModelsEl.hidden = true;
+        return;
+      }
+
       hubCtrl.hideAll();
-      hubCtrl.syncIntro(state);
+      hubCtrl.syncIntro(state, { inModelStep: false, hasModelsStep });
       catalogo?.classList?.toggle('is-filtering', !browsing);
       catalogo?.classList?.toggle('is-specialty-locked', !browsing && locked);
+      catalogo?.classList?.toggle('is-guided-results', !browsing && guidedResults);
 
-      // Mode 2: General /servicios/ landing (6 specialties + 6 featured + step-by-step form).
+      // Mode 3: General /servicios/ landing (6 specialties + 6 featured + step-by-step form).
       if (showcase) {
         showcase.hidden = !browsing;
         document.getElementById('resultados').hidden = browsing;
@@ -719,17 +875,25 @@
         }
       }
 
-      // Mode 3: Filtered results (Level 2 Brand+Specialty, keyword/reference search, or minor family).
+      // Mode 4: Filtered results (Level 3 exact Piece+Brand+Model, 0/1-model brand, or keyword/general search).
       if (resultsBack) {
-        if (locked) {
+        if (locked && state.model && hasModelsStep && !state.q) {
+          resultsBack.textContent = '← Elegir otro modelo';
+          resultsBack.href = '/servicios/?' + newSearchParams({ component: state.component, brand: state.brand }).toString();
+          resultsBack.removeAttribute('data-show-showcase');
+          resultsBack.removeAttribute('data-back-to-hub');
+          resultsBack.setAttribute('data-back-to-brand', state.brand);
+        } else if (locked) {
           resultsBack.textContent = '← Elegir otra marca';
           resultsBack.href = '/servicios/?pieza=' + encodeURIComponent(state.component);
           resultsBack.removeAttribute('data-show-showcase');
+          resultsBack.removeAttribute('data-back-to-brand');
           resultsBack.setAttribute('data-back-to-hub', state.component);
         } else {
           resultsBack.textContent = 'Ver especialidades y destacados';
           resultsBack.href = '/servicios/';
           resultsBack.removeAttribute('data-back-to-hub');
+          resultsBack.removeAttribute('data-back-to-brand');
           resultsBack.setAttribute('data-show-showcase', '');
         }
       }
@@ -744,9 +908,10 @@
       state.page = Math.min(state.page, totalPages);
       if (state.page !== requestedPage) updateUrl(true);
       const start = (state.page - 1) * pageSize;
-      resultCount.textContent = visibleItems.length ? visibleItems.length.toLocaleString('es-ES') + (genericOnly ? (visibleItems.length === 1 ? ' servicio para consultar' : ' servicios para consultar') : (visibleItems.length === 1 ? ' opción' : ' opciones')) + ' · Mostrando ' + (start + 1) + '–' + Math.min(start + pageSize, visibleItems.length) : state.q ? 'No encontramos coincidencias con tu búsqueda y los filtros elegidos.' : 'No tenemos una ficha para esta combinación de vehículo y pieza.';
+      const rangeSuffix = guidedResults && totalPages === 1 ? '' : ' · Mostrando ' + (start + 1) + '–' + Math.min(start + pageSize, visibleItems.length);
+      resultCount.textContent = visibleItems.length ? visibleItems.length.toLocaleString('es-ES') + (genericOnly ? (visibleItems.length === 1 ? ' servicio para consultar' : ' servicios para consultar') : (visibleItems.length === 1 ? ' opción' : ' opciones')) + rangeSuffix : state.q ? 'No encontramos coincidencias con tu búsqueda y los filtros elegidos.' : 'No tenemos una ficha para esta combinación de vehículo y pieza.';
       const title = document.getElementById('results-title');
-      title.textContent = genericOnly ? 'Servicios de ' + state.brand + ' para consultar' : state.q ? 'Resultados de tu búsqueda' : [familyByKey.get(state.component)?.name, state.brand, state.model].filter(Boolean).join(' · ') || 'Piezas que reparamos';
+      title.textContent = genericOnly ? 'Servicios de ' + state.brand + ' para consultar' : state.q ? 'Resultados de tu búsqueda' : guidedResults ? 'Servicios disponibles' : [familyByKey.get(state.component)?.name, state.brand, state.model].filter(Boolean).join(' · ') || 'Piezas que reparamos';
       if (resultGuidance) {
         const guidanceText = items.some(item => item.vehicleMatch === 'model-family')
           ? 'Tenemos información para estas versiones del ' + [state.brand, state.model].filter(Boolean).join(' ') + '. Revisa cada versión o envíanos una foto si no sabes cuál es.'
@@ -759,27 +924,16 @@
         resultGuidance.hidden = !guidanceText;
       }
       const chips = [['q', state.q ? 'Tu búsqueda: ' + state.q : ''], ['brand', state.brand], ['model', state.model], ['component', familyByKey.get(state.component)?.name]];
-      activeFilters.innerHTML = chips.filter(([,value]) => value).map(([key, value]) => '<button class="filter-chip" type="button" data-remove-filter="' + key + '" aria-label="Quitar filtro ' + escape(value) + '">' + escape(value) + '<span aria-hidden="true">×</span></button>').join('');
+      activeFilters.innerHTML = guidedResults ? '' : chips.filter(([,value]) => value).map(([key, value]) => '<button class="filter-chip" type="button" data-remove-filter="' + key + '" aria-label="Quitar filtro ' + escape(value) + '">' + escape(value) + '<span aria-hidden="true">×</span></button>').join('');
       renderFilterSummary();
       document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(state); });
       if (brandModelsEl) {
-        const scopedModels = state.brand && !state.model && !state.q ? modelsFor(state.brand, state.component) : [];
-        if (scopedModels.length >= 2) {
-          const shown = scopedModels.slice(0, 14);
-          const extraCount = scopedModels.length - shown.length;
-          brandModelsEl.innerHTML =
-            '<p class="s-brand-models-label">Elige tu modelo de ' + escape(state.brand) + '</p>' +
-            '<ul>' + shown.map(name => '<li><button type="button" class="s-model-pill" data-model-shortcut="' + escape(name) + '">' + escape(name) + '</button></li>').join('') + '</ul>' +
-            (extraCount > 0 ? '<p class="s-brand-models-more">y ' + extraCount + ' modelos más en el desplegable superior</p>' : '');
-          brandModelsEl.hidden = false;
-        } else {
-          brandModelsEl.hidden = true;
-          brandModelsEl.innerHTML = '';
-        }
+        brandModelsEl.hidden = true;
+        brandModelsEl.innerHTML = '';
       }
       if (!visibleItems.length) {
         const malformed = state.q && !normalize(state.q);
-        resultList.innerHTML = '<div class="empty-results"><span class="empty-icon">' + icon('ecu') + '</span><h3>' + (malformed ? 'Revisa el texto de tu búsqueda.' : '¿No ves tu pieza? Consúltanos.') + '</h3><p>' + (malformed ? 'Escribe un modelo, las letras y números de una referencia o describe brevemente qué ocurre.' : 'Que no aparezca en esta lista no significa que no podamos repararla. Envíanos una foto y dinos qué ocurre.') + '</p><a class="button button-primary" href="' + consultUrl(state) + '">Consultar mi pieza ↗</a><br>' + (state.q ? '<button class="text-button" type="button" data-remove-filter="q">Ver opciones sin este texto</button><br>' : '') + (state.model && state.brand ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver piezas de ' + escape(state.brand) + ' sin elegir modelo →</a><br>' : '') + (state.q && (state.brand || state.model || state.component) ? '<button class="text-button" type="button" data-search-without-filters>Buscar este texto sin filtros de vehículo ni pieza</button><br>' : '') + '<button class="text-button" type="button" data-reset-filters>Volver a ver todas las piezas</button></div>';
+        resultList.innerHTML = '<div class="empty-results"><span class="empty-icon">' + icon('ecu') + '</span><h3>' + (malformed ? 'Revisa el texto de tu búsqueda.' : '¿No ves tu pieza? Consúltanos.') + '</h3><p>' + (malformed ? 'Escribe un modelo, las letras y números de una referencia o describe brevemente qué ocurre.' : 'Que no aparezca en esta lista no significa que no podamos repararla. Envíanos una foto y dinos qué ocurre.') + '</p><a class="button button-primary" href="' + consultUrl(state) + '">Consultar mi pieza ↗</a><br>' + (state.q ? '<button class="text-button" type="button" data-remove-filter="q">Ver opciones sin este texto</button><br>' : '') + (state.model && state.brand ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver modelos de ' + escape(state.brand) + ' →</a><br>' : '') + (state.q && (state.brand || state.model || state.component) ? '<button class="text-button" type="button" data-search-without-filters>Buscar este texto sin filtros de vehículo ni pieza</button><br>' : '') + '<button class="text-button" type="button" data-reset-filters>Volver a ver todas las piezas</button></div>';
       } else resultList.innerHTML = visibleItems.slice(start, start + pageSize).map(item => resultHtml(item, genericOnly)).join('');
       if (familyBrands) {
         // Replaced by the visual logo hub for every main specialty; keep hidden to avoid redundant text walls.
@@ -787,8 +941,10 @@
         familyBrands.innerHTML = '';
       }
       if (relatedBrand) {
-        relatedBrand.hidden = !items.length || !generic.length;
-        relatedBrand.innerHTML = items.length && generic.length ? '<h3>Otros servicios de ' + escape(state.brand) + '</h3><p>Revisa otras opciones de la marca. Si tu variante no aparece, te ayudamos a identificarla.</p><div class="results-grid">' + generic.slice(0, 3).map(item => resultHtml(item, true)).join('') + '</div>' + (generic.length > 3 ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver todos los servicios de la marca →</a>' : '') : '';
+        // Inside the guided specialty flow, never clutter exact model results with unrelated brand-level pages.
+        const showRelated = !guidedResults && items.length && generic.length;
+        relatedBrand.hidden = !showRelated;
+        relatedBrand.innerHTML = showRelated ? '<h3>Otros servicios de ' + escape(state.brand) + '</h3><p>Revisa otras opciones de la marca. Si tu variante no aparece, te ayudamos a identificarla.</p><div class="results-grid">' + generic.slice(0, 3).map(item => resultHtml(item, true)).join('') + '</div>' + (generic.length > 3 ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver todos los servicios de la marca →</a>' : '') : '';
       }
       const pageLink = (page, text, current = false, label = '') => '<a href="/servicios/?' + newSearchParams({ ...state, page }).toString() + '#resultados" data-result-page="' + page + '"' + (current ? ' aria-current="page"' : '') + (label ? ' aria-label="' + label + '"' : '') + '>' + text + '</a>';
       if (totalPages <= 1) { pagination.innerHTML = ''; return; }
@@ -861,6 +1017,24 @@
           window.scrollTo?.({ top: 0, behavior: 'instant' });
           return;
         }
+      }
+      const backBrand = event.target.closest('[data-back-to-brand]');
+      if (backBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        filtersExpanded = false;
+        state = { q: '', brand: findBrand(backBrand.dataset.backToBrand) || backBrand.dataset.backToBrand || state.brand, model: '', component: state.component, page: 1 };
+        populate(); updateUrl(); render();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const modelStepPick = event.target.closest('[data-model-step-pick]');
+      if (modelStepPick) {
+        event.preventDefault();
+        filtersExpanded = false;
+        state = { ...state, q: '', model: modelStepPick.dataset.modelStepPick, page: 1 };
+        populate(); updateUrl(); render();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
       }
       const modelShortcut = event.target.closest('[data-model-shortcut]');
       if (modelShortcut) {

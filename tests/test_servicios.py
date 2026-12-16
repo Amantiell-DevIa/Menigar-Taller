@@ -83,6 +83,8 @@ class ServicesPageTests(unittest.TestCase):
                 else:
                     self.assertEqual(len(extras), 0)
                     self.assertNotIn(f'data-hub-expand="{key}"', section)
+        self.assertIn('id="catalog-model-step"', self.page)
+        self.assertIn('id="catalog-search-box"', self.page)
         # Single-ficha minor families go straight to their ficha instead of an empty list of 1.
         minor_block = re.search(r'<div class="s-minor">.*?</div>', self.page, re.S).group(0)
         for direct in ('/reparacion-modulo-bluetooth-blueme-fiat/', '/reparacion-centralitas-clima/',
