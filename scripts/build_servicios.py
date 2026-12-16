@@ -13,6 +13,8 @@ from html import escape
 import json
 from pathlib import Path
 import re
+import unicodedata
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / 'servicios' / 'index.html'
@@ -42,7 +44,124 @@ FEATURED = [
     ('main-2646', '/assets/media/dc/dc5bc1f79683851a-boxer-odo.webp', 'cover', 'Cuentakilómetros con el fallo 399999 km'),
     ('main-8394', '/assets/media/02/028870dc622186ee-reparacion-cuadro-rayado.webp', 'cover', 'Pantalla TFT de un cuadro de instrumentos con arañazos'),
 ]
+
+# Specialty hub metadata: focused intro copy, AI process videos (from Cómo funciona), and curated
+# recurring services shown before the visual brand selector (avoiding full-catalogue dumps).
+HUB_BRAND_LIMIT = 16
+POPULAR_BRANDS = [
+    'Volkswagen', 'Audi', 'Seat', 'BMW', 'Mercedes-Benz', 'Renault', 'Peugeot', 'Citroën',
+    'Ford', 'Opel', 'Fiat', 'Hyundai', 'Kia', 'Toyota', 'Nissan', 'Škoda',
+    'Volvo', 'Mazda', 'Honda', 'Dacia', 'Mini', 'Alfa Romeo', 'Land Rover', 'Jeep',
+    'Porsche', 'Suzuki', 'BMW Motorrad', 'Iveco', 'Mitsubishi', 'Chevrolet',
+]
+HUB_INTRO = {
+    'cuadro': (
+        'Turismos, furgonetas, motos y camiones. Elige tu marca o busca por referencia o avería.',
+        'Referencia, código o modelo',
+    ),
+    'abs': (
+        'Módulos hidráulicos y centralitas ABS/ESP. Elige tu marca o busca por código de avería.',
+        'Código (01130) o modelo',
+    ),
+    'multimedia': (
+        'Pantallas táctiles, navegadores y equipos de radio. Elige tu marca o busca tu avería.',
+        'Referencia, fallo o modelo',
+    ),
+    'display': (
+        'Píxeles muertos, falta de iluminación y fallos de odómetro. Elige tu marca o busca tu modelo.',
+        'Referencia, 399999 o modelo',
+    ),
+    'cambio': (
+        'Mecatrónicas DSG, Multitronic, 7G-Tronic y centralitas de cambio. Elige tu marca o referencia.',
+        'Referencia, DSG o modelo',
+    ),
+    'palanca': (
+        'Palancas selectoras electrónicas de cambio automático. Elige tu marca o busca tu modelo.',
+        'Referencia o modelo',
+    ),
+}
+HUB_VIDEOS = {
+    'cuadro': {
+        'src': '/assets/video/proceso-cuadros-instrumentos.mp4',
+        'poster': '/assets/video/proceso-cuadros-instrumentos.webp',
+        'width': 854,
+        'height': 480,
+        'duration': '0:37',
+        'heading': 'Qué pasa cuando tu cuadro llega a MENIGAR',
+        'body': 'Recepción, diagnosis en banco, reparación electrónica y envío de vuelta con garantía.',
+        'embed_title': 'Vídeo: el recorrido de un cuadro de instrumentos',
+        'sr_label': 'Reproducir el vídeo: el recorrido de un cuadro de instrumentos, 37 segundos',
+    },
+    'abs': {
+        'src': '/assets/video/proceso-abs.mp4',
+        'poster': '/assets/video/proceso-abs.webp',
+        'width': 1280,
+        'height': 720,
+        'duration': '0:49',
+        'heading': 'Qué pasa cuando tu módulo ABS llega a MENIGAR',
+        'body': 'Recepción, comprobación hidráulica y electrónica en banco, reparación y envío de vuelta.',
+        'embed_title': 'Vídeo: el recorrido de un módulo ABS',
+        'sr_label': 'Reproducir el vídeo: el recorrido de un módulo ABS, 49 segundos',
+    },
+}
+HUB_RECURRING = {
+    'cuadro': [
+        ('main-2646', '/assets/media/dc/dc5bc1f79683851a-boxer-odo.webp', 'cover', 'Cuentakilómetros con el fallo 399999 km'),
+        ('main-8394', '/assets/media/02/028870dc622186ee-reparacion-cuadro-rayado.webp', 'cover', 'Pantalla TFT de un cuadro de instrumentos con arañazos'),
+        ('main-2840', '/assets/media/1b/1bf71738d16c618f-audi-a6-4g.webp', 'cover', 'Cuadro de instrumentos Grupo VAG con fallo de iluminación'),
+        ('main-3842', '/assets/media/9b/9b6e5dca73af05d0-img-2939.webp', 'cover', 'Esferas de cuadro de instrumentos en millas y kilómetros por hora'),
+    ],
+    'abs': [
+        ('main-13323', '/assets/media/eb/eb432f107376d95f-abs-ate-mk100-fondo.webp', 'contain', 'Módulos ABS ATE MK100 del Grupo VAG'),
+        ('abs-1616', '/assets/media/35/3567bcb6d7d24e3e-abs-vw-golf-vi.webp', 'contain', 'Módulo ABS ATE Grupo VAG con código de error 01130'),
+        ('main-2832', '/assets/media/4c/4c5a3ae7c158bfc0-absbmwserie1-mk60.webp', 'contain', 'Módulo ABS BMW ATE MK60 con error 5DF5'),
+        ('main-13299', '/assets/media/3d/3d4d4448d3f361ba-abs-citroen-c3-mk70.webp', 'contain', 'Módulo ABS Citroën ATE MK70 con fallo C1380'),
+    ],
+    'multimedia': [
+        ('main-13688', '/assets/media/92/9258601eaa9c3c06-fallo-pantalla-multimedia-jeep.webp', 'cover', 'Pantalla táctil multimedia con burbujas internas'),
+        ('main-12564', '/assets/media/d7/d7822df5200d8973-pantalla-multimedia-nmw-punto-negro.webp', 'cover', 'Pantalla multimedia con manchas o puntos negros'),
+        ('main-8674', '/assets/media/85/850c1ff9de5d9fa5-int-pantalla-vw-golf-7.webp', 'cover', 'Pantalla multimedia táctil encendida en el salpicadero'),
+        ('main-8695', '/assets/media/c7/c7b924581dd5141e-pantalla-multimedia-audi-mmi.webp', 'cover', 'Pantalla táctil de navegador MMI Audi'),
+    ],
+    'display': [
+        ('main-2834', '/assets/media/82/82d107ce2326c43f-display-seat-leon2.webp', 'cover', 'Display FIS MFA de un cuadro del Grupo VAG'),
+        ('main-2677', '/assets/media/dd/dda03b8ac0dda4ae-error-km-399999.webp', 'cover', 'Display de odómetro bloqueado en 399999 km'),
+        ('main-3653', '/assets/media/00/0056650510b4cbde-888888-opel-antara.webp', 'cover', 'Display de cuentakilómetros mostrando 888888'),
+        ('main-2819', '/assets/media/7e/7ed0bbef69555df6-display-bmw-e34-serie-5.webp', 'cover', 'Display del cuentakilómetros de BMW Serie 5 E34 y E39'),
+    ],
+    'cambio': [
+        ('main-2495', '/assets/media/b6/b636239748b5504e-dsg-dq250-blanco.webp', 'contain', 'Mecatrónica de cambio automático DSG Volkswagen'),
+        ('main-3153', '/assets/media/4f/4f9033c8f7da7a9d-multitronic-vl300-2.webp', 'contain', 'Unidad de control Multitronic VL300 de Audi'),
+        ('main-2581', '/assets/media/2c/2c8658647109f27b-reparacion-mercedes-7g-tronic-m.webp', 'contain', 'Placa electrónica de cambio automático Mercedes 7G-Tronic'),
+        ('main-2497', '/assets/media/a6/a6b5e5e8a7f52f90-reparacion-cambio-easytronic-m.webp', 'contain', 'Módulo de cambio automático Easytronic de Opel'),
+    ],
+    'palanca': [
+        ('main-7981', '/assets/media/a6/a65c637db0a36afe-mercedes-clase-a-97-04.webp', 'cover', 'Palanca selectora de cambio automático Mercedes Clase A'),
+        ('main-7997', '/assets/media/60/601105a35ce7b163-palanca-mercedes.webp', 'contain', 'Palanca selectora de cambio automático Mercedes Clase B'),
+        ('main-11063', '/assets/media/ec/ec35762447a5cb0b-palanca-selectora-jeep-grand-cherokee.webp', 'contain', 'Palanca selectora de cambio automático Jeep Grand Cherokee'),
+    ],
+}
 GENERIC_BRAND = re.compile(r'^(otras?|otros?|varios?|multimarca|general|todas? las marcas|sin marca)$', re.I)
+
+
+def norm_search(value):
+    ascii_text = unicodedata.normalize('NFKD', value).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', ' ', ascii_text).strip()
+
+
+def brand_slug(brand):
+    return norm_search(brand).replace(' ', '-')
+
+
+def brand_sort_key(value):
+    return (norm_search(value), value)
+
+
+def brand_logo(brand):
+    path = f'/assets/logos/{brand_slug(brand)}.webp'
+    if not (ROOT / path.lstrip('/')).is_file():
+        raise SystemExit(f'Falta el logotipo de {brand} en {path}. Ejecuta python3 scripts/build_brand_logos.py')
+    return path
 
 
 def catalogue():
@@ -95,6 +214,124 @@ def image(src, fit, alt, sizes, prefix='s'):
             f'width="{largest[1]}" height="{largest[2]}" loading="lazy" decoding="async">')
 
 
+def ordered_brands_for_hub(services, key):
+    """Order brands for a specialty hub: the top 16 most common brands in Spain that exist in this
+    specialty first, followed by the rest in alphabetical order."""
+    counts = Counter(
+        r['brand'] for r in services
+        if r['componentKey'] == key and r.get('brand') and not GENERIC_BRAND.match(r['brand'])
+    )
+    available = set(counts)
+    popular = [b for b in POPULAR_BRANDS if b in available][:HUB_BRAND_LIMIT]
+    if len(popular) < HUB_BRAND_LIMIT:
+        remaining_by_count = sorted(available - set(popular), key=lambda b: (-counts[b], brand_sort_key(b)))
+        popular.extend(remaining_by_count[:HUB_BRAND_LIMIT - len(popular)])
+    rest = sorted(available - set(popular), key=brand_sort_key)
+    return popular + rest
+
+
+def build_hub(key, name, services, by_uid, public):
+    lead, placeholder = HUB_INTRO[key]
+    fam_brands = ordered_brands_for_hub(services, key)
+    meta = plural(len(fam_brands), 'marca', 'marcas')
+
+    video_html = ''
+    if key in HUB_VIDEOS:
+        v = HUB_VIDEOS[key]
+        play_svg = '<svg viewBox="0 0 24 24" focusable="false"><path d="M8.5 5.8v12.4L18.6 12Z"/></svg>'
+        video_html = (
+            f'<div class="s-hub-band s-hub-band--video"><div class="container">'
+            f'<div class="s-hub-video">'
+            f'<div class="s-hub-video-copy">'
+            f'<p class="eyebrow">En el laboratorio</p>'
+            f'<h2>{escape(v["heading"])}</h2>'
+            f'<p>{escape(v["body"])}</p>'
+            f'<div class="s-hub-video-foot">'
+            f'<a class="s-hub-jump" href="#hub-marcas-{key}">Ir a elegir tu marca <span aria-hidden="true">↓</span></a>'
+            f'<p class="s-hub-ai-note">Vídeo realizado con inteligencia artificial. Refleja el proceso real de MENIGAR.</p>'
+            f'</div></div>'
+            f'<div class="s-hub-video-frame" data-embed="video" data-embed-src="{escape(v["src"])}" data-embed-title="{escape(v["embed_title"])}">'
+            f'<img src="{escape(v["poster"])}" width="{v["width"]}" height="{v["height"]}" alt="" loading="lazy" decoding="async">'
+            f'<a class="s-hub-video-play" href="{escape(v["src"])}" target="_blank" rel="noopener noreferrer" data-embed-load>'
+            f'<span class="s-hub-play" aria-hidden="true">{play_svg}</span>'
+            f'<span class="p-visually-hidden">{escape(v["sr_label"])}</span></a>'
+            f'<span class="s-hub-video-time" aria-hidden="true">{escape(v["duration"])}</span>'
+            f'</div></div></div></div>'
+        )
+
+    recurring_cards = []
+    for uid, src, fit, alt in HUB_RECURRING[key]:
+        record = by_uid[uid]
+        recurring_cards.append(
+            f'<li><a class="s-hub-card" href="{escape(record["localPath"])}">'
+            f'<span class="s-hub-card-media">{image(src, fit, alt, "(max-width: 600px) 76vw, (max-width: 1100px) 46vw, 280px")}</span>'
+            f'<span class="s-hub-card-body">'
+            f'<span class="s-hub-card-title">{escape(public[uid])}</span>'
+            f'<span class="s-hub-card-go">Ver servicio <span aria-hidden="true">→</span></span>'
+            f'</span></a></li>'
+        )
+    recurring_cols = ' s-hub-recurring--tres' if len(recurring_cards) == 3 else ''
+    recurring_html = (
+        f'<div class="s-hub-band"><div class="container">'
+        f'<div class="s-head"><p class="eyebrow">Averías frecuentes</p>'
+        f'<h2>Servicios recurrentes en {escape(name.lower())}</h2></div>'
+        f'<ul class="s-hub-recurring{recurring_cols}">{"".join(recurring_cards)}</ul>'
+        f'</div></div>'
+    )
+
+    brand_items = []
+    for idx, brand in enumerate(fam_brands):
+        extra = ' class="s-brand-extra" hidden' if idx >= HUB_BRAND_LIMIT else ''
+        href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+        logo = brand_logo(brand)
+        brand_items.append(
+            f'<li data-brand-item data-brand-search="{escape(norm_search(brand))}"{extra}>'
+            f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
+            f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
+            f'<span class="s-brand-name">{escape(brand)}</span>'
+            f'</a></li>'
+        )
+
+    filter_html = ''
+    if len(fam_brands) > 12:
+        filter_html = (
+            f'<div class="s-brand-tools">'
+            f'<label class="p-visually-hidden" for="hub-filter-{key}">Filtrar marca en {escape(name)}</label>'
+            f'<svg class="s-brand-filter-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>'
+            f'<input type="search" id="hub-filter-{key}" class="s-brand-filter" data-hub-brand-filter="{key}" placeholder="Filtrar marca…" autocomplete="off">'
+            f'</div>'
+        )
+
+    expand_html = ''
+    if len(fam_brands) > HUB_BRAND_LIMIT:
+        expand_html = (
+            f'<div class="s-brands-more">'
+            f'<button type="button" class="button button-secondary" data-hub-expand="{key}" '
+            f'data-total-brands="{len(fam_brands)}" aria-expanded="false" aria-controls="hub-brands-{key}">'
+            f'Ver todas las marcas ({len(fam_brands)})</button></div>'
+        )
+
+    brands_html = (
+        f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
+        f'<div class="s-brands-head">'
+        f'<div class="s-head"><p class="eyebrow">Busca tu vehículo</p>'
+        f'<h2>Elige la marca de tu coche</h2>'
+        f'<p>Te mostraremos solo los modelos y averías de {escape(name.lower())} para tu marca.</p></div>'
+        f'{filter_html}</div>'
+        f'<ul class="s-brands-grid" id="hub-brands-{key}">{"".join(brand_items)}</ul>'
+        f'<p class="s-brands-empty" data-hub-empty="{key}" hidden>No encontramos esa marca en esta especialidad. '
+        f'<a href="/solicitud.html?tipo=consulta&amp;familia={key}">Consúltanos con una foto →</a></p>'
+        f'{expand_html}</div></div>'
+    )
+
+    return (
+        f'<section class="s-hub" id="hub-{key}" data-hub="{key}" '
+        f'data-hub-title="{escape(name)}" data-hub-meta="{escape(meta)}" '
+        f'data-hub-lead="{escape(lead)}" data-hub-placeholder="{escape(placeholder)}" hidden>'
+        f'{video_html}{recurring_html}{brands_html}</section>'
+    )
+
+
 def build():
     records, families, public = catalogue()
     names = {family['key']: family['name'] for family in families}
@@ -103,12 +340,23 @@ def build():
     by_uid = {record['uid']: record for record in services}
 
     tiles = []
+    hubs = []
     for key, src, fit, alt, text in SPECIALTIES:
+        fam_brand_count = len({r['brand'] for r in services if r['componentKey'] == key and r.get('brand') and not GENERIC_BRAND.match(r['brand'])})
         tiles.append(f'''<li><a class="s-family" href="/servicios/?pieza={key}#resultados" data-catalog-link><span class="s-family-media">{image(src, fit, alt, "(max-width: 600px) 120px, (max-width: 1100px) 46vw, 380px")}</span>
 <span class="s-family-body"><span class="s-family-name">{escape(names[key])}</span><span class="s-family-text">{escape(text)}</span>
-<span class="s-family-meta">{plural(counts[key], "ficha", "fichas")}</span></span><span class="s-family-go" aria-hidden="true">→</span></a></li>''')
+<span class="s-family-meta">{plural(fam_brand_count, "marca", "marcas")}</span></span><span class="s-family-go" aria-hidden="true">→</span></a></li>''')
+        hubs.append(build_hub(key, names[key], services, by_uid, public))
+
     minor = [family for family in families if family['key'] not in {key for key, *_ in SPECIALTIES} and counts[family['key']]]
-    minor_html = ''.join(f'<li><a href="/servicios/?pieza={family["key"]}#resultados" data-catalog-link>{escape(family["name"])}</a></li>' for family in minor)
+    minor_parts = []
+    for family in minor:
+        fam_records = [r for r in services if r['componentKey'] == family['key']]
+        if len(fam_records) == 1:
+            minor_parts.append(f'<li><a href="{escape(fam_records[0]["localPath"])}">{escape(family["name"])}</a></li>')
+        else:
+            minor_parts.append(f'<li><a href="/servicios/?pieza={family["key"]}#resultados" data-catalog-link>{escape(family["name"])}</a></li>')
+    minor_html = ''.join(minor_parts)
     specialties = (f'<ul class="s-families">{"".join(tiles)}</ul>\n'
                    f'<div class="s-minor"><p>También reparamos</p><ul>{minor_html}</ul></div>')
 
@@ -121,12 +369,13 @@ def build():
 
     # The selectors work before the catalogue arrives: app.js replaces these options with its own.
     brands = sorted({record['brand'] for record in services if record['brand'] and not GENERIC_BRAND.match(record['brand'])},
-                    key=lambda value: (value.casefold().replace('š', 's').replace('ë', 'e'), value))
+                    key=brand_sort_key)
     brand_options = ''.join(f'<option value="{escape(brand)}">{escape(brand)}</option>' for brand in brands)
     family_options = ''.join(f'<option value="{family["key"]}">{escape(family["name"])}</option>' for family in families if counts[family['key']])
     total = len(services)
-    return {'especialidades': specialties, 'destacados': featured, 'opciones-marca': brand_options,
-            'opciones-pieza': family_options, 'total': f'<strong>{number(total)}</strong> fichas de reparación'}
+    return {'especialidades': specialties, 'hubs': '\n'.join(hubs), 'destacados': featured,
+            'opciones-marca': brand_options, 'opciones-pieza': family_options,
+            'total': f'<strong>{number(total)}</strong> fichas de reparación'}
 
 
 def build_home():

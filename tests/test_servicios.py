@@ -53,6 +53,43 @@ class ServicesPageTests(unittest.TestCase):
                 self.assertTrue((ROOT / src.lstrip('/')).is_file())
                 self.assertNotRegex(src, r'no-disponible|garantia|slide', 'Sin carteles ni fotos con texto incrustado.')
 
+    def test_specialty_hubs_videos_recurring_and_brand_logos(self):
+        hub_keys = re.findall(r'<section class="s-hub" id="hub-(\w+)" data-hub="\1"', self.page)
+        self.assertEqual(hub_keys, ['cuadro', 'abs', 'multimedia', 'display', 'cambio', 'palanca'])
+        self.assertNotRegex(self.page, r'(?i)<video|<iframe', 'Los vídeos de los hubs se cargan solo al hacer clic.')
+        # AI process videos appear only on Cuadros and ABS, with explicit AI disclosure.
+        for key in hub_keys:
+            section = re.search(rf'<section class="s-hub" id="hub-{key}".*?</section>', self.page, re.S).group(0)
+            with self.subTest(hub=key):
+                if key in ('cuadro', 'abs'):
+                    self.assertIn('data-embed="video"', section)
+                    self.assertIn('Vídeo realizado con inteligencia artificial.', section)
+                else:
+                    self.assertNotIn('data-embed="video"', section)
+                recurring = re.findall(r'<a class="s-hub-card" href="([^"]+)">', section)
+                self.assertGreaterEqual(len(recurring), 3)
+                for path in recurring:
+                    self.assertTrue((ROOT / path.strip('/') / 'index.html').is_file(), path)
+                logos = re.findall(r'<span class="s-brand-logo"><img src="(/assets/logos/[^"]+\.webp)"', section)
+                self.assertGreater(len(logos), 0)
+                for logo in logos:
+                    logo_file = ROOT / logo.lstrip('/')
+                    self.assertTrue(logo_file.is_file(), logo)
+                    self.assertLess(logo_file.stat().st_size, 15_000, logo)
+                extras = re.findall(r'class="s-brand-extra" hidden', section)
+                if len(logos) > build_servicios.HUB_BRAND_LIMIT:
+                    self.assertEqual(len(logos) - len(extras), build_servicios.HUB_BRAND_LIMIT)
+                    self.assertIn(f'data-hub-expand="{key}"', section)
+                else:
+                    self.assertEqual(len(extras), 0)
+                    self.assertNotIn(f'data-hub-expand="{key}"', section)
+        # Single-ficha minor families go straight to their ficha instead of an empty list of 1.
+        minor_block = re.search(r'<div class="s-minor">.*?</div>', self.page, re.S).group(0)
+        for direct in ('/reparacion-modulo-bluetooth-blueme-fiat/', '/reparacion-centralitas-clima/',
+                       '/reparacion-bsi/', '/reparacion-inmovilizadores-transponder/'):
+            self.assertIn(f'href="{direct}"', minor_block)
+        self.assertIn('href="/servicios/?pieza=ecu#resultados"', minor_block)
+
     def test_stylesheet_is_published(self):
         self.assertIn('<link rel="stylesheet" href="/servicios.css">', self.page)
         self.assertNotRegex(self.page, r'\sstyle="', 'La CSP no admite estilos en línea.')
