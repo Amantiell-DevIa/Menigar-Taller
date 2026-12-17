@@ -53,7 +53,7 @@ AUTO_REPAIR_SCHEMA = {
         "postalCode": "28100",
         "addressCountry": "ES",
     },
-    "areaServed": ["ES", "PT"],
+    "areaServed": "ES",
     "openingHoursSpecification": [
         {
             "@type": "OpeningHoursSpecification",
@@ -218,7 +218,7 @@ def write_info_pages():
          f'<a class="pg-step-link" href="https://www.menigar.com/docs/peticion_reparacion%202026a.pdf"{blank}>Petición vigente (PDF)</a>'),
         ("caja", "Protege conectores y rellena huecos", "<p>Caja rígida ajustada a la pieza, conectores protegidos y sin holguras. Si envías un ABS hidráulico o una mecatrónica de cambio, vacía los restos de líquido o aceite e introdúcelo en una bolsa bien cerrada antes de acolcharlo.</p>",
          f'<a class="pg-step-link" href="https://www.menigar.com/docs/como_embalar.pdf"{blank}>Guía de embalaje (PDF)</a>'),
-        ("camion", "Envía y guarda el seguimiento", "<p>Envíala por tu agencia (recomendamos MRW) o entrégala en Alcobendas. Recibimos envíos de España, Portugal e internacional (para islas o fuera de la península, confirma antes).</p><p class=\"pg-note\">No confundas el número del transportista con tu referencia.</p>", ""),
+        ("camion", "Envía y guarda el seguimiento", "<p>El envío de ida lo gestionas tú con tu agencia de mensajería (recomendamos MRW) o en mano en Alcobendas; nosotros gestionamos la devolución por MRW. Para islas o envíos desde fuera de la península, consúltanos antes.</p><p class=\"pg-note\">No confundas el número del transportista con tu referencia.</p>", ""),
     ]
     steps_html = "".join(f'<li>{svg_icon(icon, "pg-step-icon")}<h3>{title}</h3>{text}{link}</li>' for icon, title, text, link in steps)
     funciona += f"""<section class="pg-section" aria-label="Los tres pasos"><div class="container"><ol class="pg-steps pg-steps--3">{journey_html}</ol>
@@ -275,7 +275,7 @@ def write_info_pages():
         ("¿Tiene coste si la pieza llega bien y no tiene fallo?", "La comprobación en banco requiere tiempo técnico de diagnóstico. Antes del envío te informamos de las condiciones y del posible coste de comprobación si la pieza resulta estar correcta."),
         ("Me devolvisteis la pieza sin fallo pero el coche sigue fallando, ¿qué hago?", "Si la unidad supera nuestras pruebas en banco, la avería suele proceder del cableado, la alimentación, sensores u otro módulo del vehículo. Contacta con el laboratorio con los códigos de diagnosis actuales y te orientaremos."),
         ("¿Cuándo una pieza no tiene reparación?", "Las unidades con daños graves por agua, fuego, cortocircuitos severos, golpes o intentos previos de manipulación destructiva pueden no admitir reparación. Si ocurre, te lo confirmamos tras revisarla."),
-        ("¿Aceptáis envíos desde fuera de España?", "Sí. Recibimos envíos de toda España, Portugal y también internacionales. Para Canarias, Baleares, Ceuta, Melilla o fuera de la península, consúltanos antes las condiciones de transporte y aduanas."),
+        ("¿Quién gestiona el envío y aceptáis piezas desde fuera de la península?", "Menigar no gestiona la recogida inicial: el envío de ida lo realizas con tu mensajería (recomendamos MRW) o entregando la pieza en Alcobendas, y nosotros gestionamos el envío de vuelta por MRW. Para islas (Canarias, Baleares, Ceuta y Melilla) o envíos desde fuera de España, consúltanos antes las condiciones de transporte y aduanas."),
     ]
     def faq(index):
         question, answer = faqs[index]
@@ -537,7 +537,7 @@ def repair_page(record, records_by_id, records_by_path=None):
                 "serviceType": family,
                 "url": ORIGIN + path,
                 "provider": {"@type": "AutoRepair", "name": "MENIGAR", "url": ORIGIN + "/"},
-                "areaServed": ["ES", "PT"],
+                "areaServed": "ES",
             },
         ],
     }
