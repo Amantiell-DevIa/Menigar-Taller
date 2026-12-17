@@ -903,5 +903,160 @@ async function testAsync(name, run) {
     assert.equal(new URLSearchParams(address.search).has('modelo'), false);
   });
 
+  test('El hub de ABS separa Coches y Motos por pestañas y permite búsqueda cruzada entre ambos.', () => {
+    class SegEl {
+      constructor(id = '', dataset = {}, classes = []) {
+        this.id = id; this.dataset = { ...dataset }; this.hidden = false; this.value = '';
+        this.textContent = ''; this.innerHTML = ''; this.attrs = {}; this.events = {};
+        this.classes = new Set(classes);
+        this.classList = {
+          add: c => this.classes.add(c),
+          remove: c => this.classes.delete(c),
+          toggle: (c, f) => { if (f === undefined ? !this.classes.has(c) : f) this.classes.add(c); else this.classes.delete(c); },
+          contains: c => this.classes.has(c),
+        };
+      }
+      setAttribute(k, v) { this.attrs[k] = String(v); }
+      getAttribute(k) { return this.attrs[k] ?? null; }
+      removeAttribute(k) { delete this.attrs[k]; }
+      addEventListener(t, cb) { (this.events[t] ||= []).push(cb); }
+      emit(t, ev = {}) { for (const cb of this.events[t] || []) cb(ev); }
+      querySelector() { return null; }
+      querySelectorAll() { return []; }
+    }
+    const carTop = new SegEl('', { brandVehicle: 'coche', brandSearch: 'bmw' });
+    const carExtra = new SegEl('', { brandVehicle: 'coche', brandSearch: 'volvo' }, ['s-brand-extra']);
+    carExtra.hidden = true;
+    const motoItem = new SegEl('', { brandVehicle: 'moto', brandSearch: 'ducati' }, ['s-brand-moto']);
+    motoItem.hidden = true;
+    const tabCoche = new SegEl('', { hubSegment: 'coche' }, ['is-active']);
+    tabCoche.setAttribute('aria-selected', 'true');
+    const tabMoto = new SegEl('', { hubSegment: 'moto' });
+    tabMoto.setAttribute('aria-selected', 'false');
+    const filterInput = new SegEl('hub-filter-abs', { hubBrandFilter: 'abs' });
+    const moreWrap = new SegEl();
+    const expandBtn = new SegEl('', { hubExpand: 'abs', totalBrands: '43', expandLabel: 'Ver todas las marcas de coche (43)' });
+    expandBtn.setAttribute('aria-expanded', 'false');
+    expandBtn.parentElement = moreWrap;
+    const emptyNote = new SegEl('', { hubEmpty: 'abs' });
+    emptyNote.hidden = true;
+    const hub = new SegEl('hub-abs', { hub: 'abs', hubTitle: 'ABS y ESP', hubMeta: '58 marcas', hubLead: 'Elige marca.', hubPlaceholder: 'Código' });
+    hub.hidden = true;
+    hub.querySelector = sel => {
+      if (sel === '[data-hub-brand-filter]') return filterInput;
+      if (sel === '[data-hub-expand]') return expandBtn;
+      if (sel === '[data-hub-empty]') return emptyNote;
+      if (sel === '[data-hub-segment][aria-selected="true"]') return tabCoche.getAttribute('aria-selected') === 'true' ? tabCoche : tabMoto;
+      return null;
+    };
+    hub.querySelectorAll = sel => sel === '[data-brand-item]' ? [carTop, carExtra, motoItem] : sel === '[data-hub-segment]' ? [tabCoche, tabMoto] : [];
+    const form = new SegEl('catalog-filter-form', { catalogSrc: '/data/catalogo-v2.js' });
+    const ctx = {
+      window: { addEventListener() {}, scrollTo() {} },
+      document: {
+        title: 'Servicios | MENIGAR',
+        getElementById: id => id === 'catalog-filter-form' ? form : null,
+        querySelector: () => null,
+        querySelectorAll: sel => sel === '.s-hub[data-hub]' ? [hub] : [],
+        addEventListener() {},
+        createElement: () => ({}),
+        head: { appendChild() {} },
+      },
+      location: { pathname: '/servicios/', search: '?pieza=abs', hash: '', hostname: 'tests.example' },
+      history: { replaceState() {}, pushState() {} },
+      matchMedia: () => ({ matches: false }),
+      console, Intl, URLSearchParams, Map, Set, Date,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
+    // Switching to Motos hides cars & expand button and reveals Ducati.
+    tabMoto.emit('click');
+    assert.equal(tabMoto.getAttribute('aria-selected'), 'true');
+    assert.equal(carTop.hidden, true);
+    assert.equal(motoItem.hidden, false);
+    assert.equal(moreWrap.hidden, true, 'En Motos (15 marcas) no se muestra el botón de expandir coches.');
+    // Switching back to Coches restores top cars & expand button and hides Motos.
+    tabCoche.emit('click');
+    assert.equal(carTop.hidden, false);
+    assert.equal(carExtra.hidden, true);
+    assert.equal(motoItem.hidden, true);
+    assert.equal(moreWrap.hidden, false);
+    // Searching "ducati" while on Coches still finds Ducati immediately!
+    filterInput.value = 'ducati';
+    filterInput.emit('input');
+    assert.equal(motoItem.hidden, false, 'La búsqueda de marca encuentra motos aunque esté activa la pestaña Coches.');
+    assert.equal(carTop.hidden, true);
+    assert.equal(moreWrap.hidden, true);
+  });
+
+  test('El filtro de referencias en tablas largas de fichas filtra códigos ignorando guiones y conserva la cabecera.', () => {
+    class MiniNode {
+      constructor(tag = 'div', text = '') {
+        this.tag = tag; this.textContent = text; this.hidden = false; this.value = '';
+        this.className = ''; this.id = ''; this.type = ''; this.placeholder = ''; this.autocomplete = '';
+        this.attrs = {}; this.children = []; this.events = {}; this.beforeNodes = [];
+      }
+      setAttribute(k, v) { this.attrs[k] = String(v); }
+      getAttribute(k) { return this.attrs[k] ?? null; }
+      addEventListener(t, cb) { (this.events[t] ||= []).push(cb); }
+      emit(t) { for (const cb of this.events[t] || []) cb(); }
+      append(...nodes) { this.children.push(...nodes); }
+      before(node) { this.beforeNodes.push(node); }
+      querySelector(sel) {
+        if (sel === 'th') return this.isHeader ? {} : null;
+        if (sel === '.repair-table-scroll') return this.scrollWrap || null;
+        if (sel === 'table') return this.table || null;
+        return null;
+      }
+      querySelectorAll(sel) { return sel === 'tr' ? (this.rows || []) : []; }
+    }
+    const headerRow = new MiniNode('tr', 'Referencia OEM Modelo');
+    headerRow.isHeader = true;
+    const dataRows = [
+      new MiniNode('tr', '1K0-907-379-AD Golf VI'),
+      new MiniNode('tr', '1K0-614-517-BD Audi A3'),
+      new MiniNode('tr', '5Q0-614-517-CG Seat León'),
+      new MiniNode('tr', '8E0-614-517-A Audi A4'),
+      new MiniNode('tr', '3C0-614-109-P Passat'),
+      new MiniNode('tr', '0265-231-537 BMW Serie 3'),
+    ];
+    const table = new MiniNode('table');
+    table.rows = [headerRow, ...dataRows];
+    const scrollWrap = new MiniNode('div');
+    scrollWrap.table = table;
+    const details = new MiniNode('details');
+    details.scrollWrap = scrollWrap;
+    const ctx = {
+      window: { addEventListener() {} },
+      document: {
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: sel => sel === '.repair-table-details' ? [details] : [],
+        addEventListener() {},
+        createElement: tag => new MiniNode(tag),
+      },
+      location: { pathname: '/reparacion-abs/bmw/serie-3/', search: '', hash: '', hostname: 'tests.example' },
+      history: { replaceState() {}, pushState() {} },
+      matchMedia: () => ({ matches: false }),
+      console, Intl, URLSearchParams, Map, Set, Date,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
+    assert.equal(scrollWrap.beforeNodes.length, 1, 'Inyecta el buscador de referencia justo encima de la tabla.');
+    const [, input, status] = scrollWrap.beforeNodes[0].children;
+    input.value = '1K0907379';
+    input.emit('input');
+    assert.equal(headerRow.hidden, false, 'La cabecera de la tabla nunca se oculta.');
+    assert.equal(dataRows[0].hidden, false, 'Encuentra 1K0-907-379-AD escribiendo 1K0907379 sin guiones.');
+    assert.equal(dataRows[1].hidden, true);
+    assert.equal(status.textContent, '1 de 6 coincidencia');
+    input.value = 'ZZZZ9999';
+    input.emit('input');
+    assert.match(status.textContent, /Sin coincidencias/);
+    input.value = '';
+    input.emit('input');
+    assert.ok(dataRows.every(r => !r.hidden), 'Borrar el filtro vuelve a mostrar todas las filas.');
+  });
+
   console.log('\n' + passed + ' pruebas de búsqueda y recorrido superadas · ' + catalog.length + ' fichas reales.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

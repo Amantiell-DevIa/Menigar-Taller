@@ -527,23 +527,33 @@
       const moreWrap = expandBtn ? expandBtn.parentElement : null;
       const emptyNote = hub.querySelector('[data-hub-empty]');
       const expanded = expandBtn?.getAttribute('aria-expanded') === 'true';
+      const activeTab = hub.querySelector('[data-hub-segment][aria-selected="true"]');
+      const activeSegment = activeTab ? activeTab.dataset.hubSegment : '';
       let visible = 0;
+      let segmentHasExtra = false;
       items.forEach(item => {
         if (term) {
+          // Cross-segment search: typing "ducati" or "motorrad" on the Coches tab still finds it immediately.
           const match = (item.dataset.brandSearch || '').includes(term);
           item.hidden = !match;
           if (match) visible += 1;
         } else {
+          const itemSegment = item.dataset.brandVehicle || '';
+          if (activeSegment && itemSegment && itemSegment !== activeSegment) {
+            item.hidden = true;
+            return;
+          }
           const isExtra = item.classList ? item.classList.contains('s-brand-extra') : false;
+          if (isExtra) segmentHasExtra = true;
           item.hidden = isExtra && !expanded;
           if (!item.hidden) visible += 1;
         }
       });
-      if (moreWrap) moreWrap.hidden = Boolean(term);
+      if (moreWrap) moreWrap.hidden = Boolean(term) || !segmentHasExtra;
       if (emptyNote) emptyNote.hidden = visible > 0;
     };
 
-    // Wire live brand filtering and the "Ver todas las marcas" toggle inside every hub once.
+    // Wire live brand filtering, vehicle segment tabs (e.g. ABS Coches | Motos), and "Ver todas las marcas" once.
     hubs.forEach(hub => {
       const filterInput = hub.querySelector('[data-hub-brand-filter]');
       if (filterInput) {
@@ -554,10 +564,27 @@
         expandBtn.addEventListener('click', () => {
           const nextExpanded = expandBtn.getAttribute('aria-expanded') !== 'true';
           expandBtn.setAttribute('aria-expanded', String(nextExpanded));
-          expandBtn.textContent = nextExpanded
-            ? 'Mostrar menos marcas'
-            : 'Ver todas las marcas (' + (expandBtn.dataset.totalBrands || '') + ')';
+          const defaultLabel = expandBtn.dataset.expandLabel || ('Ver todas las marcas (' + (expandBtn.dataset.totalBrands || '') + ')');
+          expandBtn.textContent = nextExpanded ? 'Mostrar menos marcas' : defaultLabel;
           applyBrandFilter(hub, '');
+        });
+      }
+      const segmentTabs = [...hub.querySelectorAll('[data-hub-segment]')];
+      if (segmentTabs.length) {
+        segmentTabs.forEach(tab => {
+          tab.addEventListener('click', () => {
+            segmentTabs.forEach(other => {
+              const selected = other === tab;
+              other.setAttribute('aria-selected', String(selected));
+              other.classList?.toggle('is-active', selected);
+            });
+            if (filterInput && filterInput.value) filterInput.value = '';
+            if (expandBtn) {
+              expandBtn.setAttribute('aria-expanded', 'false');
+              expandBtn.textContent = expandBtn.dataset.expandLabel || ('Ver todas las marcas (' + (expandBtn.dataset.totalBrands || '') + ')');
+            }
+            applyBrandFilter(hub, '');
+          });
         });
       }
     });
@@ -1127,7 +1154,7 @@
     // links already contain their own model and must remain independent.
     document.querySelectorAll('.contact-card a[href^="/solicitud.html"], .repair-unlisted a[href^="/solicitud.html"]').forEach(link => {
       const url = new URL(link.getAttribute('href'), location.origin || 'https://local.invalid');
-      url.searchParams.set('tipo', 'consulta');
+      if (!url.searchParams.has('intencion')) url.searchParams.set('tipo', 'consulta');
       if (brand) url.searchParams.set('marca', brand);
       url.searchParams.set('modelo', model);
       link.href = url.pathname + '?' + url.searchParams.toString();
@@ -1196,9 +1223,67 @@
     });
   }
 
+  // Live reference quick-filter inside long reference tables on repair fichas (>5 rows),
+  // matching both exact tokens and compacted OEM numbers (ignoring spaces, hyphens and dots).
+  function setupTableReferenceFilter() {
+    const panels = document.querySelectorAll('.repair-table-details');
+    if (!panels.length) return;
+    panels.forEach((details, idx) => {
+      const scrollWrap = details.querySelector('.repair-table-scroll');
+      const table = scrollWrap?.querySelector('table');
+      if (!scrollWrap || !table) return;
+      const rows = [...table.querySelectorAll('tr')];
+      const dataRows = rows.filter(row => !row.querySelector('th'));
+      if (dataRows.length <= 5) return;
+      const indexed = dataRows.map(row => ({
+        row,
+        norm: normalize(row.textContent || ''),
+        comp: compact(row.textContent || ''),
+      }));
+      const wrap = document.createElement('div');
+      wrap.className = 'repair-table-filter';
+      const inputId = 'repair-table-filter-' + (idx + 1);
+      const label = document.createElement('label');
+      label.className = 'p-visually-hidden';
+      label.setAttribute('for', inputId);
+      label.textContent = 'Buscar referencia o código en esta tabla';
+      const input = document.createElement('input');
+      input.type = 'search';
+      input.id = inputId;
+      input.className = 'repair-table-filter-input';
+      input.placeholder = 'Buscar referencia o código en esta tabla…';
+      input.autocomplete = 'off';
+      const status = document.createElement('span');
+      status.className = 'repair-table-filter-count';
+      status.setAttribute('aria-live', 'polite');
+      wrap.append(label, input, status);
+      scrollWrap.before(wrap);
+      input.addEventListener('input', () => {
+        const raw = input.value.trim();
+        const termNorm = normalize(raw);
+        const termComp = compact(raw);
+        if (!termNorm && !termComp) {
+          indexed.forEach(entry => { entry.row.hidden = false; });
+          status.textContent = '';
+          return;
+        }
+        let matches = 0;
+        indexed.forEach(entry => {
+          const hit = (termComp && entry.comp.includes(termComp)) || (termNorm && entry.norm.includes(termNorm));
+          entry.row.hidden = !hit;
+          if (hit) matches += 1;
+        });
+        status.textContent = matches
+          ? matches + ' de ' + indexed.length + (matches === 1 ? ' coincidencia' : ' coincidencias')
+          : 'Sin coincidencias en esta tabla · Consúltanos con una foto';
+      });
+    });
+  }
+
   setupNavigation();
   setupEmbeds();
   setupCatalogue();
   setupDetailContext();
   carrySearchContext();
+  setupTableReferenceFilter();
 })();

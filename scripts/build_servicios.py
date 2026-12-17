@@ -48,6 +48,16 @@ FEATURED = [
 # Specialty hub metadata: focused intro copy, AI process videos (from Cómo funciona), and curated
 # recurring services shown before the visual brand selector (avoiding full-catalogue dumps).
 HUB_BRAND_LIMIT = 16
+MOTO_BRANDS = {
+    'Aprilia', 'BMW Motorrad', 'Benelli', 'Ducati', 'Harley-Davidson',
+    'Honda Moto', 'KTM', 'Kawasaki', 'Kymco', 'Moto Guzzi', 'Piaggio',
+    'Suzuki Moto', 'Triumph', 'Vespa', 'Yamaha',
+}
+POPULAR_MOTO_BRANDS = [
+    'BMW Motorrad', 'Yamaha', 'Piaggio', 'Suzuki Moto', 'Vespa', 'Ducati',
+    'Honda Moto', 'Kawasaki', 'KTM', 'Aprilia', 'Triumph', 'Harley-Davidson',
+    'Kymco', 'Benelli', 'Moto Guzzi',
+]
 POPULAR_BRANDS = [
     'Volkswagen', 'Audi', 'Seat', 'BMW', 'Mercedes-Benz', 'Renault', 'Peugeot', 'Citroën',
     'Ford', 'Opel', 'Fiat', 'Hyundai', 'Kia', 'Toyota', 'Nissan', 'Škoda',
@@ -216,12 +226,24 @@ def image(src, fit, alt, sizes, prefix='s'):
 
 def ordered_brands_for_hub(services, key):
     """Order brands for a specialty hub: the top 16 most common brands in Spain that exist in this
-    specialty first, followed by the rest in alphabetical order."""
+    specialty first, followed by the rest in alphabetical order. For ABS, car brands come first
+    (43) and motorcycle brands follow (15) in their own popularity order."""
     counts = Counter(
         r['brand'] for r in services
         if r['componentKey'] == key and r.get('brand') and not GENERIC_BRAND.match(r['brand'])
     )
     available = set(counts)
+    if key == 'abs':
+        car_available = available - MOTO_BRANDS
+        moto_available = available & MOTO_BRANDS
+        popular_cars = [b for b in POPULAR_BRANDS if b in car_available][:HUB_BRAND_LIMIT]
+        if len(popular_cars) < HUB_BRAND_LIMIT:
+            remaining_cars = sorted(car_available - set(popular_cars), key=lambda b: (-counts[b], brand_sort_key(b)))
+            popular_cars.extend(remaining_cars[:HUB_BRAND_LIMIT - len(popular_cars)])
+        rest_cars = sorted(car_available - set(popular_cars), key=brand_sort_key)
+        ordered_motos = [b for b in POPULAR_MOTO_BRANDS if b in moto_available]
+        ordered_motos.extend(sorted(moto_available - set(ordered_motos), key=brand_sort_key))
+        return popular_cars + rest_cars + ordered_motos
     popular = [b for b in POPULAR_BRANDS if b in available][:HUB_BRAND_LIMIT]
     if len(popular) < HUB_BRAND_LIMIT:
         remaining_by_count = sorted(available - set(popular), key=lambda b: (-counts[b], brand_sort_key(b)))
@@ -284,17 +306,57 @@ def build_hub(key, name, services, by_uid, public):
         f'</div></div>'
     )
 
+    has_segments = key == 'abs'
+    car_brands = [b for b in fam_brands if b not in MOTO_BRANDS] if has_segments else fam_brands
+    moto_brands = [b for b in fam_brands if b in MOTO_BRANDS] if has_segments else []
+
     brand_items = []
-    for idx, brand in enumerate(fam_brands):
-        extra = ' class="s-brand-extra" hidden' if idx >= HUB_BRAND_LIMIT else ''
-        href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
-        logo = brand_logo(brand)
-        brand_items.append(
-            f'<li data-brand-item data-brand-search="{escape(norm_search(brand))}"{extra}>'
-            f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
-            f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
-            f'<span class="s-brand-name">{escape(brand)}</span>'
-            f'</a></li>'
+    if has_segments:
+        for idx, brand in enumerate(car_brands):
+            extra = ' class="s-brand-extra" hidden' if idx >= HUB_BRAND_LIMIT else ''
+            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            logo = brand_logo(brand)
+            brand_items.append(
+                f'<li data-brand-item data-brand-vehicle="coche" data-brand-search="{escape(norm_search(brand))}"{extra}>'
+                f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
+                f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
+                f'<span class="s-brand-name">{escape(brand)}</span>'
+                f'</a></li>'
+            )
+        for brand in moto_brands:
+            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            logo = brand_logo(brand)
+            brand_items.append(
+                f'<li data-brand-item data-brand-vehicle="moto" data-brand-search="{escape(norm_search(brand))}" class="s-brand-moto" hidden>'
+                f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
+                f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
+                f'<span class="s-brand-name">{escape(brand)}</span>'
+                f'</a></li>'
+            )
+    else:
+        for idx, brand in enumerate(fam_brands):
+            extra = ' class="s-brand-extra" hidden' if idx >= HUB_BRAND_LIMIT else ''
+            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            logo = brand_logo(brand)
+            brand_items.append(
+                f'<li data-brand-item data-brand-search="{escape(norm_search(brand))}"{extra}>'
+                f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
+                f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
+                f'<span class="s-brand-name">{escape(brand)}</span>'
+                f'</a></li>'
+            )
+
+    tabs_html = ''
+    if has_segments and moto_brands:
+        tabs_html = (
+            f'<div class="s-vehicle-tabs" role="tablist" aria-label="Tipo de vehículo en {escape(name)}">'
+            f'<button type="button" class="s-vehicle-tab is-active" role="tab" aria-selected="true" '
+            f'aria-controls="hub-brands-{key}" data-hub-segment="coche">'
+            f'Coches <span class="s-vehicle-tab-count">({len(car_brands)})</span></button>'
+            f'<button type="button" class="s-vehicle-tab" role="tab" aria-selected="false" '
+            f'aria-controls="hub-brands-{key}" data-hub-segment="moto">'
+            f'Motos <span class="s-vehicle-tab-count">({len(moto_brands)})</span></button>'
+            f'</div>'
         )
 
     filter_html = ''
@@ -307,22 +369,26 @@ def build_hub(key, name, services, by_uid, public):
             f'</div>'
         )
 
+    expand_total = len(car_brands) if has_segments else len(fam_brands)
+    expand_label = f'Ver todas las marcas de coche ({expand_total})' if has_segments else f'Ver todas las marcas ({expand_total})'
     expand_html = ''
-    if len(fam_brands) > HUB_BRAND_LIMIT:
+    if expand_total > HUB_BRAND_LIMIT:
         expand_html = (
             f'<div class="s-brands-more">'
             f'<button type="button" class="button button-secondary" data-hub-expand="{key}" '
-            f'data-total-brands="{len(fam_brands)}" aria-expanded="false" aria-controls="hub-brands-{key}">'
-            f'Ver todas las marcas ({len(fam_brands)})</button></div>'
+            f'data-total-brands="{expand_total}" data-expand-label="{escape(expand_label)}" aria-expanded="false" aria-controls="hub-brands-{key}">'
+            f'{expand_label}</button></div>'
         )
 
+    brands_heading = 'Elige la marca de tu vehículo' if has_segments else 'Elige la marca de tu coche'
     brands_html = (
         f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
         f'<div class="s-brands-head">'
         f'<div class="s-head"><p class="eyebrow">Busca tu vehículo</p>'
-        f'<h2>Elige la marca de tu coche</h2>'
+        f'<h2>{brands_heading}</h2>'
         f'<p>Te mostraremos solo los modelos y averías de {escape(prose_name(name))} para tu marca.</p></div>'
         f'{filter_html}</div>'
+        f'{tabs_html}'
         f'<ul class="s-brands-grid" id="hub-brands-{key}">{"".join(brand_items)}</ul>'
         f'<p class="s-brands-empty" data-hub-empty="{key}" hidden>No encontramos esa marca en esta especialidad. '
         f'<a href="/solicitud.html?tipo=consulta&amp;familia={key}">Consúltanos con una foto →</a></p>'

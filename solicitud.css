@@ -60,6 +60,10 @@
 .request-aside a{color:var(--action,#0066db);font-weight:600;overflow-wrap:anywhere}
 .request-aside hr{border:0;border-top:1px solid var(--p-line,#d6e4f5);margin:16px 0}
 .request-aside p+a{display:inline-block;margin-top:6px}
+.request-trust{list-style:none;margin:14px 0 0;padding:14px 0 0;border-top:1px solid var(--p-line,#d6e4f5);display:grid;gap:8px;font-size:13.5px;line-height:1.45;color:var(--p-ink-2,#3d4868)}
+.request-trust li{position:relative;padding-left:18px}
+.request-trust li::before{content:"✓";position:absolute;left:0;top:0;color:var(--action,#0066db);font-weight:700}
+.request-trust strong{color:var(--p-ink,#041637)}
 .request-contact{margin-top:14px;font-size:13.5px}
 
 /* Piezas, adjuntos, revisión y confirmación. */

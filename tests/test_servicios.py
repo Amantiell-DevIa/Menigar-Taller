@@ -77,12 +77,23 @@ class ServicesPageTests(unittest.TestCase):
                     self.assertTrue(logo_file.is_file(), logo)
                     self.assertLess(logo_file.stat().st_size, 15_000, logo)
                 extras = re.findall(r'class="s-brand-extra" hidden', section)
-                if len(logos) > build_servicios.HUB_BRAND_LIMIT:
-                    self.assertEqual(len(logos) - len(extras), build_servicios.HUB_BRAND_LIMIT)
+                motos = re.findall(r'class="s-brand-moto" hidden', section)
+                if key == 'abs':
+                    self.assertIn('class="s-vehicle-tabs"', section)
+                    self.assertIn('data-hub-segment="coche"', section)
+                    self.assertIn('data-hub-segment="moto"', section)
+                    self.assertEqual(len(motos), 15)
+                else:
+                    self.assertEqual(len(motos), 0)
+                visible_initial = len(logos) - len(extras) - len(motos)
+                if len(logos) - len(motos) > build_servicios.HUB_BRAND_LIMIT:
+                    self.assertEqual(visible_initial, build_servicios.HUB_BRAND_LIMIT)
                     self.assertIn(f'data-hub-expand="{key}"', section)
                 else:
                     self.assertEqual(len(extras), 0)
                     self.assertNotIn(f'data-hub-expand="{key}"', section)
+        self.assertIn('class="s-trust-bar"', self.page)
+        self.assertIn('href="/solicitud.html?cliente=empresa&amp;intencion=envio"', self.page)
         self.assertIn('id="catalog-model-step"', self.page)
         self.assertIn('id="catalog-search-box"', self.page)
         # Single-ficha minor families go straight to their ficha instead of an empty list of 1.

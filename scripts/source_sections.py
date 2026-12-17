@@ -5,6 +5,7 @@ price or diagnosis is inferred from an image, reference or nearby paragraph.
 """
 from __future__ import annotations
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -13,8 +14,25 @@ from urllib.parse import unquote, urlsplit, urlencode
 from public_copy import public_text, photo_caption, REVIEWED_INDEX_GROUPS, YOUTUBE_VIDEOS, fix_fault_codes
 from site_paths import ABS_RESULTS, CONTACT, PAGE
 
+ROOT = Path(__file__).resolve().parents[1]
 RUN = '2026-10-13-publico'
 PLAY_ICON = '<svg viewBox="0 0 24 24" focusable="false"><path d="M8.5 5.8v12.4L18.6 12Z"/></svg>'
+SMALL_THUMB_MAX_WIDTH = 180
+
+
+@lru_cache(maxsize=None)
+def _image_size(src):
+    if not src or not src.startswith('/assets/'):
+        return None
+    path = ROOT / src.lstrip('/')
+    if not path.is_file():
+        return None
+    try:
+        from PIL import Image
+        with Image.open(path) as img:
+            return img.size
+    except Exception:
+        return None
 
 
 def youtube_video(url):
@@ -276,7 +294,11 @@ def render_sections(record):
 
         def flush_images():
             if images:
-                output.append('<div class="repair-photo-grid">' + ''.join(images) + '</div>')
+                # Render legacy micro-thumbnails (e.g. 112x93 px ABS angles) as a crisp compact row
+                # instead of upscaling them to blurry 640x480 cards.
+                all_small = all(size is not None and size[0] <= SMALL_THUMB_MAX_WIDTH for _, size in images)
+                grid_cls = 'repair-photo-grid repair-photo-grid--thumbs' if all_small else 'repair-photo-grid'
+                output.append('<div class="' + grid_cls + '">' + ''.join(markup for markup, _ in images) + '</div>')
                 images.clear()
 
         def flush_videos():
@@ -293,7 +315,12 @@ def render_sections(record):
             if kind == 'image':
                 flush_videos()
                 caption = photo_caption(record, block, section['title'], photo_orders[block['order']], len(photo_blocks))
-                images.append('<figure' + marker + '><a href="' + e(block['src']) + '" target="_blank" rel="noopener" aria-label="Ampliar: ' + e(caption) + '"><img src="' + e(block['src']) + '" alt="' + e(block['alt']) + '" width="640" height="480" loading="lazy" decoding="async"><span class="repair-photo-zoom" aria-hidden="true">Ampliar ↗</span></a><figcaption>' + e(caption) + '</figcaption></figure>')
+                size = _image_size(block['src'])
+                img_w, img_h = size if size and size[0] <= SMALL_THUMB_MAX_WIDTH else (640, 480)
+                images.append((
+                    '<figure' + marker + '><a href="' + e(block['src']) + '" target="_blank" rel="noopener" aria-label="Ampliar: ' + e(caption) + '"><img src="' + e(block['src']) + '" alt="' + e(block['alt']) + '" width="' + str(img_w) + '" height="' + str(img_h) + '" loading="lazy" decoding="async"><span class="repair-photo-zoom" aria-hidden="true">Ampliar ↗</span></a><figcaption>' + e(caption) + '</figcaption></figure>',
+                    size,
+                ))
                 continue
             if kind == 'link' and not text and block.get('href', '').startswith('/assets/media/'):
                 continue

@@ -82,6 +82,8 @@ class InformationPagesTests(unittest.TestCase):
         self.assertIn('Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas', html)
         self.assertIn('No confundas el número del transportista', html)
         self.assertIn('El presupuesto final se confirma al revisar la unidad.', html)
+        self.assertIn('vacía los restos de líquido o aceite', html)
+        self.assertIn('href="/solicitud.html?cliente=empresa&amp;intencion=envio"', html)
 
     def test_about_page_calls_menigar_a_laboratory_and_holds_the_moved_sections(self):
         html = self.pages['sobre-nosotros/index.html']
@@ -100,6 +102,7 @@ class InformationPagesTests(unittest.TestCase):
         self.assertIn('<a href="/garantias/">Ver la garantía</a>', html)
         self.assertIn('href="#donde-estamos">Cómo llegar', html)
         self.assertIn('href="/solicitud.html?cliente=empresa&amp;tipo=consulta"', html, 'El bloque para talleres vive aquí.')
+        self.assertIn('"@type": "AutoRepair"', html)
 
     def test_videos_and_map_load_only_on_request(self):
         html = self.pages['sobre-nosotros/index.html']
@@ -122,7 +125,8 @@ class InformationPagesTests(unittest.TestCase):
         for anchor in ['reparacion-en-curso', 'reparacion-en-curso-pregunta', 'contacto']:
             with self.subTest(anchor=anchor):
                 self.assertEqual(len(re.findall(rf'\bid="{anchor}"', html)), 1)
-        self.assertEqual(len(re.findall(r'<details class="faq-item"', html)), 10)
+        self.assertEqual(len(re.findall(r'<details class="faq-item"', html)), 16)
+        self.assertIn('"@type": "FAQPage"', html)
         for href in re.findall(r'<a class="pg-tile" href="([^"]+)"', html):
             with self.subTest(tile=href):
                 if href.startswith('#'):
