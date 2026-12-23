@@ -320,17 +320,46 @@ test('Los fallos generales BMW no se atribuyen a un grupo que no los documenta.'
   assert.equal(general.includes('sintoma='),false,'Las tarjetas no repiten los fallos; están en la ficha.');
 });
 
-test('El catálogo limita piezas por marca y conserva una pieza válida recibida en el enlace.', () => {
+test('El catálogo limita piezas por marca, conserva la especialidad al cambiar de marca y solo la limpia si la nueva marca no la tiene.', () => {
   const view = controllerFixture('catalogue','?marca=BMW&modelo=X1%20E84&pieza=display');
   assert.equal(view.element('catalog-component').value,'display');
   assert.deepEqual(view.element('catalog-component').options.map(option=>option.value).filter(Boolean),['cuadro','abs','display','multimedia','cambio'],'Las piezas son las de la marca, sin limitarse al modelo elegido.');
   assert.equal(view.element('catalog-component').options.some(option=>option.value==='bluetooth'),false);
   const brand = view.element('catalog-brand'); brand.value = 'Fiat'; brand.emit('change');
-  assert.equal(view.element('catalog-component').value,'');
+  assert.equal(view.element('catalog-component').value,'display','Cambiar a otra marca que también tiene displays conserva la especialidad.');
+  assert.equal(new URLSearchParams(view.location.search).get('pieza'),'display');
   assert.ok(view.element('catalog-component').options.some(option=>option.value==='bluetooth'));
+  const comp = view.element('catalog-component'); comp.value = 'bluetooth'; comp.emit('change');
+  assert.equal(view.element('catalog-component').value,'bluetooth');
+  brand.value = 'BMW'; brand.emit('change');
+  assert.equal(view.element('catalog-component').value,'','Si la nueva marca no documenta esa pieza minoritaria, se limpia.');
   const unknown = controllerFixture('catalogue','?marca=Marca%20desconocida&pieza=display');
   assert.equal(unknown.element('catalog-component').value,'display');
   assert.equal(unknown.element('catalog-component').options.length - 1,context.window.MENIGAR_FAMILIES.length);
+});
+
+test('Cambiar marca, modelo o quitar el chip de marca conserva ABS o Cuadros sin romper el filtro.', () => {
+  const view = controllerFixture('catalogue','?pieza=abs&marca=BMW');
+  const brand = view.element('catalog-brand');
+  brand.value = 'Audi';
+  brand.emit('change');
+  let params = new URLSearchParams(view.location.search);
+  assert.equal(params.get('marca'),'Audi');
+  assert.equal(params.get('pieza'),'abs','Cambiar de marca dentro de ABS nunca borra pieza=abs.');
+  const model = view.element('catalog-model');
+  const audiAbsModels = Array.from(engine.modelsFor('Audi','abs'));
+  assert.ok(audiAbsModels.length > 0);
+  model.value = audiAbsModels[0];
+  model.emit('change');
+  params = new URLSearchParams(view.location.search);
+  assert.equal(params.get('pieza'),'abs','Elegir modelo dentro de ABS nunca borra pieza=abs.');
+  assert.equal(params.get('modelo'),audiAbsModels[0]);
+  const chip = { dataset:{ removeFilter:'brand' } };
+  view.document.events.get('click')({target:{closest(selector) { return selector === '[data-remove-filter]' ? chip : null; }}});
+  params = new URLSearchParams(view.location.search);
+  assert.equal(params.has('marca'),false);
+  assert.equal(params.has('modelo'),false);
+  assert.equal(params.get('pieza'),'abs','Quitar el chip de marca conserva la especialidad activa.');
 });
 
 test('Los modelos combinados BMW se sustituyen por sus aliases al elegir, pero sus enlaces antiguos funcionan.', () => {
@@ -731,6 +760,302 @@ async function testAsync(name, run) {
     assert.equal(new URLSearchParams(view.address.search).get('q'), 'MK60');
     assert.equal(view.page.get('resultados').hidden, false);
     assert.match(view.page.get('results-count').textContent, /^\d+ opciones/);
+  });
+
+  await testAsync('El embudo de 3 pasos (Especialidad -> Marca -> Modelo -> Servicios) no vuelca fichas antes de elegir modelo.', async () => {
+    class HubEl {
+      constructor(id = '', dataset = {}, classes = []) {
+        this.id = id; this.dataset = dataset; this.hidden = false; this.value = ''; this.textContent = '';
+        this.innerHTML = ''; this.placeholder = ''; this.href = ''; this.events = {}; this.attrs = {};
+        this.items = []; this.parentElement = null;
+        this.classes = new Set(classes);
+        this.classList = {
+          add: k => this.classes.add(k),
+          remove: k => this.classes.delete(k),
+          contains: k => this.classes.has(k),
+          toggle: (k, on) => (on === undefined ? (this.classes.has(k) ? this.classes.delete(k) : this.classes.add(k)) : on ? this.classes.add(k) : this.classes.delete(k))
+        };
+      }
+      addEventListener(type, cb) { (this.events[type] ||= []).push(cb); }
+      emit(type, extra = {}) { for (const cb of this.events[type] || []) cb({ type, target: this, preventDefault() {}, ...extra }); }
+      getAttribute(k) { return this.attrs[k] ?? null; }
+      setAttribute(k, v) { this.attrs[k] = String(v); }
+      removeAttribute(k) { delete this.attrs[k]; }
+      replaceChildren(...items) { this.items = items; }
+      add(item) { this.items.push(item); if (item.selected) this.value = item.value; }
+      get options() { return this.items; }
+      querySelector() { return null; }
+      querySelectorAll() { return []; }
+      closest() { return null; }
+      focus() {}
+      scrollIntoView() {}
+    }
+    const ids = ['catalog-filter-form', 'catalog-search-box', 'catalog-query', 'catalog-brand', 'catalog-model', 'catalog-component',
+      'catalog-related-brand', 'catalog-results', 'catalog-selection', 'catalog-selection-text',
+      'catalog-showcase', 'catalog-model-step', 'catalog-filter-panel', 'catalogo', 'family-brands', 'brand-models', 'resultados',
+      'results-count', 'results-guidance', 'results-pagination', 'results-title', 'results-back', 'active-filters',
+      'catalog-breadcrumbs', 'catalog-eyebrow', 'catalog-heading', 'catalog-lead', 'catalog-intro-links'];
+    const page = new Map(ids.map(id => [id, new HubEl(id)]));
+    page.get('catalog-filter-form').dataset.catalogSrc = '/data/catalogo-v2.js';
+    page.get('resultados').hidden = true;
+    page.get('catalog-model-step').hidden = true;
+    const bmwItem = new HubEl('', { brandSearch: 'bmw' });
+    const skodaItem = new HubEl('', { brandSearch: 'skoda' }, ['s-brand-extra']);
+    skodaItem.hidden = true;
+    const filterInput = new HubEl('hub-filter-cuadro', { hubBrandFilter: 'cuadro' });
+    const moreWrap = new HubEl();
+    const expandBtn = new HubEl('', { hubExpand: 'cuadro', totalBrands: '51' });
+    expandBtn.setAttribute('aria-expanded', 'false');
+    expandBtn.parentElement = moreWrap;
+    const emptyNote = new HubEl('', { hubEmpty: 'cuadro' });
+    emptyNote.hidden = true;
+    const hub = new HubEl('hub-cuadro', {
+      hub: 'cuadro', hubTitle: 'Cuadros de instrumentos', hubMeta: '51 marcas',
+      hubLead: 'Elige tu marca.', hubPlaceholder: 'Referencia, código o modelo'
+    });
+    hub.hidden = true;
+    hub.querySelector = sel => sel === '[data-hub-brand-filter]' ? filterInput : sel === '[data-hub-expand]' ? expandBtn : sel === '[data-hub-empty]' ? emptyNote : null;
+    hub.querySelectorAll = sel => sel === '[data-brand-item]' ? [bmwItem, skodaItem] : [];
+    const scripts = [];
+    const docEvents = {};
+    const address = { pathname: '/servicios/', search: '?pieza=cuadro', hash: '#resultados', hostname: 'tests.example' };
+    const go = url => {
+      const next = new URL(url, 'https://tests.example' + address.pathname);
+      Object.assign(address, { pathname: next.pathname, search: next.search, hash: next.hash });
+    };
+    const ctx = {
+      window: { addEventListener() {}, scrollTo() {} },
+      document: {
+        title: 'Servicios | MENIGAR',
+        getElementById: id => page.get(id) || null,
+        querySelector: sel => sel === '.s-help' ? new HubEl() : null,
+        querySelectorAll: sel => sel === '.s-hub[data-hub]' ? [hub] : [],
+        addEventListener: (t, cb) => { (docEvents[t] ||= []).push(cb); },
+        createElement: () => ({}),
+        head: { appendChild: s => scripts.push(s) }
+      },
+      location: address,
+      history: { replaceState: (_s, _t, u) => go(u), pushState: (_s, _t, u) => go(u) },
+      matchMedia: () => ({ matches: false }),
+      console, Intl, URLSearchParams, Map, Set, Date,
+      Option: function Option(label, value, _d, selected) { Object.assign(this, { label, value, selected }); }
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
+    // Step 1: Instant 0ms Specialty Hub without downloading catalogo-v2.js!
+    assert.equal(scripts.length, 0, 'Entrar al hub de Cuadros no bloquea ni descarga el catálogo todavía.');
+    assert.equal(hub.hidden, false);
+    assert.equal(page.get('catalog-showcase').hidden, true);
+    assert.equal(page.get('catalog-model-step').hidden, true);
+    assert.equal(page.get('catalogo').hidden, true);
+    assert.equal(page.get('resultados').hidden, true);
+    assert.equal(page.get('catalog-search-box').hidden, false);
+    assert.equal(page.get('catalog-heading').textContent, 'Cuadros de instrumentos');
+    // Live filter reveals extra hidden brand immediately!
+    filterInput.value = 'skod';
+    filterInput.emit('input');
+    assert.equal(bmwItem.hidden, true);
+    assert.equal(skodaItem.hidden, false, 'Filtrar encuentra marcas ocultas tras el botón Ver todas.');
+    assert.equal(moreWrap.hidden, true);
+    filterInput.value = '';
+    filterInput.emit('input');
+    assert.equal(bmwItem.hidden, false);
+    assert.equal(skodaItem.hidden, true);
+    // Expand toggle reveals all brands!
+    expandBtn.emit('click');
+    assert.equal(skodaItem.hidden, false);
+    assert.equal(expandBtn.getAttribute('aria-expanded'), 'true');
+    // Step 2: Click BMW logo -> shows ONLY Model Picker (ZERO service cards, ZERO generic search, ZERO Brand/Piece dropdowns)!
+    const bmwCard = { dataset: { hubBrand: 'BMW', hubComponent: 'cuadro' } };
+    for (const cb of docEvents.click || []) cb({ preventDefault() {}, target: { closest: sel => sel === 'a[data-hub-brand]' ? bmwCard : null } });
+    assert.equal(scripts.length, 1);
+    vm.runInContext(fs.readFileSync(path.join(root, 'data/catalogo-v2.js'), 'utf8'), ctx, { filename: 'data/catalogo-v2.js' });
+    scripts[0].onload();
+    for (let i = 0; i < 5; i += 1) await new Promise(r => setImmediate(r));
+    assert.equal(hub.hidden, true);
+    assert.equal(page.get('catalog-model-step').hidden, false, 'Paso 2 abre el selector exclusivo de modelo de BMW.');
+    assert.equal(page.get('catalogo').hidden, true, 'Paso 2 oculta los desplegables de marca/pieza.');
+    assert.equal(page.get('resultados').hidden, true, 'Paso 2 NO vuelca tarjetas de servicios antes de elegir modelo.');
+    assert.equal(page.get('catalog-search-box').hidden, true, 'Paso 2 oculta el buscador genérico para que solo se busque modelo.');
+    assert.match(page.get('catalog-model-step').innerHTML, /data-model-step-pick="Serie 3"/);
+    assert.match(page.get('catalog-model-step').innerHTML, /data-model-step-filter/);
+    // Step 3: Pick model "Serie 3" -> NOW shows ONLY BMW Serie 3 Cuadro cards (with no dropdowns, no redundant chips)!
+    const serie3Btn = { dataset: { modelStepPick: 'Serie 3' } };
+    for (const cb of docEvents.click || []) cb({ preventDefault() {}, target: { closest: sel => sel === '[data-model-step-pick]' ? serie3Btn : null } });
+    assert.equal(page.get('catalog-model-step').hidden, true);
+    assert.equal(page.get('catalogo').hidden, false);
+    assert.equal(page.get('catalogo').classes.has('is-guided-results'), true, 'Paso 3 oculta filtros y chips redundantes.');
+    assert.equal(page.get('resultados').hidden, false);
+    assert.equal(page.get('catalog-search-box').hidden, true);
+    assert.equal(page.get('active-filters').innerHTML, '');
+    assert.equal(page.get('catalog-related-brand').hidden, true, 'No mezcla servicios generales de otros modelos cuando hay ficha exacta.');
+    assert.match(page.get('catalog-results').innerHTML, /Serie 3/);
+    assert.equal(new URLSearchParams(address.search).get('pieza'), 'cuadro');
+    assert.equal(new URLSearchParams(address.search).get('marca'), 'BMW');
+    assert.equal(new URLSearchParams(address.search).get('modelo'), 'Serie 3');
+    // Back to brand models returns cleanly to Step 2 (still preserving pieza=cuadro & marca=BMW)!
+    const backBrand = { dataset: { backToBrand: 'BMW' } };
+    for (const cb of docEvents.click || []) cb({ preventDefault() {}, target: { closest: sel => sel === '[data-back-to-brand]' ? backBrand : null } });
+    assert.equal(page.get('catalog-model-step').hidden, false);
+    assert.equal(page.get('resultados').hidden, true);
+    assert.equal(new URLSearchParams(address.search).get('pieza'), 'cuadro');
+    assert.equal(new URLSearchParams(address.search).get('marca'), 'BMW');
+    assert.equal(new URLSearchParams(address.search).has('modelo'), false);
+  });
+
+  test('El hub de ABS separa Coches y Motos por pestañas y permite búsqueda cruzada entre ambos.', () => {
+    class SegEl {
+      constructor(id = '', dataset = {}, classes = []) {
+        this.id = id; this.dataset = { ...dataset }; this.hidden = false; this.value = '';
+        this.textContent = ''; this.innerHTML = ''; this.attrs = {}; this.events = {};
+        this.classes = new Set(classes);
+        this.classList = {
+          add: c => this.classes.add(c),
+          remove: c => this.classes.delete(c),
+          toggle: (c, f) => { if (f === undefined ? !this.classes.has(c) : f) this.classes.add(c); else this.classes.delete(c); },
+          contains: c => this.classes.has(c),
+        };
+      }
+      setAttribute(k, v) { this.attrs[k] = String(v); }
+      getAttribute(k) { return this.attrs[k] ?? null; }
+      removeAttribute(k) { delete this.attrs[k]; }
+      addEventListener(t, cb) { (this.events[t] ||= []).push(cb); }
+      emit(t, ev = {}) { for (const cb of this.events[t] || []) cb(ev); }
+      querySelector() { return null; }
+      querySelectorAll() { return []; }
+    }
+    const carTop = new SegEl('', { brandVehicle: 'coche', brandSearch: 'bmw' });
+    const carExtra = new SegEl('', { brandVehicle: 'coche', brandSearch: 'volvo' }, ['s-brand-extra']);
+    carExtra.hidden = true;
+    const motoItem = new SegEl('', { brandVehicle: 'moto', brandSearch: 'ducati' }, ['s-brand-moto']);
+    motoItem.hidden = true;
+    const tabCoche = new SegEl('', { hubSegment: 'coche' }, ['is-active']);
+    tabCoche.setAttribute('aria-selected', 'true');
+    const tabMoto = new SegEl('', { hubSegment: 'moto' });
+    tabMoto.setAttribute('aria-selected', 'false');
+    const filterInput = new SegEl('hub-filter-abs', { hubBrandFilter: 'abs' });
+    const moreWrap = new SegEl();
+    const expandBtn = new SegEl('', { hubExpand: 'abs', totalBrands: '43', expandLabel: 'Ver todas las marcas de coche (43)' });
+    expandBtn.setAttribute('aria-expanded', 'false');
+    expandBtn.parentElement = moreWrap;
+    const emptyNote = new SegEl('', { hubEmpty: 'abs' });
+    emptyNote.hidden = true;
+    const hub = new SegEl('hub-abs', { hub: 'abs', hubTitle: 'ABS y ESP', hubMeta: '58 marcas', hubLead: 'Elige marca.', hubPlaceholder: 'Código' });
+    hub.hidden = true;
+    hub.querySelector = sel => {
+      if (sel === '[data-hub-brand-filter]') return filterInput;
+      if (sel === '[data-hub-expand]') return expandBtn;
+      if (sel === '[data-hub-empty]') return emptyNote;
+      if (sel === '[data-hub-segment][aria-selected="true"]') return tabCoche.getAttribute('aria-selected') === 'true' ? tabCoche : tabMoto;
+      return null;
+    };
+    hub.querySelectorAll = sel => sel === '[data-brand-item]' ? [carTop, carExtra, motoItem] : sel === '[data-hub-segment]' ? [tabCoche, tabMoto] : [];
+    const form = new SegEl('catalog-filter-form', { catalogSrc: '/data/catalogo-v2.js' });
+    const ctx = {
+      window: { addEventListener() {}, scrollTo() {} },
+      document: {
+        title: 'Servicios | MENIGAR',
+        getElementById: id => id === 'catalog-filter-form' ? form : null,
+        querySelector: () => null,
+        querySelectorAll: sel => sel === '.s-hub[data-hub]' ? [hub] : [],
+        addEventListener() {},
+        createElement: () => ({}),
+        head: { appendChild() {} },
+      },
+      location: { pathname: '/servicios/', search: '?pieza=abs', hash: '', hostname: 'tests.example' },
+      history: { replaceState() {}, pushState() {} },
+      matchMedia: () => ({ matches: false }),
+      console, Intl, URLSearchParams, Map, Set, Date,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
+    // Switching to Motos hides cars & expand button and reveals Ducati.
+    tabMoto.emit('click');
+    assert.equal(tabMoto.getAttribute('aria-selected'), 'true');
+    assert.equal(carTop.hidden, true);
+    assert.equal(motoItem.hidden, false);
+    assert.equal(moreWrap.hidden, true, 'En Motos (15 marcas) no se muestra el botón de expandir coches.');
+    // Switching back to Coches restores top cars & expand button and hides Motos.
+    tabCoche.emit('click');
+    assert.equal(carTop.hidden, false);
+    assert.equal(carExtra.hidden, true);
+    assert.equal(motoItem.hidden, true);
+    assert.equal(moreWrap.hidden, false);
+    // Searching "ducati" while on Coches still finds Ducati immediately!
+    filterInput.value = 'ducati';
+    filterInput.emit('input');
+    assert.equal(motoItem.hidden, false, 'La búsqueda de marca encuentra motos aunque esté activa la pestaña Coches.');
+    assert.equal(carTop.hidden, true);
+    assert.equal(moreWrap.hidden, true);
+  });
+
+  test('El filtro de referencias en tablas largas de fichas filtra códigos ignorando guiones y conserva la cabecera.', () => {
+    class MiniNode {
+      constructor(tag = 'div', text = '') {
+        this.tag = tag; this.textContent = text; this.hidden = false; this.value = '';
+        this.className = ''; this.id = ''; this.type = ''; this.placeholder = ''; this.autocomplete = '';
+        this.attrs = {}; this.children = []; this.events = {}; this.beforeNodes = [];
+      }
+      setAttribute(k, v) { this.attrs[k] = String(v); }
+      getAttribute(k) { return this.attrs[k] ?? null; }
+      addEventListener(t, cb) { (this.events[t] ||= []).push(cb); }
+      emit(t) { for (const cb of this.events[t] || []) cb(); }
+      append(...nodes) { this.children.push(...nodes); }
+      before(node) { this.beforeNodes.push(node); }
+      querySelector(sel) {
+        if (sel === 'th') return this.isHeader ? {} : null;
+        if (sel === '.repair-table-scroll') return this.scrollWrap || null;
+        if (sel === 'table') return this.table || null;
+        return null;
+      }
+      querySelectorAll(sel) { return sel === 'tr' ? (this.rows || []) : []; }
+    }
+    const headerRow = new MiniNode('tr', 'Referencia OEM Modelo');
+    headerRow.isHeader = true;
+    const dataRows = [
+      new MiniNode('tr', '1K0-907-379-AD Golf VI'),
+      new MiniNode('tr', '1K0-614-517-BD Audi A3'),
+      new MiniNode('tr', '5Q0-614-517-CG Seat León'),
+      new MiniNode('tr', '8E0-614-517-A Audi A4'),
+      new MiniNode('tr', '3C0-614-109-P Passat'),
+      new MiniNode('tr', '0265-231-537 BMW Serie 3'),
+    ];
+    const table = new MiniNode('table');
+    table.rows = [headerRow, ...dataRows];
+    const scrollWrap = new MiniNode('div');
+    scrollWrap.table = table;
+    const details = new MiniNode('details');
+    details.scrollWrap = scrollWrap;
+    const ctx = {
+      window: { addEventListener() {} },
+      document: {
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: sel => sel === '.repair-table-details' ? [details] : [],
+        addEventListener() {},
+        createElement: tag => new MiniNode(tag),
+      },
+      location: { pathname: '/reparacion-abs/bmw/serie-3/', search: '', hash: '', hostname: 'tests.example' },
+      history: { replaceState() {}, pushState() {} },
+      matchMedia: () => ({ matches: false }),
+      console, Intl, URLSearchParams, Map, Set, Date,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
+    assert.equal(scrollWrap.beforeNodes.length, 1, 'Inyecta el buscador de referencia justo encima de la tabla.');
+    const [, input, status] = scrollWrap.beforeNodes[0].children;
+    input.value = '1K0907379';
+    input.emit('input');
+    assert.equal(headerRow.hidden, false, 'La cabecera de la tabla nunca se oculta.');
+    assert.equal(dataRows[0].hidden, false, 'Encuentra 1K0-907-379-AD escribiendo 1K0907379 sin guiones.');
+    assert.equal(dataRows[1].hidden, true);
+    assert.equal(status.textContent, '1 de 6 coincidencia');
+    input.value = 'ZZZZ9999';
+    input.emit('input');
+    assert.match(status.textContent, /Sin coincidencias/);
+    input.value = '';
+    input.emit('input');
+    assert.ok(dataRows.every(r => !r.hidden), 'Borrar el filtro vuelve a mostrar todas las filas.');
   });
 
   console.log('\n' + passed + ' pruebas de búsqueda y recorrido superadas · ' + catalog.length + ' fichas reales.');

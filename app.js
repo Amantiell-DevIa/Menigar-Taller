@@ -67,7 +67,7 @@
     });
     return [...labels.values()];
   };
-  const modelsFor = brand => {
+  const modelsFor = (brand, component = '') => {
     const labels = new Map();
     const records = all.filter(record => !brand || normalize(record.brand) === normalize(brand));
     // Keep the combined heading as evidence and as an existing URL value, while
@@ -75,11 +75,26 @@
     const combinedHeadings = new Set(records.flatMap(record => modelGroupsFor(record).filter(group => new Set((group.modelAliases || []).map(normalize)).size > 1).map(group => normalize(group.model))));
     records.forEach(record => {
       documentedModels(record).filter(model => !combinedHeadings.has(normalize(model))).forEach(model => {
-        if (!labels.has(normalize(model))) labels.set(normalize(model), model);
+        const key = normalize(model);
+        if (!labels.has(key)) labels.set(key, model);
       });
     });
-    return [...labels.values()].sort(collator.compare);
+    if (!component) return [...labels.values()].sort(collator.compare);
+    const allowed = new Set();
+    records.filter(record => record.componentKey === component).forEach(record => {
+      documentedModels(record).filter(model => !combinedHeadings.has(normalize(model))).forEach(model => allowed.add(normalize(model)));
+    });
+    return [...allowed].map(key => labels.get(key)).filter(Boolean).sort(collator.compare);
   };
+  const brandsForComponent = component => component
+    ? unique(all.filter(record => record.componentKey === component).map(record => record.brand).filter(value => !genericBrand(value)))
+    : brands;
+  const brandLogoUrl = value => {
+    const matched = findBrand(value);
+    if (!matched) return '';
+    return '/assets/logos/' + normalize(matched).replace(/\s+/g, '-') + '.webp';
+  };
+  const proseTitle = text => String(text || '').split(' ').map(word => word && word === word.toUpperCase() ? word : word.toLowerCase()).join(' ');
   const literalPhrase = (text, phrase) => (' ' + normalize(text) + ' ').includes(' ' + normalize(phrase) + ' ');
   const titleModelCache = new Map();
   const titleModelsFor = record => {
@@ -253,17 +268,343 @@
     getById: uid => recordsById.get(uid)
   };
 
+  // Specialty hubs live as lightweight static HTML inside /servicios/, so opening Cuadros, ABS or
+  // any main specialty renders immediately (0 ms) with its video, recurring services and brand logos
+  // without dumping hundreds of cards or waiting for the 3.45 MB catalogue to arrive.
+  function createHubController() {
+    const hubs = [...document.querySelectorAll('.s-hub[data-hub]')];
+    const hubByKey = new Map(hubs.map(node => [node.dataset.hub, node]));
+    const breadcrumbs = document.getElementById('catalog-breadcrumbs');
+    const eyebrow = document.getElementById('catalog-eyebrow');
+    const heading = document.getElementById('catalog-heading');
+    const lead = document.getElementById('catalog-lead');
+    const searchBox = document.getElementById('catalog-search-box');
+    const queryInput = document.getElementById('catalog-query');
+    const introLinks = document.getElementById('catalog-intro-links');
+    const modelStep = document.getElementById('catalog-model-step');
+    const defaultTitle = typeof document.title === 'string' ? document.title : '';
+    const defaults = {
+      breadcrumbs: breadcrumbs ? breadcrumbs.innerHTML : '',
+      eyebrow: eyebrow ? eyebrow.innerHTML : '',
+      heading: heading ? heading.textContent : '',
+      lead: lead ? lead.textContent : '',
+      placeholder: queryInput ? (queryInput.placeholder || '') : '',
+      links: introLinks ? introLinks.innerHTML : ''
+    };
+
+    const pauseVideos = exceptKey => {
+      hubs.forEach(hub => {
+        if (hub.dataset.hub === exceptKey) return;
+        hub.querySelectorAll('video').forEach(video => { try { video.pause(); } catch (_) {} });
+      });
+    };
+
+    const headingWithLogo = (text, brandName) => {
+      if (!heading) return;
+      const logo = brandName ? brandLogoUrl(brandName) : '';
+      if (logo && typeof heading.innerHTML === 'string') {
+        heading.innerHTML =
+          '<span class="s-heading-brand"><span class="s-heading-logo"><img src="' + escape(logo) + '" alt="" width="40" height="40" decoding="async"></span>' +
+          '<span>' + escape(text) + '</span></span>';
+      } else {
+        heading.textContent = text;
+      }
+    };
+
+    const syncIntro = (state = {}, opts = {}) => {
+      const hub = state.component ? hubByKey.get(state.component) : null;
+      const key = hub ? hub.dataset.hub : '';
+      const hubTitle = hub ? (hub.dataset.hubTitle || '') : '';
+      const hubMeta = hub ? (hub.dataset.hubMeta || '') : '';
+      const hubLead = hub ? (hub.dataset.hubLead || '') : '';
+      const hubPlaceholder = hub ? (hub.dataset.hubPlaceholder || '') : '';
+      const consultHref = escape(consultUrl(state));
+      if (!hub) {
+        if (breadcrumbs) breadcrumbs.innerHTML = defaults.breadcrumbs;
+        if (eyebrow) eyebrow.innerHTML = defaults.eyebrow;
+        if (heading) heading.textContent = defaults.heading;
+        if (lead) lead.textContent = defaults.lead;
+        if (searchBox) searchBox.hidden = false;
+        if (queryInput) queryInput.placeholder = defaults.placeholder;
+        if (introLinks) introLinks.innerHTML = defaults.links;
+        if (defaultTitle) document.title = defaultTitle;
+        return;
+      }
+      const inHub = !state.brand && !state.model && !state.q;
+      const inModelStep = Boolean(opts.inModelStep);
+      const hasModelsStep = Boolean(opts.hasModelsStep);
+      const guidedClean = !state.q && (inModelStep || Boolean(state.brand));
+
+      if (breadcrumbs) {
+        let crumb =
+          '<a href="/">Inicio</a><span aria-hidden="true">/</span>' +
+          '<a href="/servicios/" data-show-showcase>Servicios</a><span aria-hidden="true">/</span>';
+        if (inHub) {
+          crumb += '<span>' + escape(hubTitle) + '</span>';
+        } else {
+          crumb += '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">' + escape(hubTitle) + '</a>';
+          if (state.brand) {
+            crumb += '<span aria-hidden="true">/</span>';
+            crumb += state.model && hasModelsStep
+              ? '<a href="/servicios/?' + escape(newSearchParams({ component: key, brand: state.brand }).toString()) + '" data-back-to-brand="' + escape(state.brand) + '">' + escape(state.brand) + '</a>'
+              : '<span>' + escape(state.brand) + '</span>';
+          }
+          if (state.model) {
+            crumb += '<span aria-hidden="true">/</span><span>' + escape(state.model) + '</span>';
+          }
+        }
+        breadcrumbs.innerHTML = crumb;
+      }
+      if (eyebrow) {
+        eyebrow.innerHTML = inHub
+          ? 'Especialidad · <strong>' + escape(hubMeta) + '</strong>'
+          : 'Especialidad · ' + escape(hubTitle);
+      }
+      if (heading) {
+        if (inHub) heading.textContent = hubTitle;
+        else if (state.brand && state.model) headingWithLogo(state.brand + ' ' + state.model, state.brand);
+        else if (state.brand) headingWithLogo(state.brand, state.brand);
+        else heading.textContent = hubTitle;
+      }
+      if (lead) {
+        const hubProse = proseTitle(hubTitle);
+        if (inHub) lead.textContent = hubLead;
+        else if (inModelStep) lead.textContent = 'Elige el modelo de tu ' + state.brand + ' para ver solo los servicios de tu coche.';
+        else if (state.brand && state.model) lead.textContent = 'Servicios de ' + hubProse + ' para ' + state.brand + ' ' + state.model + '.';
+        else if (state.brand) lead.textContent = 'Servicios de ' + hubProse + ' disponibles para ' + state.brand + '.';
+        else lead.textContent = hubLead;
+      }
+      // Inside Step 2 (only model choice allowed) and Step 3 (exact vehicle results), hide the generic
+      // catalog search bar so there are no competing inputs or off-vehicle searches.
+      if (searchBox) searchBox.hidden = guidedClean;
+      if (queryInput) {
+        queryInput.placeholder = state.brand
+          ? 'Referencia o modelo de ' + state.brand
+          : hubPlaceholder;
+      }
+      if (introLinks) {
+        if (inHub) {
+          introLinks.innerHTML =
+            '<a href="/servicios/" data-show-showcase>← Todas las especialidades</a>' +
+            '<a href="' + consultHref + '" data-context-consult>¿No ves tu marca o modelo? Consultar con una foto</a>';
+        } else if (state.model && hasModelsStep && !state.q) {
+          introLinks.innerHTML =
+            '<a href="/servicios/?' + escape(newSearchParams({ component: key, brand: state.brand }).toString()) + '" data-back-to-brand="' + escape(state.brand) + '">← Elegir otro modelo de ' + escape(state.brand) + '</a>' +
+            '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">Cambiar marca</a>' +
+            '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>';
+        } else {
+          introLinks.innerHTML =
+            '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">← Elegir otra marca</a>' +
+            '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>' +
+            '<a href="' + consultHref + '" data-context-consult>¿No ves tu modelo? Consultar con una foto</a>';
+        }
+      }
+      if (defaultTitle) {
+        const pageLabel = state.brand && state.model
+          ? hubTitle + ' ' + state.brand + ' ' + state.model
+          : state.brand
+            ? hubTitle + ' ' + state.brand
+            : hubTitle;
+        document.title = pageLabel + ' | MENIGAR';
+      }
+    };
+
+    const showHub = key => {
+      const hub = hubByKey.get(key);
+      if (!hub) return false;
+      pauseVideos(key);
+      hubs.forEach(node => { node.hidden = node.dataset.hub !== key; });
+      const showcase = document.getElementById('catalog-showcase');
+      const catalogo = document.getElementById('catalogo');
+      const area = document.getElementById('resultados');
+      const helpBand = document.querySelector('.s-help');
+      const compSelect = document.getElementById('catalog-component');
+      if (showcase) showcase.hidden = true;
+      if (modelStep) modelStep.hidden = true;
+      if (catalogo) {
+        catalogo.hidden = true;
+        catalogo.classList?.toggle('is-filtering', false);
+        catalogo.classList?.toggle('is-specialty-locked', false);
+        catalogo.classList?.toggle('is-guided-results', false);
+      }
+      if (area) area.hidden = true;
+      if (helpBand) helpBand.hidden = false;
+      if (compSelect) compSelect.value = key;
+      const hubState = { q: '', brand: '', model: '', component: key, page: 1 };
+      syncIntro(hubState);
+      document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(hubState); });
+      return true;
+    };
+
+    const hideAll = () => {
+      pauseVideos('');
+      hubs.forEach(node => { node.hidden = true; });
+      if (modelStep) modelStep.hidden = true;
+      const catalogo = document.getElementById('catalogo');
+      if (catalogo) catalogo.hidden = false;
+    };
+
+    const showModelStep = (state, models) => {
+      const hub = hubByKey.get(state.component);
+      if (!hub || !modelStep) return false;
+      pauseVideos('');
+      hubs.forEach(node => { node.hidden = true; });
+      const showcase = document.getElementById('catalog-showcase');
+      const catalogo = document.getElementById('catalogo');
+      const area = document.getElementById('resultados');
+      const helpBand = document.querySelector('.s-help');
+      if (showcase) showcase.hidden = true;
+      if (catalogo) {
+        catalogo.hidden = true;
+        catalogo.classList?.toggle('is-filtering', false);
+        catalogo.classList?.toggle('is-specialty-locked', false);
+        catalogo.classList?.toggle('is-guided-results', false);
+      }
+      if (area) area.hidden = true;
+      if (helpBand) helpBand.hidden = false;
+
+      const hubTitle = hub.dataset.hubTitle || '';
+      const hubProse = proseTitle(hubTitle);
+      const baseConsult = consultUrl({ brand: state.brand, component: state.component });
+      const filterHtml = models.length > 6
+        ? '<div class="s-model-tools">' +
+            '<label class="p-visually-hidden" for="model-step-filter">Filtrar modelo de ' + escape(state.brand) + '</label>' +
+            '<svg class="s-model-filter-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>' +
+            '<input type="search" id="model-step-filter" class="s-model-filter" data-model-step-filter placeholder="Filtrar modelo de ' + escape(state.brand) + '…" autocomplete="off">' +
+          '</div>'
+        : '';
+      const cardsHtml = models.map(name =>
+        '<li data-model-item data-model-search="' + escape(normalize(name)) + '">' +
+          '<button type="button" class="s-model-card" data-model-step-pick="' + escape(name) + '">' +
+            '<span class="s-model-card-name">' + escape(name) + '</span>' +
+            '<span class="s-model-card-go" aria-hidden="true">→</span>' +
+          '</button>' +
+        '</li>'
+      ).join('');
+      modelStep.innerHTML =
+        '<div class="container">' +
+          '<div class="s-models-head">' +
+            '<div class="s-head">' +
+              '<p class="eyebrow">Paso 2 · Elige tu modelo</p>' +
+              '<h2 id="model-step-title">¿Qué modelo de ' + escape(state.brand) + ' tienes?</h2>' +
+              '<p>' + models.length + ' modelos en ' + escape(hubProse) + '. Solo te mostraremos los servicios de ese modelo.</p>' +
+            '</div>' +
+            filterHtml +
+          '</div>' +
+          '<ul class="s-models-grid">' + cardsHtml + '</ul>' +
+          '<p class="s-models-empty" data-model-step-empty hidden>No encontramos ese modelo de ' + escape(state.brand) + ' en ' + escape(hubProse) + '. ' +
+            '<a href="' + escape(baseConsult) + '" data-model-empty-consult>Consúltanos con una foto →</a></p>' +
+        '</div>';
+      modelStep.hidden = false;
+
+      const filterInput = modelStep.querySelector('[data-model-step-filter]');
+      if (filterInput) {
+        filterInput.addEventListener('input', () => {
+          const raw = filterInput.value.trim();
+          const term = normalize(raw);
+          const items = [...modelStep.querySelectorAll('[data-model-item]')];
+          let visible = 0;
+          items.forEach(item => {
+            const match = !term || (item.dataset.modelSearch || '').includes(term);
+            item.hidden = !match;
+            if (match) visible += 1;
+          });
+          const emptyEl = modelStep.querySelector('[data-model-step-empty]');
+          if (emptyEl) emptyEl.hidden = visible > 0;
+          const emptyLink = modelStep.querySelector('[data-model-empty-consult]');
+          if (emptyLink) emptyLink.href = consultUrl({ brand: state.brand, model: raw, component: state.component });
+        });
+      }
+
+      syncIntro(state, { inModelStep: true, hasModelsStep: true });
+      document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(state); });
+      return true;
+    };
+
+    const applyBrandFilter = (hub, term) => {
+      const items = [...hub.querySelectorAll('[data-brand-item]')];
+      const expandBtn = hub.querySelector('[data-hub-expand]');
+      const moreWrap = expandBtn ? expandBtn.parentElement : null;
+      const emptyNote = hub.querySelector('[data-hub-empty]');
+      const expanded = expandBtn?.getAttribute('aria-expanded') === 'true';
+      const activeTab = hub.querySelector('[data-hub-segment][aria-selected="true"]');
+      const activeSegment = activeTab ? activeTab.dataset.hubSegment : '';
+      let visible = 0;
+      let segmentHasExtra = false;
+      items.forEach(item => {
+        if (term) {
+          // Cross-segment search: typing "ducati" or "motorrad" on the Coches tab still finds it immediately.
+          const match = (item.dataset.brandSearch || '').includes(term);
+          item.hidden = !match;
+          if (match) visible += 1;
+        } else {
+          const itemSegment = item.dataset.brandVehicle || '';
+          if (activeSegment && itemSegment && itemSegment !== activeSegment) {
+            item.hidden = true;
+            return;
+          }
+          const isExtra = item.classList ? item.classList.contains('s-brand-extra') : false;
+          if (isExtra) segmentHasExtra = true;
+          item.hidden = isExtra && !expanded;
+          if (!item.hidden) visible += 1;
+        }
+      });
+      if (moreWrap) moreWrap.hidden = Boolean(term) || !segmentHasExtra;
+      if (emptyNote) emptyNote.hidden = visible > 0;
+    };
+
+    // Wire live brand filtering, vehicle segment tabs (e.g. ABS Coches | Motos), and "Ver todas las marcas" once.
+    hubs.forEach(hub => {
+      const filterInput = hub.querySelector('[data-hub-brand-filter]');
+      if (filterInput) {
+        filterInput.addEventListener('input', () => applyBrandFilter(hub, normalize(filterInput.value)));
+      }
+      const expandBtn = hub.querySelector('[data-hub-expand]');
+      if (expandBtn) {
+        expandBtn.addEventListener('click', () => {
+          const nextExpanded = expandBtn.getAttribute('aria-expanded') !== 'true';
+          expandBtn.setAttribute('aria-expanded', String(nextExpanded));
+          const defaultLabel = expandBtn.dataset.expandLabel || ('Ver todas las marcas (' + (expandBtn.dataset.totalBrands || '') + ')');
+          expandBtn.textContent = nextExpanded ? 'Mostrar menos marcas' : defaultLabel;
+          applyBrandFilter(hub, '');
+        });
+      }
+      const segmentTabs = [...hub.querySelectorAll('[data-hub-segment]')];
+      if (segmentTabs.length) {
+        segmentTabs.forEach(tab => {
+          tab.addEventListener('click', () => {
+            segmentTabs.forEach(other => {
+              const selected = other === tab;
+              other.setAttribute('aria-selected', String(selected));
+              other.classList?.toggle('is-active', selected);
+            });
+            if (filterInput && filterInput.value) filterInput.value = '';
+            if (expandBtn) {
+              expandBtn.setAttribute('aria-expanded', 'false');
+              expandBtn.textContent = expandBtn.dataset.expandLabel || ('Ver todas las marcas (' + (expandBtn.dataset.totalBrands || '') + ')');
+            }
+            applyBrandFilter(hub, '');
+          });
+        });
+      }
+    });
+
+    return { has: key => hubByKey.has(key), get: key => hubByKey.get(key), hasModelStep: Boolean(modelStep), showHub, showModelStep, hideAll, syncIntro };
+  }
+
   // The services page opens with its specialties and featured services, which need no data. The
-  // catalogue (3.45 MB) loads when the visitor arrives with a search, uses the search or the selector,
-  // or scrolls near it; whatever was chosen in the meantime is kept.
+  // catalogue (3.45 MB) loads when the visitor arrives with a search, chooses a brand, uses the
+  // search or the selector, or scrolls near it; whatever was chosen in the meantime is kept.
   function setupCatalogue() {
     const form = document.getElementById('catalog-filter-form');
     if (!form) return;
+    const hubCtrl = createHubController();
     const source = form.dataset?.catalogSrc;
-    if (all.length || !source) { startCatalogue(form); return; }
+    if (all.length || !source) { startCatalogue(form, hubCtrl); return; }
     const fields = ['catalog-query', 'catalog-brand', 'catalog-model', 'catalog-component'].map(id => document.getElementById(id)).filter(Boolean);
     let loading = null;
     let pending = null;
+    let pendingScroll = false;
     const intended = () => {
       const params = new URLSearchParams();
       [['q', 'catalog-query'], ['marca', 'catalog-brand'], ['modelo', 'catalog-model'], ['pieza', 'catalog-component']].forEach(([key, id]) => {
@@ -271,6 +612,10 @@
         if (value) params.set(key, value);
       });
       return params;
+    };
+    const isHubOnly = params => {
+      const key = (params.get('pieza') || '').trim();
+      return Boolean(key && hubCtrl.has(key) && !params.get('q') && !params.get('marca') && !params.get('modelo') && !params.get('pagina'));
     };
     const load = () => loading ||= new Promise((resolve, reject) => {
       const script = document.createElement('script');
@@ -280,21 +625,23 @@
       document.head.appendChild(script);
     }).then(() => {
       useCatalogue();
-      if (pending) history.replaceState(null, '', location.pathname + (pending.toString() ? '?' + pending : '') + '#resultados');
+      if (pending) history.replaceState(null, '', location.pathname + (pending.toString() ? '?' + pending : '') + (pendingScroll ? '#resultados' : ''));
       // Typing fires no change event, so words typed while the catalogue arrives are not in
       // `pending`, and startCatalogue fills the box from the address. Keep what the visitor wrote.
       const query = document.getElementById('catalog-query');
       const typed = query ? query.value : '';
-      startCatalogue(form);
+      startCatalogue(form, hubCtrl);
       if (query && typed && query.value !== typed) query.value = typed;
     }).catch(() => {
+      hubCtrl.hideAll();
       const count = document.getElementById('results-count');
       const area = document.getElementById('resultados');
       if (area) area.hidden = false;
       if (count) count.textContent = 'No se ha podido cargar el catálogo. Vuelve a intentarlo o consúltanos directamente.';
     });
     // While the catalogue arrives, the visitor already sees where the results will be.
-    const showLoading = () => {
+    const showLoading = (scroll = true) => {
+      hubCtrl.hideAll();
       const area = document.getElementById('resultados');
       const showcase = document.getElementById('catalog-showcase');
       if (!area) return;
@@ -302,38 +649,116 @@
       area.hidden = false;
       if (showcase) showcase.hidden = true;
       document.getElementById('results-count').textContent = 'Cargando catálogo…';
-      area.scrollIntoView({block:'start', behavior:'instant'});
+      if (scroll) area.scrollIntoView({block:'start', behavior:'instant'});
+    };
+    const showShowcasePreload = () => {
+      hubCtrl.hideAll();
+      const showcase = document.getElementById('catalog-showcase');
+      const area = document.getElementById('resultados');
+      const compSelect = document.getElementById('catalog-component');
+      if (showcase) showcase.hidden = false;
+      if (area) area.hidden = true;
+      if (compSelect) compSelect.value = '';
+      document.getElementById('catalogo')?.classList?.toggle('is-filtering', false);
+      document.getElementById('catalogo')?.classList?.toggle('is-specialty-locked', false);
+      hubCtrl.syncIntro({});
     };
     const params = new URLSearchParams(location.search);
-    if (['q', 'marca', 'modelo', 'pieza', 'pagina'].some(key => params.get(key))) { showLoading(); load(); return; }
-    // A specialty opens its results in place, without reloading the page.
+    if (isHubOnly(params)) {
+      hubCtrl.showHub(params.get('pieza'));
+      window.scrollTo?.({ top: 0, behavior: 'instant' });
+    } else if (['q', 'marca', 'modelo', 'pieza', 'pagina'].some(key => params.get(key))) {
+      showLoading();
+      load();
+      return;
+    }
+    // Pre-catalogue clicks: specialty hubs open in 0 ms; brand logos inside a hub trigger loading.
     document.addEventListener('click', event => {
+      if (all.length) return;
+      const hubBrand = event.target.closest('a[data-hub-brand]');
+      if (hubBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        const qInput = document.getElementById('catalog-query');
+        if (qInput) qInput.value = '';
+        const nextParams = new URLSearchParams();
+        if (hubBrand.dataset.hubComponent) nextParams.set('pieza', hubBrand.dataset.hubComponent);
+        if (hubBrand.dataset.hubBrand) nextParams.set('marca', hubBrand.dataset.hubBrand);
+        history.pushState(null, '', location.pathname + '?' + nextParams.toString());
+        pending = null;
+        pendingScroll = false;
+        showLoading(false);
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        load();
+        return;
+      }
+      const back = event.target.closest('[data-show-showcase]');
+      if (back && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        history.pushState(null, '', '/servicios/');
+        pending = null;
+        showShowcasePreload();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const backHub = event.target.closest('[data-back-to-hub]');
+      if (backHub && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        const key = backHub.dataset.backToHub;
+        if (hubCtrl.has(key)) {
+          event.preventDefault();
+          history.pushState(null, '', '/servicios/?pieza=' + encodeURIComponent(key));
+          pending = null;
+          hubCtrl.showHub(key);
+          window.scrollTo?.({ top: 0, behavior: 'instant' });
+          return;
+        }
+      }
       const link = event.target.closest('a[data-catalog-link]');
-      if (!link || all.length || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
+      const linked = new URLSearchParams(link.search);
+      if (isHubOnly(linked)) {
+        const key = linked.get('pieza');
+        history.pushState(null, '', link.pathname + '?pieza=' + encodeURIComponent(key));
+        pending = null;
+        hubCtrl.showHub(key);
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
       history.pushState(null, '', link.pathname + link.search + '#resultados');
       pending = null;
       showLoading();
       load();
     });
+    window.addEventListener('popstate', () => {
+      if (all.length) return;
+      const nextParams = new URLSearchParams(location.search);
+      if (isHubOnly(nextParams)) hubCtrl.showHub(nextParams.get('pieza'));
+      else if (['q', 'marca', 'modelo', 'pieza', 'pagina'].some(key => nextParams.get(key))) { showLoading(); load(); }
+      else showShowcasePreload();
+    });
     const act = event => {
       if (all.length) return;
       if (event.type === 'submit') event.preventDefault();
-      if (event.type !== 'focusin' && event.type !== 'pointerdown') pending = intended();
+      if (event.type !== 'focusin' && event.type !== 'pointerdown') {
+        pending = intended();
+        pendingScroll = true;
+      }
       const area = document.getElementById('resultados');
       if (pending?.toString() && area) showLoading();
       load();
     };
     form.addEventListener('submit', act);
     fields.forEach(field => ['focusin', 'pointerdown', 'change'].forEach(type => field.addEventListener(type, act)));
-    if (/^#(catalogo|paso-a-paso|resultados)$/.test(location.hash)) load();
-    else if ('IntersectionObserver' in window) {
+    // Warm up the catalogue quietly on first pointer hover/touch of a brand card so the click is instant.
+    document.querySelectorAll('[data-hub-brand]').forEach(card => card.addEventListener('pointerdown', () => { if (!all.length) load(); }, { once: true }));
+    if (/^#(catalogo|paso-a-paso|resultados)$/.test(location.hash) && !isHubOnly(params)) load();
+    else if (!isHubOnly(params) && 'IntersectionObserver' in window) {
       const near = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '600px 0px' });
       near.observe(document.getElementById('catalogo') || form);
     }
   }
 
-  function startCatalogue(form) {
+  function startCatalogue(form, hubCtrl = createHubController()) {
     const query = document.getElementById('catalog-query');
     const advanced = document.getElementById('catalog-advanced');
     const brand = document.getElementById('catalog-brand');
@@ -351,10 +776,13 @@
     const editSelection = document.querySelector('[data-catalog-edit]');
     const showcase = document.getElementById('catalog-showcase');
     const familyBrands = document.getElementById('family-brands');
+    const brandModelsEl = document.getElementById('brand-models');
+    const resultsBack = document.getElementById('results-back');
     const pageSize = 18;
     let state;
     let filtersExpanded = false;
     const mobileFilters = () => matchMedia('(max-width: 760px)').matches;
+    const isSpecialtyLocked = () => Boolean(state.component && hubCtrl.has(state.component));
     const renderFilterSummary = () => {
       if (!filterPanel || !selection || !selectionText || !editSelection) return;
       // The summary already sits under the label «Tu búsqueda», so the typed words go in as they are.
@@ -371,15 +799,19 @@
       const givenModel = (params.get('modelo') || '').slice(0, 120).trim();
       const next = { q: (params.get('q') || '').slice(0, 180).trim(), brand: findBrand(givenBrand) || givenBrand, model: givenModel, component: validFamily(params.get('pieza')), page: Math.max(1, parseInt(params.get('pagina'), 10) || 1) };
       // Keep an unknown vehicle in the URL and consultation; do not broaden it silently.
-      next.model = modelsFor(next.brand).find(value => normalize(value) === normalize(givenModel)) || givenModel;
+      const knownModels = modelsFor(next.brand, next.component);
+      const allBrandModels = next.component ? modelsFor(next.brand) : knownModels;
+      next.model = knownModels.find(value => normalize(value) === normalize(givenModel)) || allBrandModels.find(value => normalize(value) === normalize(givenModel)) || givenModel;
       return next;
     };
     const selectedOptions = (entries, value) => value && !entries.some(entry => normalize(entry) === normalize(value)) ? [...entries, value] : entries;
     const populate = () => {
       query.value = state.q;
       if (advanced && state.q) advanced.open = true;
-      options(brand, selectedOptions(brands, state.brand), 'Todas las marcas', state.brand);
-      options(model, selectedOptions(modelsFor(state.brand), state.model), 'Todos los modelos', state.model);
+      const availableBrands = isSpecialtyLocked() ? brandsForComponent(state.component) : brands;
+      options(brand, selectedOptions(availableBrands, state.brand), 'Todas las marcas', state.brand);
+      const scopedModels = modelsFor(state.brand, state.component);
+      options(model, selectedOptions(scopedModels, state.model), 'Todos los modelos', state.model);
       const componentEntries = familiesForBrand(state.brand);
       if (state.component && !componentEntries.some(entry => entry.value === state.component)) componentEntries.push({value:state.component, label:familyByKey.get(state.component).name + ' · consultar'});
       options(component, componentEntries, 'Todas las piezas', state.component);
@@ -421,11 +853,41 @@
       return '<article class="result-card' + (familyGroups.length ? ' result-card--variants' : ' result-card--link') + (isGeneric ? ' result-card--generic' : '') + '" data-uid="' + escape(record.uid) + '">' + imageHtml + '<div class="result-meta">' + (vehicle ? '<span class="result-vehicle">' + escape(vehicle) + '</span>' : '') + '<span class="result-family">' + escape(family) + '</span></div><h3><a href="' + escape(withContext(detailUrl, context)) + '">' + escape(publicTitle) + '</a></h3>' + match + familyVariants + '</article>';
     };
     const render = () => {
-      // Without a search or a filter the page shows its specialties and featured services, not
-      // the whole catalogue page by page.
       const browsing = !state.q && !state.brand && !state.model && !state.component;
+      const locked = isSpecialtyLocked();
+      const inHub = Boolean(locked && !state.brand && !state.model && !state.q);
+      const scopedBrandModels = locked && state.brand ? modelsFor(state.brand, state.component) : [];
+      const hasModelsStep = Boolean(locked && state.brand && scopedBrandModels.length >= 2 && hubCtrl.hasModelStep);
+      const inModelStep = Boolean(hasModelsStep && !state.model && !state.q);
+      const guidedResults = Boolean(locked && !state.q && !inHub && !inModelStep);
       const helpBand = document.querySelector('.s-help');
-      document.getElementById('catalogo')?.classList?.toggle('is-filtering', !browsing);
+      const catalogo = document.getElementById('catalogo');
+
+      // Mode 1: Specialty Hub (video + recurring services + brand logo grid, zero catalog dump).
+      if (inHub) {
+        hubCtrl.showHub(state.component);
+        pagination.innerHTML = '';
+        if (familyBrands) familyBrands.hidden = true;
+        if (brandModelsEl) brandModelsEl.hidden = true;
+        return;
+      }
+
+      // Mode 2: Model Step (Specialty + Brand -> ONLY choose the car model; ZERO service cards shown yet).
+      if (inModelStep) {
+        hubCtrl.showModelStep(state, scopedBrandModels);
+        pagination.innerHTML = '';
+        if (familyBrands) familyBrands.hidden = true;
+        if (brandModelsEl) brandModelsEl.hidden = true;
+        return;
+      }
+
+      hubCtrl.hideAll();
+      hubCtrl.syncIntro(state, { inModelStep: false, hasModelsStep });
+      catalogo?.classList?.toggle('is-filtering', !browsing);
+      catalogo?.classList?.toggle('is-specialty-locked', !browsing && locked);
+      catalogo?.classList?.toggle('is-guided-results', !browsing && guidedResults);
+
+      // Mode 3: General /servicios/ landing (6 specialties + 6 featured + step-by-step form).
       if (showcase) {
         showcase.hidden = !browsing;
         document.getElementById('resultados').hidden = browsing;
@@ -435,9 +897,34 @@
           document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(state); });
           pagination.innerHTML = '';
           if (familyBrands) familyBrands.hidden = true;
+          if (brandModelsEl) brandModelsEl.hidden = true;
           return;
         }
       }
+
+      // Mode 4: Filtered results (Level 3 exact Piece+Brand+Model, 0/1-model brand, or keyword/general search).
+      if (resultsBack) {
+        if (locked && state.model && hasModelsStep && !state.q) {
+          resultsBack.textContent = '← Elegir otro modelo';
+          resultsBack.href = '/servicios/?' + newSearchParams({ component: state.component, brand: state.brand }).toString();
+          resultsBack.removeAttribute('data-show-showcase');
+          resultsBack.removeAttribute('data-back-to-hub');
+          resultsBack.setAttribute('data-back-to-brand', state.brand);
+        } else if (locked) {
+          resultsBack.textContent = '← Elegir otra marca';
+          resultsBack.href = '/servicios/?pieza=' + encodeURIComponent(state.component);
+          resultsBack.removeAttribute('data-show-showcase');
+          resultsBack.removeAttribute('data-back-to-brand');
+          resultsBack.setAttribute('data-back-to-hub', state.component);
+        } else {
+          resultsBack.textContent = 'Ver especialidades y destacados';
+          resultsBack.href = '/servicios/';
+          resultsBack.removeAttribute('data-back-to-hub');
+          resultsBack.removeAttribute('data-back-to-brand');
+          resultsBack.setAttribute('data-show-showcase', '');
+        }
+      }
+
       const items = window.MENIGAR_SEARCH.search(state.q, state);
       const generic = window.MENIGAR_SEARCH.brandOptions(state.q, state);
       const genericOnly = !items.length && generic.length > 0;
@@ -448,9 +935,10 @@
       state.page = Math.min(state.page, totalPages);
       if (state.page !== requestedPage) updateUrl(true);
       const start = (state.page - 1) * pageSize;
-      resultCount.textContent = visibleItems.length ? visibleItems.length.toLocaleString('es-ES') + (genericOnly ? (visibleItems.length === 1 ? ' servicio para consultar' : ' servicios para consultar') : (visibleItems.length === 1 ? ' opción' : ' opciones')) + ' · Mostrando ' + (start + 1) + '–' + Math.min(start + pageSize, visibleItems.length) : state.q ? 'No encontramos coincidencias con tu búsqueda y los filtros elegidos.' : 'No tenemos una ficha para esta combinación de vehículo y pieza.';
+      const rangeSuffix = guidedResults && totalPages === 1 ? '' : ' · Mostrando ' + (start + 1) + '–' + Math.min(start + pageSize, visibleItems.length);
+      resultCount.textContent = visibleItems.length ? visibleItems.length.toLocaleString('es-ES') + (genericOnly ? (visibleItems.length === 1 ? ' servicio para consultar' : ' servicios para consultar') : (visibleItems.length === 1 ? ' opción' : ' opciones')) + rangeSuffix : state.q ? 'No encontramos coincidencias con tu búsqueda y los filtros elegidos.' : 'No tenemos una ficha para esta combinación de vehículo y pieza.';
       const title = document.getElementById('results-title');
-      title.textContent = genericOnly ? 'Servicios de ' + state.brand + ' para consultar' : state.q ? 'Resultados de tu búsqueda' : [familyByKey.get(state.component)?.name, state.brand, state.model].filter(Boolean).join(' · ') || 'Piezas que reparamos';
+      title.textContent = genericOnly ? 'Servicios de ' + state.brand + ' para consultar' : state.q ? 'Resultados de tu búsqueda' : guidedResults ? 'Servicios disponibles' : [familyByKey.get(state.component)?.name, state.brand, state.model].filter(Boolean).join(' · ') || 'Piezas que reparamos';
       if (resultGuidance) {
         const guidanceText = items.some(item => item.vehicleMatch === 'model-family')
           ? 'Tenemos información para estas versiones del ' + [state.brand, state.model].filter(Boolean).join(' ') + '. Revisa cada versión o envíanos una foto si no sabes cuál es.'
@@ -463,24 +951,27 @@
         resultGuidance.hidden = !guidanceText;
       }
       const chips = [['q', state.q ? 'Tu búsqueda: ' + state.q : ''], ['brand', state.brand], ['model', state.model], ['component', familyByKey.get(state.component)?.name]];
-      activeFilters.innerHTML = chips.filter(([,value]) => value).map(([key, value]) => '<button class="filter-chip" type="button" data-remove-filter="' + key + '" aria-label="Quitar filtro ' + escape(value) + '">' + escape(value) + '<span aria-hidden="true">×</span></button>').join('');
+      activeFilters.innerHTML = guidedResults ? '' : chips.filter(([,value]) => value).map(([key, value]) => '<button class="filter-chip" type="button" data-remove-filter="' + key + '" aria-label="Quitar filtro ' + escape(value) + '">' + escape(value) + '<span aria-hidden="true">×</span></button>').join('');
       renderFilterSummary();
       document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(state); });
+      if (brandModelsEl) {
+        brandModelsEl.hidden = true;
+        brandModelsEl.innerHTML = '';
+      }
       if (!visibleItems.length) {
         const malformed = state.q && !normalize(state.q);
-        resultList.innerHTML = '<div class="empty-results"><span class="empty-icon">' + icon('ecu') + '</span><h3>' + (malformed ? 'Revisa el texto de tu búsqueda.' : '¿No ves tu pieza? Consúltanos.') + '</h3><p>' + (malformed ? 'Escribe un modelo, las letras y números de una referencia o describe brevemente qué ocurre.' : 'Que no aparezca en esta lista no significa que no podamos repararla. Envíanos una foto y dinos qué ocurre.') + '</p><a class="button button-primary" href="' + consultUrl(state) + '">Consultar mi pieza ↗</a><br>' + (state.q ? '<button class="text-button" type="button" data-remove-filter="q">Ver opciones sin este texto</button><br>' : '') + (state.model && state.brand ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver piezas de ' + escape(state.brand) + ' sin elegir modelo →</a><br>' : '') + (state.q && (state.brand || state.model || state.component) ? '<button class="text-button" type="button" data-search-without-filters>Buscar este texto sin filtros de vehículo ni pieza</button><br>' : '') + '<button class="text-button" type="button" data-reset-filters>Volver a ver todas las piezas</button></div>';
+        resultList.innerHTML = '<div class="empty-results"><span class="empty-icon">' + icon('ecu') + '</span><h3>' + (malformed ? 'Revisa el texto de tu búsqueda.' : '¿No ves tu pieza? Consúltanos.') + '</h3><p>' + (malformed ? 'Escribe un modelo, las letras y números de una referencia o describe brevemente qué ocurre.' : 'Que no aparezca en esta lista no significa que no podamos repararla. Envíanos una foto y dinos qué ocurre.') + '</p><a class="button button-primary" href="' + consultUrl(state) + '">Consultar mi pieza ↗</a><br>' + (state.q ? '<button class="text-button" type="button" data-remove-filter="q">Ver opciones sin este texto</button><br>' : '') + (state.model && state.brand ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver modelos de ' + escape(state.brand) + ' →</a><br>' : '') + (state.q && (state.brand || state.model || state.component) ? '<button class="text-button" type="button" data-search-without-filters>Buscar este texto sin filtros de vehículo ni pieza</button><br>' : '') + '<button class="text-button" type="button" data-reset-filters>Volver a ver todas las piezas</button></div>';
       } else resultList.innerHTML = visibleItems.slice(start, start + pageSize).map(item => resultHtml(item, genericOnly)).join('');
       if (familyBrands) {
-        // A whole specialty is long: its brands, by number of fichas, narrow it in one step.
-        const counts = new Map();
-        if (state.component && !state.brand && !state.q) items.forEach(item => { const value = item.record.brand; if (value && !genericBrand(value)) counts.set(value, (counts.get(value) || 0) + 1); });
-        const top = [...counts].sort((a, b) => b[1] - a[1] || collator.compare(a[0], b[0])).slice(0, 14);
-        familyBrands.hidden = top.length < 2;
-        familyBrands.innerHTML = top.length < 2 ? '' : '<p>Elige tu marca para ver menos opciones</p><ul>' + top.map(([value, count]) => '<li><a href="/servicios/?' + newSearchParams({...state, brand:value, model:'', page:1}).toString() + '#resultados" data-brand-shortcut="' + escape(value) + '">' + escape(value) + ' <span>' + count + '</span></a></li>').join('') + '</ul>';
+        // Replaced by the visual logo hub for every main specialty; keep hidden to avoid redundant text walls.
+        familyBrands.hidden = true;
+        familyBrands.innerHTML = '';
       }
       if (relatedBrand) {
-        relatedBrand.hidden = !items.length || !generic.length;
-        relatedBrand.innerHTML = items.length && generic.length ? '<h3>Otros servicios de ' + escape(state.brand) + '</h3><p>Revisa otras opciones de la marca. Si tu variante no aparece, te ayudamos a identificarla.</p><div class="results-grid">' + generic.slice(0, 3).map(item => resultHtml(item, true)).join('') + '</div>' + (generic.length > 3 ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver todos los servicios de la marca →</a>' : '') : '';
+        // Inside the guided specialty flow, never clutter exact model results with unrelated brand-level pages.
+        const showRelated = !guidedResults && items.length && generic.length;
+        relatedBrand.hidden = !showRelated;
+        relatedBrand.innerHTML = showRelated ? '<h3>Otros servicios de ' + escape(state.brand) + '</h3><p>Revisa otras opciones de la marca. Si tu variante no aparece, te ayudamos a identificarla.</p><div class="results-grid">' + generic.slice(0, 3).map(item => resultHtml(item, true)).join('') + '</div>' + (generic.length > 3 ? '<a class="text-link" href="/servicios/?' + newSearchParams({...state, model:'', page:1}).toString() + '">Ver todos los servicios de la marca →</a>' : '') : '';
       }
       const pageLink = (page, text, current = false, label = '') => '<a href="/servicios/?' + newSearchParams({ ...state, page }).toString() + '#resultados" data-result-page="' + page + '"' + (current ? ' aria-current="page"' : '') + (label ? ' aria-label="' + label + '"' : '') + '>' + text + '</a>';
       if (totalPages <= 1) { pagination.innerHTML = ''; return; }
@@ -492,10 +983,31 @@
       pagination.innerHTML = html;
     };
     const commit = () => { state = { q: query.value.trim().slice(0, 180), brand: brand.value, model: model.value, component: component.value, page: 1 }; updateUrl(); render(); };
-    form.addEventListener('submit', event => { event.preventDefault(); filtersExpanded = false; commit(); if (mobileFilters()) { resultCount.focus(); document.getElementById('resultados').scrollIntoView({block:'start', behavior:'instant'}); } });
-    brand.addEventListener('change', () => { filtersExpanded = true; model.value = ''; component.value = ''; options(model, modelsFor(brand.value), 'Todos los modelos'); options(component, familiesForBrand(brand.value), 'Todas las piezas'); commit(); });
-    model.addEventListener('change', () => { filtersExpanded = true; component.value = ''; options(component, familiesForBrand(brand.value), 'Todas las piezas'); commit(); });
-    component.addEventListener('change', () => { filtersExpanded = true; commit(); });
+    form.addEventListener('submit', event => { event.preventDefault(); filtersExpanded = false; commit(); if (mobileFilters() && !document.getElementById('resultados')?.hidden) { resultCount.focus(); document.getElementById('resultados').scrollIntoView({block:'start', behavior:'instant'}); } });
+    // Preserve the active specialty (e.g. ABS or Cuadros) when changing brand or model.
+    brand.addEventListener('change', () => {
+      filtersExpanded = true;
+      const keptComponent = component.value;
+      model.value = '';
+      const componentEntries = familiesForBrand(brand.value);
+      const stillValid = keptComponent && (!brand.value || componentEntries.some(entry => entry.value === keptComponent));
+      const nextComponent = stillValid ? keptComponent : '';
+      options(component, componentEntries, 'Todas las piezas', nextComponent);
+      options(model, modelsFor(brand.value, nextComponent), 'Todos los modelos');
+      commit();
+    });
+    model.addEventListener('change', () => {
+      filtersExpanded = true;
+      commit();
+    });
+    component.addEventListener('change', () => {
+      filtersExpanded = true;
+      const nextComponent = component.value;
+      const nextModels = modelsFor(brand.value, nextComponent);
+      const keptModel = nextModels.some(value => normalize(value) === normalize(model.value)) ? model.value : '';
+      options(model, nextModels, 'Todos los modelos', keptModel);
+      commit();
+    });
     editSelection?.addEventListener('click', () => { filtersExpanded = true; renderFilterSummary(); brand.focus(); });
     document.addEventListener('click', event => {
       const widen = event.target.closest('[data-search-without-filters]');
@@ -503,7 +1015,63 @@
       const reset = event.target.closest('[data-reset-filters]');
       if (reset) { filtersExpanded = true; state = {q:'', brand:'', model:'', component:'', page:1}; populate(); updateUrl(); render(); brand.focus(); return; }
       const chip = event.target.closest('[data-remove-filter]');
-      if (chip) { state[chip.dataset.removeFilter] = ''; if (chip.dataset.removeFilter === 'brand') { state.model = ''; state.component = ''; } if (chip.dataset.removeFilter === 'model') state.component = ''; state.page = 1; populate(); updateUrl(); render(); resultCount.focus(); return; }
+      if (chip) {
+        const key = chip.dataset.removeFilter;
+        state[key] = '';
+        if (key === 'brand') state.model = '';
+        state.page = 1;
+        populate(); updateUrl(); render();
+        if (!document.getElementById('resultados')?.hidden) resultCount.focus();
+        return;
+      }
+      const hubBrand = event.target.closest('a[data-hub-brand]');
+      if (hubBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        filtersExpanded = false;
+        state = { q: '', brand: findBrand(hubBrand.dataset.hubBrand) || hubBrand.dataset.hubBrand, model: '', component: validFamily(hubBrand.dataset.hubComponent) || state.component, page: 1 };
+        populate(); updateUrl(); render();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const backHub = event.target.closest('[data-back-to-hub]');
+      if (backHub && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        const key = validFamily(backHub.dataset.backToHub);
+        if (key && hubCtrl.has(key)) {
+          event.preventDefault();
+          filtersExpanded = false;
+          state = { q: '', brand: '', model: '', component: key, page: 1 };
+          populate(); updateUrl(); render();
+          window.scrollTo?.({ top: 0, behavior: 'instant' });
+          return;
+        }
+      }
+      const backBrand = event.target.closest('[data-back-to-brand]');
+      if (backBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        filtersExpanded = false;
+        state = { q: '', brand: findBrand(backBrand.dataset.backToBrand) || backBrand.dataset.backToBrand || state.brand, model: '', component: state.component, page: 1 };
+        populate(); updateUrl(); render();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const modelStepPick = event.target.closest('[data-model-step-pick]');
+      if (modelStepPick) {
+        event.preventDefault();
+        filtersExpanded = false;
+        state = { ...state, q: '', model: modelStepPick.dataset.modelStepPick, page: 1 };
+        populate(); updateUrl(); render();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const modelShortcut = event.target.closest('[data-model-shortcut]');
+      if (modelShortcut) {
+        event.preventDefault();
+        filtersExpanded = false;
+        state = { ...state, model: modelShortcut.dataset.modelShortcut, page: 1 };
+        populate(); updateUrl(); render();
+        resultCount.focus();
+        return;
+      }
       const catalogLink = event.target.closest('a[data-catalog-link]');
       if (catalogLink && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
@@ -511,16 +1079,17 @@
         filtersExpanded = false;
         state = {q:(linked.get('q') || '').slice(0, 180), brand:findBrand(linked.get('marca') || ''), model:'', component:validFamily(linked.get('pieza')), page:1};
         populate(); updateUrl(); render();
-        document.getElementById('resultados').scrollIntoView({block:'start', behavior:'instant'});
+        if (state.component && !state.brand && !state.q && hubCtrl.has(state.component)) window.scrollTo?.({ top: 0, behavior: 'instant' });
+        else document.getElementById('resultados').scrollIntoView({block:'start', behavior:'instant'});
         return;
       }
       const back = event.target.closest('[data-show-showcase]');
-      if (back) {
+      if (back && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
         filtersExpanded = false;
         state = {q:'', brand:'', model:'', component:'', page:1};
         populate(); updateUrl(); render();
-        (showcase || document.getElementById('catalogo')).scrollIntoView({block:'start', behavior:'instant'});
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
         return;
       }
       const shortcut = event.target.closest('[data-brand-shortcut]');
@@ -585,7 +1154,7 @@
     // links already contain their own model and must remain independent.
     document.querySelectorAll('.contact-card a[href^="/solicitud.html"], .repair-unlisted a[href^="/solicitud.html"]').forEach(link => {
       const url = new URL(link.getAttribute('href'), location.origin || 'https://local.invalid');
-      url.searchParams.set('tipo', 'consulta');
+      if (!url.searchParams.has('intencion')) url.searchParams.set('tipo', 'consulta');
       if (brand) url.searchParams.set('marca', brand);
       url.searchParams.set('modelo', model);
       link.href = url.pathname + '?' + url.searchParams.toString();
@@ -654,9 +1223,67 @@
     });
   }
 
+  // Live reference quick-filter inside long reference tables on repair fichas (>5 rows),
+  // matching both exact tokens and compacted OEM numbers (ignoring spaces, hyphens and dots).
+  function setupTableReferenceFilter() {
+    const panels = document.querySelectorAll('.repair-table-details');
+    if (!panels.length) return;
+    panels.forEach((details, idx) => {
+      const scrollWrap = details.querySelector('.repair-table-scroll');
+      const table = scrollWrap?.querySelector('table');
+      if (!scrollWrap || !table) return;
+      const rows = [...table.querySelectorAll('tr')];
+      const dataRows = rows.filter(row => !row.querySelector('th'));
+      if (dataRows.length <= 5) return;
+      const indexed = dataRows.map(row => ({
+        row,
+        norm: normalize(row.textContent || ''),
+        comp: compact(row.textContent || ''),
+      }));
+      const wrap = document.createElement('div');
+      wrap.className = 'repair-table-filter';
+      const inputId = 'repair-table-filter-' + (idx + 1);
+      const label = document.createElement('label');
+      label.className = 'p-visually-hidden';
+      label.setAttribute('for', inputId);
+      label.textContent = 'Buscar referencia o código en esta tabla';
+      const input = document.createElement('input');
+      input.type = 'search';
+      input.id = inputId;
+      input.className = 'repair-table-filter-input';
+      input.placeholder = 'Buscar referencia o código en esta tabla…';
+      input.autocomplete = 'off';
+      const status = document.createElement('span');
+      status.className = 'repair-table-filter-count';
+      status.setAttribute('aria-live', 'polite');
+      wrap.append(label, input, status);
+      scrollWrap.before(wrap);
+      input.addEventListener('input', () => {
+        const raw = input.value.trim();
+        const termNorm = normalize(raw);
+        const termComp = compact(raw);
+        if (!termNorm && !termComp) {
+          indexed.forEach(entry => { entry.row.hidden = false; });
+          status.textContent = '';
+          return;
+        }
+        let matches = 0;
+        indexed.forEach(entry => {
+          const hit = (termComp && entry.comp.includes(termComp)) || (termNorm && entry.norm.includes(termNorm));
+          entry.row.hidden = !hit;
+          if (hit) matches += 1;
+        });
+        status.textContent = matches
+          ? matches + ' de ' + indexed.length + (matches === 1 ? ' coincidencia' : ' coincidencias')
+          : 'Sin coincidencias en esta tabla · Consúltanos con una foto';
+      });
+    });
+  }
+
   setupNavigation();
   setupEmbeds();
   setupCatalogue();
   setupDetailContext();
   carrySearchContext();
+  setupTableReferenceFilter();
 })();
