@@ -1,8 +1,10 @@
 """The form's Odoo connector, run end to end: a real form submission on the PHP backend
 reaches a fake Odoo 19 JSON-2 server (tests/test_prueba_odoo.FakeOdoo)."""
 import base64
+import json
 import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -62,11 +64,11 @@ class OdooSyncTests(unittest.TestCase):
     def staff(self):
         return {'Authorization': 'Basic ' + base64.b64encode(('test-staff:' + self.service.password).encode()).decode()}
 
-    def submit(self, email='taller@example.invalid', tax_id='B00000000', **customer):
-        pdf = b'%PDF-1.4\n% isolated test\n%%EOF'
+    def submit(self, email='taller@example.invalid', tax_id='B00000000', weight=0, answers=ABS_ANSWERS, **customer):
+        pdf = b'%PDF-1.4\n% isolated test\n' + (b'%' + b'0' * weight + b'\n' if weight else b'') + b'%%EOF'
         png = base.TestFormForTheTeamTests.tiny_png()
         unit = {'componentKey': 'abs', 'componentName': 'ABS y ESP', 'reference': '1K0 907 379 AD', 'manufacturer': 'ATE',
-                'symptoms': 'Testigo de ABS encendido fijo.', 'accessories': 'Sin soporte', 'dtc': '01276 C101E', 'answers': ABS_ANSWERS,
+                'symptoms': 'Testigo de ABS encendido fijo.', 'accessories': 'Sin soporte', 'dtc': '01276 C101E', 'answers': answers,
                 'attachments': [{'uploadKey': 'u0a0', 'name': 'etiqueta.pdf', 'mime': 'application/pdf', 'size': len(pdf)}]}
         payload = {'idempotencyKey': uuid.uuid4().hex, 'intent': 'repair',
                    'customer': {'type': 'taller', 'name': 'Taller Inventado Norte S.L.', 'contact': 'Persona Inventada', 'email': email,
@@ -78,7 +80,41 @@ class OdooSyncTests(unittest.TestCase):
                    'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'test-v1'}}
         status, saved, _ = self.client.submit(payload, [('u0a0', 'etiqueta.pdf', 'application/pdf', pdf), ('u1a0', 'etiqueta-cuadro.png', 'image/png', png)])
         self.assertEqual(status, 201, saved)
+        self.receipt = saved['requestId']
         return saved['reference']
+
+    def database(self, sql, *values):
+        with sqlite3.connect(Path(self.service.config['dataDir']) / 'solicitudes.sqlite3') as db:
+            return db.execute(sql, values).fetchall()
+
+    def configure(self, **changes):
+        """Settings for one test only: configure(mode=…, odoo={…}); the usual ones come back when it ends."""
+        original = json.loads(json.dumps(self.service.config))
+        def back():
+            self.service.config.clear(); self.service.config.update(original); self.service.write_config()
+        self.addCleanup(back)
+        for name, value in changes.items():
+            self.service.config[name] = {**self.service.config[name], **value} if isinstance(value, dict) else value
+        self.service.write_config()
+
+    def scheduled(self):
+        """bin/odoo-sync.php, as the scheduled task runs it."""
+        result = self.service.cli('odoo-sync.php')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def copies(self, reference):
+        return sorted(path.name for path in (Path(self.service.config['dataDir']) / 'uploads' / reference).glob('*.bin'))
+
+    def sent_days_ago(self, reference, days):
+        self.database('UPDATE odoo_sync SET synced_at=? WHERE request_reference=?',
+                      time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - days * 86400)), reference)
+
+    def customer_mail(self, reference):
+        path = Path(self.service.config['dataDir']) / 'spool' / (reference + '-cliente.json')
+        deadline = time.monotonic() + 10
+        while not path.exists() and time.monotonic() < deadline: time.sleep(.05)
+        return json.loads(path.read_text())
 
     def sync_row(self, reference, wait_for=None):
         deadline = time.monotonic() + 10
@@ -307,6 +343,110 @@ class OdooSyncTests(unittest.TestCase):
         self.assertEqual((order['repair_properties']['menigar_matricula'], order['repair_properties']['menigar_bastidor']), ('1234BCD', 'VF34C5FS00000000'))
         self.assertIn('<strong>Dirección de envío (distinta de la de facturación):</strong> pol. ind. la juaida nave 7, 04240 viator, España', order['internal_notes'])
         self.assertIn('<strong>Devolución:</strong> Por MRW', order['internal_notes'])
+
+    def test_photos_odoo_already_has_leave_this_server_after_a_week(self):
+        # 23 Dec 2026: nothing was ever deleted here, so the form stopped after some 53 requests with photos.
+        reference = self.submit()
+        self.assertEqual(self.sync_row(reference, 'sent')['state'], 'sent')
+        self.assertEqual(len(self.copies(reference)), 2)
+        self.sent_days_ago(reference, 6)
+        self.assertEqual(self.scheduled()['copiesDeleted'], 0)
+        self.assertIn('/archivo/', self.page(reference))
+        self.sent_days_ago(reference, 8)
+        self.assertEqual(self.scheduled()['copiesDeleted'], 2)
+        self.assertFalse((Path(self.service.config['dataDir']) / 'uploads' / reference).exists())
+        self.assertEqual(self.scheduled()['copiesDeleted'], 0)
+        # The team finds them in the order; the customer sees which files they sent, without a broken link.
+        page, orders = self.page(reference), FakeOdoo.datos['repair.order']
+        self.assertNotIn('/archivo/', page)
+        self.assertRegex(page, r'/odoo/repairs/' + str(orders[1]['id']) + r'"[^>]*><svg.*?</svg><span>etiqueta-cuadro\.png · en Odoo')
+        self.assertIn('comprobados en Odoo y borrados de este servidor', page)
+        bearer = {'Authorization': 'Bearer ' + self.receipt}
+        status, sheet, _ = self.client.request('/api/resumen', headers=bearer)
+        files = [file['id'] for unit in sheet['units'] for file in unit['attachments']]
+        self.assertEqual((status, sorted(sheet['filesAtLaboratory'])), (200, sorted(files)))
+        self.assertEqual(self.client.request('/api/archivos/' + files[0], headers=bearer)[0], 410)
+        # A backup made now is complete, and restoring it to test never reaches the laboratory's Odoo.
+        archive, restored = Path(self.temp.name) / (reference + '.zip'), Path(self.temp.name) / (reference + '-restaurada')
+        backup = self.service.cli('backup.php', '--output', str(archive))
+        self.assertEqual(backup.returncode, 0, backup.stderr)
+        restore = subprocess.run([base.PHP, str(ROOT / 'backend/bin/restore.php'), '--archive', str(archive), '--sha256', json.loads(backup.stdout)['sha256'],
+                                  '--destination', str(restored), '--base-url', self.service.base, '--public-root', str(ROOT)], capture_output=True, text=True)
+        self.assertEqual(restore.returncode, 0, restore.stderr)
+        self.assertNotIn("'odoo' =>", (restored / 'config.php').read_text())
+
+    def test_a_photo_stays_here_unless_odoo_holds_that_very_file_in_its_order(self):
+        def another_file(attachment): attachment['checksum'] = '0' * 40
+        def cut_short(attachment): attachment['file_size'] -= 1
+        def in_another_order(attachment): attachment['res_id'] = 999999
+        for change in [None, another_file, cut_short, in_another_order]:
+            with self.subTest(change=change and change.__name__):
+                FakeOdoo.datos['ir.attachment'] = []
+                reference = self.submit()
+                self.assertEqual(self.sync_row(reference, 'sent')['state'], 'sent')
+                self.sent_days_ago(reference, 30)
+                if change: change(FakeOdoo.datos['ir.attachment'][0])
+                else: del FakeOdoo.datos['ir.attachment'][0]
+                self.assertEqual(self.scheduled()['copiesDeleted'], 1)
+                self.assertEqual(len(self.copies(reference)), 1)
+        # And nothing is deleted when Odoo does not answer.
+        reference = self.submit()
+        self.assertEqual(self.sync_row(reference, 'sent')['state'], 'sent')
+        self.sent_days_ago(reference, 30)
+        self.key.write_text('otra-clave-que-odoo-rechaza\n')
+        self.assertNotEqual(self.service.cli('odoo-sync.php').returncode, 0)
+        self.assertEqual(len(self.copies(reference)), 2)
+
+    def test_the_form_keeps_accepting_requests_when_the_space_runs_low(self):
+        used = sum(path.stat().st_size for path in Path(self.service.config['dataDir']).rglob('*') if path.is_file())
+        self.configure(storageBudgetBytes=used + 6 * 1024 * 1024)
+        for _ in range(12):  # 12 MB of files in 6 MB of space
+            self.assertEqual(self.sync_row(self.submit(weight=1024 * 1024), 'sent')['state'], 'sent')
+
+    def test_the_customers_reply_to_their_copy_goes_to_their_order(self):
+        # 23 Dec 2026: the copy says «responde a este correo» and those replies ended in Outlook, away from the order.
+        self.configure(odoo={'repliesToOdoo': True}, notifications={'customerCopy': True, 'customerTestAllowed': ['@example.invalid']})
+        reference = self.submit()
+        mail = self.customer_mail(reference)
+        self.assertIn('responde a este correo', mail['body'])
+        self.assertEqual(mail['replyTo'], 'catchall@empresa-de-prueba.odoo.com')
+        noted, = FakeOdoo.datos['mail.message']
+        self.assertEqual((noted['res_id'], noted['message_id']), (FakeOdoo.datos['repair.order'][0]['id'], mail['messageId']))
+        self.assertRegex(mail['messageId'], r'^<[0-9a-f]{40}@127\.0\.0\.1>$')
+        # Odoo writes to nobody, and the customer's private link does not travel to it.
+        self.assertEqual((noted['notify_skip_followers'], noted['subtype_xmlid'], 'partner_ids' in noted), (True, 'mail.mt_comment', False))
+        self.assertNotIn('resumen.html', noted['body'])
+
+    def test_if_odoo_fails_the_customer_still_gets_their_copy_and_replies_reach_the_mailbox(self):
+        self.configure(odoo={'repliesToOdoo': True}, notifications={'customerCopy': True, 'customerTestAllowed': ['@example.invalid']})
+        self.key.write_text('otra-clave-que-odoo-rechaza\n')
+        reference = self.submit()
+        self.assertEqual(self.customer_mail(reference)['replyTo'], '')
+        self.assertEqual(self.sync_row(reference, 'error')['state'], 'error')
+
+    def test_no_lo_se_reaches_odoo_and_a_missing_option_never_stops_the_order(self):
+        yes_no = [['si', 'Sí'], ['no', 'No']]
+        fields = FakeOdoo.campos_por_modelo['repair.order']
+        fields['x_menigar_abs_frena'], fields['x_menigar_abs_fuga'] = ({'type': 'selection', 'selection': options} for options in (yes_no, [*yes_no, ['nose', 'No lo sé']]))
+        reference = self.submit(answers={'abs_testigo': 'nose', 'abs_frena': 'nose', 'abs_fuga': 'nose'})
+        row = self.sync_row(reference, 'sent')
+        self.assertEqual(row['state'], 'sent', row['last_error'])
+        order = FakeOdoo.datos['repair.order'][0]
+        self.assertNotIn('x_menigar_abs_frena', order)
+        self.assertEqual(order['x_menigar_abs_fuga'], 'nose')
+        self.assertIn('<strong>¿Frena el coche correctamente?:</strong> No lo sé', order['internal_notes'])
+
+    def test_on_the_public_site_real_customers_reach_odoo_without_the_test_label(self):
+        reference = self.submit(email='alguien@gmail.com')
+        time.sleep(.5)
+        self.assertEqual(self.sync_row(reference)['state'], 'skipped')
+        self.configure(mode='production', baseUrl='https://example.invalid')
+        for setting in ['testTag', 'allowedEmails', 'allowedDomains']: self.service.config['odoo'].pop(setting)
+        self.service.write_config()
+        self.database("UPDATE odoo_sync SET state='queued', next_attempt=0 WHERE request_reference=?", reference)
+        self.assertEqual(self.scheduled()['requests'][reference], 'sent')
+        self.assertEqual([order['name'] for order in FakeOdoo.datos['repair.order']], [reference + '-P1', reference + '-P2'])
+        self.assertNotIn('PRUEBA formulario', [tag['name'] for tag in FakeOdoo.datos['repair.tags']])
 
     def test_without_odoo_configured_the_inbox_keeps_the_csv_card(self):
         status, page, _ = self.client.request('/equipo/solicitudes/' + self.submit(), headers=self.staff())

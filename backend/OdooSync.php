@@ -19,12 +19,16 @@ use Throwable;
  *   url            https://company.odoo.com (http only for this computer)
  *   db             database name, if Odoo asks for it
  *   keyFile        file with the API key, written by scripts/guardar_clave_odoo.py
- *   onlyTestData   true (default): only requests whose email is an example address
- *                  or listed in allowedEmails are sent; the rest are marked «skipped»
+ *   onlyTestData   true: only requests whose email is an example address or listed in
+ *                  allowedEmails are sent; the rest are marked «skipped». Left out, it
+ *                  follows the site: true in mode «review», false in «production»
  *   allowedEmails  extra test addresses
  *   allowedDomains whole domains accepted as test data (e.g. the company's own, «menigar.com»)
  *   testTag        optional tag added to every order (e.g. «PRUEBA formulario»), so test orders
  *                  sent to a real database can be found and deleted together
+ *   repliesToOdoo  true: the customer's reply to their confirmation email is kept in the repair
+ *                  order (default false: it comes to the mailbox)
+ *   keepDays       days a photo stays here after Odoo has it (default 7; see freeSpace)
  */
 final class OdooSync
 {
@@ -40,6 +44,8 @@ final class OdooSync
     private const TAGS = ['web' => 'Solicitud web', 'consulta' => 'Consulta previa', 'envio' => 'Envío de pieza'];
     private const TEST_DOMAINS = ['example.invalid', 'example.com', 'example.org', 'example.net', 'example.test'];
     private const MAX_ATTACHMENT = 10 * 1024 * 1024;
+    /** From this share of the space on, copies Odoo already has are deleted without waiting keepDays. */
+    private const ALMOST_FULL = 0.7;
 
     private array $cache = [];
     public int $calls = 0;
@@ -85,6 +91,17 @@ SQL);
     public function configured(): bool
     {
         return $this->baseUrl() !== '' && $this->key() !== '';
+    }
+
+    /** Whether only test data goes to Odoo. A real customer must never be skipped by an oversight in production. */
+    public function testOnly(): bool
+    {
+        return (bool) ($this->settings()['onlyTestData'] ?? ($this->intake->config['mode'] ?? '') !== 'production');
+    }
+
+    public function repliesToOdoo(): bool
+    {
+        return ($this->settings()['repliesToOdoo'] ?? false) === true;
     }
 
     public function queue(string $reference): void
@@ -157,7 +174,7 @@ SQL);
     private function notTestData(array $row): string
     {
         $settings = $this->settings();
-        if (($settings['onlyTestData'] ?? true) !== true) return '';
+        if (!$this->testOnly()) return '';
         $payload = json_decode((string) $row['payload'], true, 512, JSON_THROW_ON_ERROR);
         // Compared by mailbox: «nombre+prueba1@gmail.com» is the same tester as «nombre@gmail.com».
         $email = Intake::mailbox((string) ($payload['customer']['email'] ?? ''));
@@ -506,9 +523,16 @@ SQL);
     /** The x_menigar_* fields the repair orders of this Odoo have (set up by scripts/configurar_odoo.py). */
     private function orderFields(): array
     {
+        return array_keys($this->orderFieldOptions());
+    }
+
+    /** Each of those fields with the options of its list, or null when it is not a list. @return array<string,?list<string>> */
+    private function orderFieldOptions(): array
+    {
         return $this->cached('answerFields', function (): array {
-            $fields = $this->call('repair.order', 'fields_get', ['attributes' => ['type']]);
-            return is_array($fields) ? array_values(array_filter(array_keys($fields), static fn($name) => str_starts_with((string) $name, 'x_menigar_'))) : [];
+            $fields = $this->call('repair.order', 'fields_get', ['attributes' => ['type', 'selection']]);
+            $fields = is_array($fields) ? array_filter($fields, static fn($name) => str_starts_with((string) $name, 'x_menigar_'), ARRAY_FILTER_USE_KEY) : [];
+            return array_map(static fn($field) => is_array($field['selection'] ?? null) ? array_map(static fn($option) => (string) $option[0], $field['selection']) : null, $fields);
         });
     }
 
@@ -554,7 +578,9 @@ SQL);
         if (in_array('x_menigar_codigo_averia', $existing, true)) $values['x_menigar_codigo_averia'] = (string) ($unit['dtc'] ?? '');
         foreach ($unit['answers'] ?? [] as $item) {
             $field = 'x_menigar_' . ($item['key'] ?? '');
-            if (in_array($field, $existing, true)) $values[$field] = (string) ($item['value'] ?? '');
+            $value = (string) ($item['value'] ?? '');
+            // Odoo refuses the whole order over an option its list does not have yet; the notes always carry the answer.
+            if (in_array($field, $existing, true) && in_array($value, $this->orderFieldOptions()[$field] ?? [$value], true)) $values[$field] = $value;
         }
         return $values;
     }
@@ -610,7 +636,7 @@ SQL);
             if (isset($seen[$name])) $name = $stem . ' (' . (++$seen[$name]) . ')' . $ext;
             else $seen[$name] = 1;
             $exists = $this->call('ir.attachment', 'search_read', ['domain' => [['res_model', '=', 'repair.order'], ['res_id', '=', $order], ['name', '=', $name]], 'fields' => ['id'], 'limit' => 1]);
-            if ($exists) continue;
+            if ($exists) { $this->remember((string) $file['id'], (int) $exists[0]['id']); continue; }
             $realPath = realpath($uploadsRoot . '/' . $file['path']);
             if ($realPath === false || !str_starts_with($realPath, $uploadsRoot . '/') || !is_file($realPath)) {
                 throw new RuntimeException('No se encuentra en el servidor un archivo de ' . $reference . '-P' . $unitNumber . '.');
@@ -620,11 +646,87 @@ SQL);
             }
             $content = file_get_contents($realPath);
             if ($content === false) throw new RuntimeException('No se encuentra en el servidor un archivo de ' . $reference . '-P' . $unitNumber . '.');
-            $this->call('ir.attachment', 'create', ['vals_list' => [[
+            // Odoo makes photos over 1920 px smaller unless told not to; kept as sent, freeSpace can tell it is the same file.
+            $created = $this->call('ir.attachment', 'create', ['context' => ['image_no_postprocess' => true], 'vals_list' => [[
                 'name' => $name, 'res_model' => 'repair.order', 'res_id' => $order, 'mimetype' => $file['mime'],
                 $this->contentField() => base64_encode($content),
             ]]]);
+            $this->remember((string) $file['id'], (int) $created[0]);
         }
+    }
+
+    private function remember(string $file, int $attachment): void
+    {
+        $this->intake->execute('INSERT INTO odoo_files(file_id,attachment_id) VALUES (?,?) ON CONFLICT(file_id) DO UPDATE SET attachment_id=excluded.attachment_id', [$file, $attachment]);
+    }
+
+    /**
+     * Deletes from this server the photos and reports Odoo already has, so the space never runs out (23 Dec 2026).
+     * A copy goes only when Odoo answers that it holds that very file (size and SHA-1) in one of the request's
+     * orders, and keepDays after it was sent; sooner when the space is ALMOST_FULL. Anything else stays here.
+     * Returns how many were deleted.
+     */
+    public function freeSpace(): int
+    {
+        if (!$this->configured()) return 0;
+        $days = max(0, (int) ($this->settings()['keepDays'] ?? 7));
+        if ($this->intake->storageBytes() > self::ALMOST_FULL * $this->intake->storageBudget()) $days = 0;
+        $statement = $this->intake->db->prepare("SELECT f.id,f.request_reference,f.bytes,f.path,o.attachment_id,s.orders FROM odoo_files o
+            JOIN files f ON f.id=o.file_id JOIN odoo_sync s ON s.request_reference=f.request_reference
+            WHERE o.purged_at='' AND s.state='sent' AND s.synced_at<=? ORDER BY s.synced_at");
+        $statement->execute([gmdate('Y-m-d\TH:i:s\Z', time() - $days * 86400)]);
+        $copies = $statement->fetchAll();
+        if (!$copies) return 0;
+        $held = array_column($this->call('ir.attachment', 'search_read', [
+            'domain' => [['id', 'in', array_map('intval', array_column($copies, 'attachment_id'))], ['res_model', '=', 'repair.order']],
+            'fields' => ['res_id', 'file_size', 'checksum']]), null, 'id');
+        $same = array_filter($copies, function (array $copy) use ($held): bool {
+            $there = $held[(int) $copy['attachment_id']] ?? null;
+            $path = $this->intake->storage . '/uploads/' . $copy['path'];
+            return $there && in_array((int) $there['res_id'], array_map('intval', json_decode((string) $copy['orders'], true) ?: []), true)
+                && (int) $there['file_size'] === (int) $copy['bytes'] && is_file($path)
+                && hash_equals((string) $there['checksum'], (string) sha1_file($path));
+        });
+        if (!$same) return 0;
+        // Noted first and deleted afterwards: the database never counts on a file that is no longer there.
+        // Each copy is noted once, even if the scheduled task and a new request coincide.
+        $now = $this->intake->now();
+        $this->intake->db->exec('BEGIN IMMEDIATE');
+        try {
+            $note = $this->intake->db->prepare("UPDATE odoo_files SET purged_at=? WHERE file_id=? AND purged_at=''");
+            $same = array_filter($same, static fn(array $copy): bool => $note->execute([$now, $copy['id']]) && $note->rowCount() === 1);
+            foreach (array_unique(array_column($same, 'request_reference')) as $reference) {
+                $this->intake->execute('INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)', [$reference, 'copies_in_odoo', 'sistema', $now]);
+            }
+            $this->intake->db->exec('COMMIT');
+        } catch (Throwable $error) { $this->intake->db->exec('ROLLBACK'); throw $error; }
+        foreach ($same as $copy) {
+            $path = $this->intake->storage . '/uploads/' . $copy['path'];
+            if (!unlink($path)) error_log('MENIGAR espacio: no se pudo borrar una copia de ' . $copy['request_reference']);
+            @rmdir(dirname($path));
+        }
+        return count($same);
+    }
+
+    /**
+     * Makes the customer's reply to their confirmation land in their repair order (the first piece's) and not in the
+     * mailbox (23 Dec 2026). The email still goes out from this server: Odoo only writes its Message-ID down in the
+     * order, finds it again in the reply and keeps the reply there, photos included. No email leaves Odoo here.
+     * Returns the address the reply must go to, or '' when it has to come to the mailbox, as always.
+     */
+    public function receiveReplies(string $reference, string $messageId, string $email): string
+    {
+        $state = $this->state($reference);
+        $order = (int) (array_values($state['orders'] ?? [])[0] ?? 0);
+        if (($state['state'] ?? '') !== 'sent' || !$order) return '';
+        $message = $this->call('repair.order', 'message_post', ['ids' => [$order], 'message_id' => $messageId,
+            'body' => 'Confirmación para el cliente, por correo a ' . $email . '. Si responde a ese correo, su respuesta aparecerá aquí.',
+            'message_type' => 'comment', 'subtype_xmlid' => 'mail.mt_comment', 'notify_skip_followers' => true]);
+        $saved = $this->call('mail.message', 'search_read', ['domain' => [['id', '=', (int) (is_array($message) ? ($message[0] ?? 0) : $message)]],
+            'fields' => ['message_id', 'reply_to'], 'limit' => 1])[0] ?? [];
+        // From «Name <catchall@company.odoo.com>», the address; only if Odoo kept the Message-ID it has to recognise.
+        return ($saved['message_id'] ?? '') === $messageId
+            && preg_match('/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})>?$/D', trim((string) ($saved['reply_to'] ?? '')), $found) ? $found[1] : '';
     }
 
     /** Spanish for customers created from the web, so Odoo's emails go out in Spanish (if Spanish is active). */

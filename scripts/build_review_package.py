@@ -11,7 +11,11 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_prueba_formulario import BACKEND_FILES  # noqa: E402  the PHP files, in one list for the test and the public site
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = Path('/Users/kaykostar/Documents/MENIGAR/nueva-web-revision-2026-10-15')
@@ -22,7 +26,20 @@ ROOT_FILES += ['resumen.html', 'receipt.js', 'favicon.ico', 'apple-touch-icon.pn
 # Pages served from a folder at their WordPress address (scripts/site_paths.py): these general pages and every ficha.
 PAGE_FOLDERS = ['servicios/', 'envios/', 'garantias/', 'preguntas-frecuentes/', 'sobre-nosotros/',
                 'politica-de-privacidad/', 'politica-de-cookies/', 'avisos-legales/']
-DATA_FILES = ['catalogo-v2.js']
+DATA_FILES = ['catalogo-v2.js', 'preguntas-pieza.js']
+
+
+def public_files():
+    """Every file of the public website, and nothing else."""
+    catalogue = json.loads((ROOT / 'data/catalogo-v2.json').read_text())
+    selected = [ROOT / f for f in ROOT_FILES] + [ROOT / 'data' / f for f in DATA_FILES]
+    selected += [ROOT / folder / 'index.html' for folder in PAGE_FOLDERS]
+    selected += [ROOT / row['localPath'].lstrip('/') / 'index.html' for row in catalogue]
+    selected += [p for p in (ROOT / 'assets').rglob('*') if p.is_file() and not p.name.startswith('.')
+                 and p.suffix.lower() in {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico', '.pdf', '.css', '.woff2', '.mp4'}]
+    selected.append(ROOT / 'assets/equipo.js')  # the team's area; no other script lives in assets
+    # The OFL licence travels with the self-hosted typeface; the routers do not serve .txt files.
+    return selected + sorted((ROOT / 'assets/fonts').rglob('LICENSE*.txt'))
 
 
 def build(destination, with_backend=False, review_gate=False):
@@ -31,16 +48,8 @@ def build(destination, with_backend=False, review_gate=False):
     destination.mkdir(mode=0o700, parents=True, exist_ok=True)
     public = destination / 'public'
     public.mkdir(exist_ok=True)
-    catalogue = json.loads((ROOT / 'data/catalogo-v2.json').read_text())
-    selected = [ROOT / f for f in ROOT_FILES] + [ROOT / 'data' / f for f in DATA_FILES]
-    selected += [ROOT / folder / 'index.html' for folder in PAGE_FOLDERS]
-    selected += [ROOT / row['localPath'].lstrip('/') / 'index.html' for row in catalogue]
-    selected += [p for p in (ROOT / 'assets').rglob('*') if p.is_file() and not p.name.startswith('.')
-                 and p.suffix.lower() in {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico', '.pdf', '.css', '.woff2', '.mp4'}]
-    # The OFL licence travels with the self-hosted typeface; the routers do not serve .txt files.
-    selected += sorted((ROOT / 'assets/fonts').rglob('LICENSE*.txt'))
     manifest = []
-    for source in selected:
+    for source in public_files():
         if not source.is_file():
             raise FileNotFoundError(source)
         relative = source.relative_to(ROOT)
@@ -51,8 +60,7 @@ def build(destination, with_backend=False, review_gate=False):
                          'sha256': hashlib.sha256(target.read_bytes()).hexdigest()})
     backend_files = []
     if with_backend:
-        private_sources = ['Intake.php','Http.php','Views.php','Notifications.php','OdooConnector.php','Backup.php','README.md',
-                           'bin/common.php','bin/check.php','bin/notify.php','bin/backup.php','bin/restore.php']
+        private_sources = list(BACKEND_FILES)
         if review_gate:
             private_sources += ['ReviewGate.php', 'review-router.php', 'review.htaccess.example']
         for relative in private_sources:

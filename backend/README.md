@@ -1,6 +1,6 @@
 # MENIGAR · Recepción de solicitudes en PHP
 
-Backend de recepción y consulta de solicitudes. Conserva datos y archivos por pieza, permite recuperar el resumen y ofrece una bandeja privada al equipo. **No crea órdenes, presupuestos, facturas ni pagos en MotorWin/Odoo.** La selección de ese sistema y su integración siguen pendientes.
+Backend de recepción y consulta de solicitudes. Conserva datos y archivos por pieza, permite recuperar el resumen y ofrece una bandeja privada al equipo. Cada solicitud pasa a Odoo como un cliente y una orden de reparación por pieza (véase «Odoo»). **No crea presupuestos, facturas ni pagos, y no escribe en MotorWin.**
 
 ## Modelo desconocido en una consulta
 
@@ -34,7 +34,7 @@ La configuración real, el secreto y `data/` se conservan entre versiones. Actua
 - Directorio de datos escribible fuera de la raíz pública; archivos privados y base con permisos restringidos.
 - HTTPS para producción y `baseUrl` con el dominio canónico exacto. La aplicación rechaza HTTP y no confía en un `X-Forwarded-Proto` aportado por el visitante.
 - Rutas Apache de `.htaccess` o su equivalente validado en el servidor. La presencia de PHP no prueba que el servidor ejecute las rutas correctamente.
-- Cuota de alojamiento suficiente. `disk_free_space()` mide el disco físico, no la cuota de la cuenta: debe contrastarse con Plesk. El presupuesto de almacenamiento es una barrera adicional y no borra solicitudes.
+- Cuota de alojamiento suficiente. `disk_free_space()` mide el disco físico, no la cuota de la cuenta: debe contrastarse con Plesk. El presupuesto de almacenamiento es una barrera adicional: al llenarse, el formulario deja de aceptar envíos. Nunca se borran solicitudes, solo las fotos y documentos que Odoo ya tiene (véase «Odoo»).
 
 La lectura de Plesk del 15 de octubre confirma PHP 8.3.35, FastCGI, PDO SQLite/MySQL, SQLite 3.26.0, `post_max_size=15M` y `upload_max_filesize=10M`. Los demás límites se leen en ejecución. La prueba local reproduce esos tamaños con PHP 8.3.30; falta la comprobación HTTP en el alojamiento de destino.
 
@@ -74,6 +74,18 @@ El acceso utiliza un formulario con CSRF y una cookie HttpOnly. Al abrir un resu
 
 Las pruebas HTTP aisladas se ejecutan con `python3 -m unittest discover -s tests -p test_php_review_gate.py -v`. Verifican bloqueo anónimo, CSRF, redirecciones internas, limitación de intentos, sesiones separadas, Bearer, Basic, descarga y fallo cerrado de configuración. No prueban Apache/nginx, FastCGI ni TLS en Plesk. La puerta rechaza modo `production`; para el lanzamiento público se genera y valida el paquete normal, conservando la configuración y datos que correspondan.
 
+## Odoo: órdenes, espacio y respuestas del cliente
+
+`OdooSync.php` crea en Odoo el cliente, una orden de reparación por pieza y sus fotos en cuanto se guarda la solicitud. Lo que falle queda en cola y se reintenta desde la bandeja o con esta tarea, que se programa cada 10 minutos:
+
+```sh
+php backend/bin/odoo-sync.php --config /RUTA/PRIVADA/config.php --public-root /RUTA/menigar-web/public
+```
+
+- **Qué solicitudes pasan.** En `review`, solo las de prueba; en `production`, todas. La configuración definitiva se crea con `scripts/crear_config_produccion.py`; `check.php` avisa en `warnings` si se ha copiado algún ajuste de la prueba.
+- **Espacio.** A los siete días de llegar a Odoo (`keepDays`), o en cuanto el almacenamiento pasa del 70 %, se borran de aquí las fotos y documentos que Odoo confirma tener: en una orden de esa solicitud, con el mismo tamaño y la misma huella SHA-1. Si algo no coincide, u Odoo no responde, la copia se queda. Desde entonces solo están en Odoo: la bandeja enlaza a la orden y la copia de seguridad de este servidor ya no los incluye.
+- **Respuestas del cliente.** La confirmación sale siempre de este servidor. Con `repliesToOdoo`, si el cliente la contesta, su respuesta llega a la orden de la primera pieza: antes de enviarla se anota su `Message-ID` en la orden, y Odoo lo reconoce en la respuesta. Si Odoo falla en ese momento, la respuesta llega al buzón. Probado con un Odoo simulado; falta un correo real de ida y vuelta.
+
 ## Avisos al equipo
 
 Destinatario indicado por MENIGAR: `informacion@menigar.com`. Responsable: atención al cliente. Se ha registrado como configuración prevista; la recepción real del aviso por ese buzón sigue pendiente de una prueba en el alojamiento. El remitente del ejemplo utiliza la misma dirección y también debe validarse allí.
@@ -112,7 +124,7 @@ Antes de producción: completar la configuración privada y los accesos, confirm
 
 Con FastCGI es necesario comprobar que Apache transmite `Authorization` a PHP, tanto para el resumen privado como para la bandeja del equipo. El paquete conserva esa cabecera mediante una regla y admite `REDIRECT_HTTP_AUTHORIZATION` tras una reescritura interna; la prueba PHP local no acredita el funcionamiento del FastCGI de Plesk. Véanse [PHP: identificación HTTP](https://www.php.net/manual/es/features.http-auth.php) y [Apache: CGIPassAuth](https://httpd.apache.org/docs/2.4/mod/core.html#cgipassauth).
 
-El límite de almacenamiento de 128 MiB del ejemplo es una barrera de prueba, no una capacidad prevista para el taller. Antes del lanzamiento se debe medir el tamaño habitual de los adjuntos y acordar capacidad y conservación. Con la cuota observada casi llena no se debe subir a la vez un ZIP completo, su extracción y otra copia de WordPress sin calcular su espacio temporal.
+El límite de almacenamiento del ejemplo es de 256 MiB. El formulario reduce las fotos en el navegador a 1.920 px (unos 300 KB cada una) y las copias se borran cuando Odoo las tiene, así que solo debería acercarse al límite si Odoo deja de responder durante semanas. Con la cuota observada casi llena no se debe subir a la vez un ZIP completo, su extracción y otra copia de WordPress sin calcular su espacio temporal.
 
 ## Direcciones antiguas de fotos y documentos
 

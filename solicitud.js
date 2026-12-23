@@ -33,8 +33,32 @@
   const submitLabel = () => form.elements.intent.value === 'repair' ? 'Enviar y obtener la hoja de envío →' : 'Enviar consulta al laboratorio →';
   const attachmentNotice = () => {
     const value=limits(),count=state.units.reduce((sum,item)=>sum+item.files.length,0);
-    $('attachmentNotice').textContent=(count ? `${count} archivo(s) listo(s). ` : '') + `Hasta ${value.maxFilesPerUnit} archivos por pieza (${mb(value.maxFileBytes)} MB c/u, ${mb(value.maxTotalBytes)} MB total). JPG, PNG, WebP o PDF.`;
+    $('attachmentNotice').textContent=(count ? `${count} archivo(s) listo(s). ` : '') + `Hasta ${value.maxFilesPerUnit} archivos por pieza: JPG, PNG, WebP o PDF (máximo ${mb(value.maxFileBytes)} MB cada PDF). Las fotos se reducen solas.`;
   };
+  /* Phone photos weigh several MB. They are redrawn smaller here, on the customer's own device: they upload
+   * sooner, the server holds many more requests, and the place where they were taken is left out.
+   * 1920 px is the largest size Odoo keeps untouched, so the server can check that Odoo has this same file.
+   * Measured on 23 Dec 2026 with 34 real customer photos: at this size and quality all keep a readable number.
+   * Apple counts quality on another scale: its 0.6 compresses like 0.85 elsewhere, and its 0.85 weighs twice as much.
+   * Whatever the browser cannot redraw is sent as it came. */
+  const photoSide = 1920, photoQuality = /^Apple/.test(window.navigator?.vendor) ? 0.6 : 0.85, lightPhoto = 400*1024;
+  let photosReady = Promise.resolve();
+  const openPhoto = file => createImageBitmap(file,{imageOrientation:'from-image'}).catch(() => createImageBitmap(file));
+  async function reducePhoto(file) {
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || typeof createImageBitmap !== 'function') return file;
+    try {
+      const photo = await openPhoto(file), scale = Math.min(1, photoSide/Math.max(photo.width,photo.height));
+      if (scale === 1 && file.size <= lightPhoto) { photo.close(); return file; }
+      const canvas = document.createElement('canvas'), paint = canvas.getContext('2d');
+      canvas.width = Math.max(1,Math.round(photo.width*scale)); canvas.height = Math.max(1,Math.round(photo.height*scale));
+      paint.imageSmoothingQuality = 'high';
+      paint.fillStyle = '#fff'; paint.fillRect(0,0,canvas.width,canvas.height);
+      paint.drawImage(photo,0,0,canvas.width,canvas.height); photo.close();
+      const small = await new Promise(resolve => canvas.toBlob(resolve,'image/jpeg',photoQuality));
+      if (small?.type !== 'image/jpeg' || small.size >= file.size) return file;
+      return new File([small], /\.jpe?g$/i.test(file.name) ? file.name : file.name.replace(/\.[^.]*$/,'')+'.jpg', {type:'image/jpeg'});
+    } catch (_) { return file; }
+  }
   function fileErrors(units=state.units) {
     const value=limits(),errors=[],files=units.flatMap(unit=>unit.files);
     if(units.some(unit=>unit.files.length>value.maxFilesPerUnit))errors.push({message:`Puedes añadir hasta ${value.maxFilesPerUnit} archivos por pieza.`});
@@ -156,7 +180,7 @@
     if (!group) return '';
     const answers = unit.answers || {};
     const uid = escape(unit.id);
-    return `<fieldset class="unit-questions"><legend>${escape(group.title)} *</legend><p class="input-help">Nos ayudan a preparar la reparación. Si no sabes la respuesta, elige «No lo sé».</p><div class="form-grid">${group.questions.map(question => `<div class="field"><label for="q-${uid}-${escape(question.key)}">${escape(question.label)}</label><select id="q-${uid}-${escape(question.key)}" data-unit-answer="${escape(question.key)}"><option value="">Elige una respuesta</option>${question.options.map(([value,label]) => `<option value="${escape(value)}" ${answers[question.key]===value?'selected':''}>${escape(label)}</option>`).join('')}</select></div>`).join('')}</div></fieldset>`;
+    return `<fieldset class="unit-questions"><legend>${escape(group.title)} *</legend><p class="input-help">Nos ayudan a preparar la reparación.${group.questions.every(question => question.options.some(([value]) => value === 'nose')) ? ' Si no sabes la respuesta, elige «No lo sé».' : ''}</p><div class="form-grid">${group.questions.map(question => `<div class="field"><label for="q-${uid}-${escape(question.key)}">${escape(question.label)}</label><select id="q-${uid}-${escape(question.key)}" data-unit-answer="${escape(question.key)}"><option value="">Elige una respuesta</option>${question.options.map(([value,label]) => `<option value="${escape(value)}" ${answers[question.key]===value?'selected':''}>${escape(label)}</option>`).join('')}</select></div>`).join('')}</div></fieldset>`;
   }
 
   function bindQuestions(card) {
@@ -211,16 +235,16 @@
       saveDraft();
     }));
     $('unitsContainer').querySelectorAll('[data-unit-files]').forEach(input => input.addEventListener('change', () => {
-      captureUnits();
-      const unit = state.units.find(item => item.id === input.dataset.unitFiles);
-      const incoming = Array.from(input.files);
-      const errors = fileErrors(state.units.map(item=>item===unit ? {...item,files:[...item.files,...incoming]} : item));
-      if (errors.length) {input.value=''; showErrors(errors); return;}
-      unit.files.push(...incoming);
-      // Selecting one replacement must not silently discard other missing files.
-      unit.missingFiles=pendingFileNames(unit).filter(name => !incoming.some(file => file.name === name));
-      renderUnits(); saveDraft();
-      attachmentNotice();
+      const unit = state.units.find(item => item.id === input.dataset.unitFiles), chosen = Array.from(input.files);
+      input.disabled = true;
+      $('attachmentNotice').textContent = 'Preparando los archivos…';
+      // One photo at a time, so a phone never holds several full-size photos in memory.
+      photosReady = photosReady.catch(() => {}).then(async () => {
+        const incoming = [];
+        for (const file of chosen) incoming.push(await reducePhoto(file));
+        addFiles(unit, incoming, input);
+      });
+      return photosReady;
     }));
     $('unitsContainer').querySelectorAll('[data-remove-file]').forEach(button => button.addEventListener('click', () => {
       captureUnits();
@@ -230,6 +254,20 @@
     $('addUnit').disabled = state.units.length >= 10;
     $('unitsContainer').querySelectorAll('.unit-card').forEach(bindQuestions);
     bindMissingFileActions($('unitsContainer'));
+  }
+
+  function addFiles(unit, incoming, input) {
+    captureUnits();
+    const errors = fileErrors(state.units.map(item=>item===unit ? {...item,files:[...item.files,...incoming]} : item));
+    if (errors.length) {input.value=''; input.disabled=false; attachmentNotice(); showErrors(errors); return;}
+    unit.files.push(...incoming);
+    // Selecting one replacement must not silently discard other missing files.
+    unit.missingFiles=pendingFileNames(unit).filter(name => !incoming.some(file => file.name === name));
+    // The customer may be writing in another field meanwhile: the cursor stays where it was.
+    const typing = document.activeElement, from = typing?.selectionStart, to = typing?.selectionEnd;
+    renderUnits(); saveDraft(); attachmentNotice();
+    const field = typing?.id ? $(typing.id) : null;
+    if (field && field !== typing) { field.focus({preventScroll:true}); if (typeof from === 'number') field.setSelectionRange(from,to); }
   }
 
   function validateStep(step) {
@@ -320,7 +358,11 @@
     const target=Number(button.dataset.stepJump);
     if(target<state.step){captureUnits();goStep(target);}
   }));
-  form.querySelectorAll('[data-next]').forEach(button=>button.addEventListener('click',()=>{if(validateStep(state.step))goStep(state.step+1);}));
+  form.querySelectorAll('[data-next]').forEach(button=>button.addEventListener('click',async()=>{
+    // Photos still being prepared are part of the request: wait for them instead of leaving them out.
+    button.disabled=true; await photosReady.catch(()=>{}); button.disabled=false;
+    if(validateStep(state.step))goStep(state.step+1);
+  }));
   form.querySelectorAll('[data-back]').forEach(button=>button.addEventListener('click',()=>{captureUnits();goStep(state.step-1);}));
   form.addEventListener('input',event=>{state.pending=false;event.target.removeAttribute('aria-invalid');updateConditionalFields();saveDraft();});
   form.addEventListener('change',()=>{updateConditionalFields();saveDraft();});

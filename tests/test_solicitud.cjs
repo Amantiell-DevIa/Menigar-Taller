@@ -14,7 +14,7 @@ const questionsSource = fs.readFileSync(path.join(root, 'data/preguntas-pieza.js
 const decode = value => String(value || '').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 const draftKey = search => 'menigar-request-v2:' + new URLSearchParams(search).toString();
 
-function fixture(search = '', storage = new Map()) {
+function fixture(search = '', storage = new Map(), browser = {}) {
   const nodes = new Map(), posted = [];
   let active = null, counter = 0;
   class Element {
@@ -105,7 +105,8 @@ function fixture(search = '', storage = new Map()) {
     getElementById:element,
     querySelectorAll(selector) { return selector === '.request-step' ? sections : selector === '[data-step-label]' ? progress : []; }
   };
-  const context={window:{},document,location:{search},URLSearchParams,Map,Set,Uint8Array,console,
+  if (browser.canvas) document.createElement=browser.canvas;
+  const context={window:{},document,location:{search},URLSearchParams,Map,Set,Uint8Array,console,...browser.globals,
     crypto:{randomUUID:()=>`test-unit-${++counter}-0123456789`},
     sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
     fetch:async (url,options) => {
@@ -140,6 +141,19 @@ async function receiptMarkup(data) {
   vm.createContext(context);vm.runInContext(receiptSource,context,{filename:'receipt.js'});
   for(let turn=0;turn<5;turn++)await Promise.resolve();
   return node.innerHTML;
+}
+/** A browser that can redraw photos: `size` gives the pixels of each file, `weigh` the bytes of the new JPEG. */
+function photoBrowser({size, weigh=()=>300*1024, open=async()=>{}}) {
+  const drawn=[], options=[], qualities=[];
+  return {drawn,options,qualities,
+    canvas:tag=>{ assert.equal(tag,'canvas');
+      const canvas={getContext:()=>({fillRect(){},drawImage(_photo,_x,_y,width,height){drawn.push([width,height]);}}),
+        toBlob(done,type,quality){ qualities.push(quality); done({type,size:weigh(canvas)}); }};
+      return canvas; },
+    globals:{
+      createImageBitmap:async(file,option)=>{ options.push(option); await open(file,option); const [width,height]=size(file); return {width,height,close(){}}; },
+      File:class { constructor([blob],name,{type}) { this.name=name; this.type=type; this.size=blob.size; } }
+    }};
 }
 let passed=0;
 async function test(name, run) { await run();passed++;console.log('✓ '+name); }
@@ -334,6 +348,29 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     assert.equal('year' in plain.posted[0].vehicle,false);
   });
 
+  await test('La ayuda de las preguntas solo ofrece «No lo sé» donde se puede elegir, y así se envía (23-12-2026).', async()=>{
+    const abs=savedDraft([]);Object.assign(abs.units[0],{answers:{abs_testigo:'nose',abs_frena:'si',abs_fuga:'nose'}});
+    const view=fixture('',withDraft(abs)); await view.ready();
+    const markup=view.element('unitsContainer').innerHTML;
+    assert.match(markup,/elige «No lo sé»/);
+    assert.equal(markup.match(/<option value="nose"/g).length,3);
+    view.element('privacyRead').checked=true; view.element('conditionsRead').checked=true;
+    await view.form.emit('submit');
+    assert.deepEqual(view.posted[0].units[0].answers,{abs_testigo:'nose',abs_frena:'si',abs_fuga:'nose'});
+    const ecu=savedDraft([]);Object.assign(ecu.units[0],{componentKey:'ecu',componentName:'Centralitas de motor',answers:{}});
+    const other=fixture('',withDraft(ecu)); await other.ready();
+    assert.match(other.element('unitsContainer').innerHTML,/Preguntas sobre la centralita de motor/);
+    assert.equal(other.element('unitsContainer').innerHTML.includes('No lo sé'),false);
+  });
+
+  await test('El resguardo nombra los archivos que ya solo tiene el laboratorio, sin un enlace roto (23-12-2026).', async()=>{
+    const markup=await receiptMarkup({reference:'SOL-TEST',mode:'production',intent:'consultation',customer:{name:'Prueba'},vehicle:{},filesAtLaboratory:['a'.repeat(48)],
+      units:[{componentName:'ABS y ESP',attachments:[{id:'a'.repeat(48),name:'etiqueta.jpg'},{id:'b'.repeat(48),name:'informe.pdf'}]}]});
+    assert.match(markup,/<li>etiqueta\.jpg · en el laboratorio<\/li>/);
+    assert.match(markup,/data-file="b{48}"[^>]*>informe\.pdf<\/a>/);
+    assert.equal(markup.includes('data-file="'+'a'.repeat(48)),false);
+  });
+
   await test('El resumen no presenta España por defecto como dirección de una consulta; conserva los datos de envío reales.', async()=>{
     const data={reference:'SOL-TEST',mode:'review',intent:'consultation',customer:{name:'Prueba',email:'test@example.invalid',phone:'600000000',country:'España',returnCountry:'España'},vehicle:{brand:'Honda',model:'',modelUnknown:true},units:[]};
     const consultation=await receiptMarkup(data);
@@ -396,6 +433,76 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     const view=fixture('?tipo=consulta');
     await view.ready();
     assert.equal(view.element('taxId').required,false);
+  });
+
+  await test('Una foto del móvil se reduce a 1.920 px antes de adjuntarse; el PDF se queda como está (23-12-2026).', async()=>{
+    const browser=photoBrowser({size:()=>[4032,3024]});
+    const view=fixture('',withDraft(savedDraft([])),browser); await view.ready();
+    const input=view.element('files-pieza-prueba');
+    // Over the 5 MB limit as it left the camera: it fits once reduced.
+    input.files=[{name:'IMG_0001.jpeg',type:'image/jpeg',size:8*1024*1024},{name:'captura.png',type:'image/png',size:2*1024*1024},{name:'diagnosis.pdf',type:'application/pdf',size:900*1024}];
+    await input.emit('change');
+    assert.deepEqual(browser.drawn,[[1920,1440],[1920,1440]]);
+    assert.equal(browser.options[0].imageOrientation,'from-image');
+    assert.equal(view.element('formErrors').innerHTML,'');
+    const markup=view.element('unitsContainer').innerHTML;
+    assert.match(markup,/IMG_0001\.jpeg · 0\.29 MB/); assert.match(markup,/captura\.jpg · 0\.29 MB/); assert.match(markup,/diagnosis\.pdf · 0\.88 MB/);
+    assert.match(view.element('attachmentNotice').textContent,/^3 archivo\(s\) listo\(s\)\. .*Las fotos se reducen solas\.$/);
+  });
+
+  await test('El iPhone y Safari usan la calidad de Apple que comprime igual que la de los demás (23-12-2026).', async()=>{
+    for (const [vendor,quality] of [['Apple Computer, Inc.',0.6],['Google Inc.',0.85],['',0.85]]) {
+      const browser=photoBrowser({size:()=>[4032,3024]}); browser.globals.window={navigator:{vendor}};
+      const view=fixture('',withDraft(savedDraft([])),browser); await view.ready();
+      const input=view.element('files-pieza-prueba'); input.files=[{name:'IMG_0001.jpeg',type:'image/jpeg',size:3*1024*1024}];
+      await input.emit('change');
+      assert.deepEqual(browser.qualities,[quality]);
+    }
+  });
+
+  await test('Una foto ya ligera, o que saldría más pesada, se envía tal cual.', async()=>{
+    const browser=photoBrowser({size:file=>file.name==='ligera.jpg'?[1600,1200]:[2048,1536],weigh:()=>700*1024});
+    const view=fixture('',withDraft(savedDraft([])),browser); await view.ready();
+    const input=view.element('files-pieza-prueba');
+    input.files=[{name:'ligera.jpg',type:'image/jpeg',size:250*1024},{name:'whatsapp.jpg',type:'image/jpeg',size:500*1024}];
+    await input.emit('change');
+    assert.equal(browser.drawn.length,1);
+    assert.match(view.element('unitsContainer').innerHTML,/ligera\.jpg · 0\.24 MB/);
+    assert.match(view.element('unitsContainer').innerHTML,/whatsapp\.jpg · 0\.49 MB/);
+  });
+
+  await test('Un navegador antiguo que no conoce la opción de giro la reduce igual; si no puede abrirla, va la original.', async()=>{
+    const old=photoBrowser({size:()=>[4000,3000],open:async(_file,option)=>{ if(option) throw new TypeError('imageOrientation'); }});
+    const view=fixture('',withDraft(savedDraft([])),old); await view.ready();
+    const input=view.element('files-pieza-prueba');
+    input.files=[{name:'etiqueta.jpg',type:'image/jpeg',size:3*1024*1024}]; await input.emit('change');
+    assert.match(view.element('unitsContainer').innerHTML,/etiqueta\.jpg · 0\.29 MB/);
+    const broken=photoBrowser({size:()=>[1,1],open:async()=>{ throw new Error('no se puede abrir'); }});
+    const other=fixture('',withDraft(savedDraft([])),broken); await other.ready();
+    const field=other.element('files-pieza-prueba');
+    field.files=[{name:'etiqueta.jpg',type:'image/jpeg',size:3*1024*1024}]; await field.emit('change');
+    assert.match(other.element('unitsContainer').innerHTML,/etiqueta\.jpg · 3\.00 MB/);
+  });
+
+  await test('«Continuar» espera a las fotos y no se pierde lo que se escribe mientras tanto.', async()=>{
+    let ready; const waiting=new Promise(resolve=>{ready=resolve;});
+    const browser=photoBrowser({size:()=>[4000,3000],open:()=>waiting});
+    const draft=savedDraft([]); draft.step=1;
+    const view=fixture('',withDraft(draft),browser); await view.ready();
+    const input=view.element('files-pieza-prueba');
+    input.files=[{name:'etiqueta.jpg',type:'image/jpeg',size:3*1024*1024}];
+    const adding=input.emit('change');
+    assert.equal(input.disabled,true);
+    assert.equal(view.element('attachmentNotice').textContent,'Preparando los archivos…');
+    view.element('symptoms-pieza-prueba').value='Escrito mientras se preparaba la foto';
+    const going=view.next[1].emit('click'); await view.ready();
+    assert.equal(view.sections[1].hidden,false,'no pasa a la revisión sin la foto');
+    assert.equal(view.next[1].disabled,true);
+    ready(); await adding; await going;
+    assert.equal(view.sections[2].hidden,false);
+    assert.equal(view.next[1].disabled,false);
+    assert.match(view.element('reviewContent').innerHTML,/Escrito mientras se preparaba la foto/);
+    assert.match(view.element('reviewContent').innerHTML,/<dt>Archivos adjuntos<\/dt><dd>etiqueta\.jpg<\/dd>/);
   });
 
   console.log('\n'+passed+' pruebas del controlador real de solicitud superadas.');

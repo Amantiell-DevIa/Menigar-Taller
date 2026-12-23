@@ -120,7 +120,7 @@
     data.units.forEach((unit, index) => {
       const unitCode = data.reference + '-P' + (index + 1);
       const filesList = Array.isArray(unit.attachments) && unit.attachments.length
-        ? '<div class="doc-unit-files"><strong>Archivos adjuntos (' + unit.attachments.length + '):</strong><ul>' + unit.attachments.map(file => '<li><a href="#" data-file="' + escape(file.id) + '" data-name="' + escape(file.downloadName || file.name) + '">' + escape(file.name) + '</a></li>').join('') + '</ul></div>'
+        ? '<div class="doc-unit-files"><strong>Archivos adjuntos (' + unit.attachments.length + '):</strong><ul>' + unit.attachments.map(file => '<li>' + ((data.filesAtLaboratory || []).includes(file.id) ? escape(file.name) + ' · en el laboratorio' : '<a href="#" data-file="' + escape(file.id) + '" data-name="' + escape(file.downloadName || file.name) + '">' + escape(file.name) + '</a>') + '</li>').join('') + '</ul></div>'
         : '';
       html += '<section class="piece doc-unit-card">'
         + '<div class="doc-unit-header">'

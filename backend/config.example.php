@@ -16,7 +16,8 @@ return [
     'maxTotalFiles' => 50, // Effective limit also respects PHP max_file_uploads.
     'maxUnits' => 10,
     'minFreeBytes' => 50 * 1024 * 1024,
-    'storageBudgetBytes' => 128 * 1024 * 1024, // Confirm account quota before production.
+    // Requests stop when this is full. Copies Odoo already has are deleted first ('odoo' => 'keepDays').
+    'storageBudgetBytes' => 256 * 1024 * 1024, // Confirm account quota before production.
     'requestsPerHour' => 30,
     'staffUsers' => [
         // 'name' => password_hash('a password chosen by that person', PASSWORD_DEFAULT),
@@ -36,5 +37,19 @@ return [
         'transport' => 'spool', // Private test spool; never sends mail. Production: sendmail.
         'to' => 'informacion@menigar.com', // Confirmed: customer service.
         'from' => 'informacion@menigar.com', // Validate acceptance/delivery in the target MTA.
+        'immediate' => true, // Notify the team right after saving, without waiting for bin/notify.php.
+        'customerCopy' => true, // Email the customer a copy of what they sent.
+        // While mode is «review», the copy only goes to these addresses or «@domains».
+        'customerTestAllowed' => [],
+    ],
+    // Every request becomes a customer and one repair order per piece in Odoo (backend/OdooSync.php).
+    // scripts/crear_config_produccion.py writes this block for the public site.
+    'odoo' => [
+        'url' => '', // https://company.odoo.com
+        'keyFile' => __DIR__ . '/odoo-clave.txt', // Written by scripts/guardar_clave_odoo.py. Never paste the key here.
+        // 'onlyTestData' => true, // Left out: true in «review», false in «production».
+        // 'testTag' => 'PRUEBA formulario', // Only for tests.
+        'repliesToOdoo' => false, // true: the customer's reply to their copy is kept in the order, not in the mailbox.
+        'keepDays' => 7, // Days a photo stays here once Odoo has it; sooner when the space is 70 % full.
     ],
 ];
