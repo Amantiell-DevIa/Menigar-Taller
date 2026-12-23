@@ -116,6 +116,19 @@ SQL);
         return $row;
     }
 
+    /** Whether the request still has to go to Odoo. */
+    public function waiting(string $reference): bool
+    {
+        return $this->configured() && in_array($this->state($reference)['state'] ?? '', ['queued', 'error'], true);
+    }
+
+    /** Whether another run is sending the request right now. */
+    public function sending(string $reference): bool
+    {
+        $row = $this->state($reference);
+        return $row !== null && $row['state'] === 'queued' && (int) $row['next_attempt'] > time();
+    }
+
     /** Links that open each order in Odoo. */
     public function orderUrl(int $id): string
     {
@@ -123,13 +136,15 @@ SQL);
     }
 
     /**
-     * Sends the requests that are due (or only $only, now, whatever its schedule).
+     * Sends the requests that are due, or only $only: now, whatever its schedule, or with $force false only if it is due.
      * Returns [reference => 'sent'|'error'|'skipped'].
      */
-    public function run(int $limit = 5, ?string $only = null): array
+    public function run(int $limit = 5, ?string $only = null, bool $force = true): array
     {
         if (!$this->configured()) return [];
-        if ($only !== null) {
+        if ($only !== null && !$force) {
+            $rows = [$this->intake->one("SELECT * FROM odoo_sync WHERE request_reference=? AND state IN ('queued','error') AND next_attempt<=?", [$only, time()])];
+        } elseif ($only !== null) {
             $this->queue($only);
             $this->intake->execute("UPDATE odoo_sync SET next_attempt=0, state=CASE WHEN state='skipped' THEN 'queued' ELSE state END WHERE request_reference=? AND state<>'sent'", [$only]);
             $rows = [$this->intake->one('SELECT * FROM odoo_sync WHERE request_reference=?', [$only])];

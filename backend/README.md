@@ -76,7 +76,7 @@ Las pruebas HTTP aisladas se ejecutan con `python3 -m unittest discover -s tests
 
 ## Odoo: órdenes, espacio y respuestas del cliente
 
-`OdooSync.php` crea en Odoo el cliente, una orden de reparación por pieza y sus fotos en cuanto se guarda la solicitud. Lo que falle queda en cola y se reintenta desde la bandeja o con esta tarea, que se programa cada 10 minutos:
+`OdooSync.php` crea en Odoo el cliente, una orden de reparación por pieza y sus fotos. Odoo y el correo de confirmación tardan unos diez segundos, así que el cliente no los espera: el servidor contesta en cuanto guarda la solicitud y la página, ya con la confirmación a la vista, pide el resto en segundo plano (`POST /api/terminar`). Lo que falle o se corte queda en cola y lo recoge esta tarea, que se programa cada 10 minutos; Odoo también se puede reintentar desde la bandeja:
 
 ```sh
 php backend/bin/odoo-sync.php --config /RUTA/PRIVADA/config.php --public-root /RUTA/menigar-web/public

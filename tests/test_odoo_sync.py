@@ -1,5 +1,6 @@
 """The form's Odoo connector, run end to end: a real form submission on the PHP backend
 reaches a fake Odoo 19 JSON-2 server (tests/test_prueba_odoo.FakeOdoo)."""
+from concurrent.futures import ThreadPoolExecutor
 import base64
 import json
 import re
@@ -64,7 +65,7 @@ class OdooSyncTests(unittest.TestCase):
     def staff(self):
         return {'Authorization': 'Basic ' + base64.b64encode(('test-staff:' + self.service.password).encode()).decode()}
 
-    def submit(self, email='taller@example.invalid', tax_id='B00000000', weight=0, answers=ABS_ANSWERS, **customer):
+    def submit(self, email='taller@example.invalid', tax_id='B00000000', weight=0, answers=ABS_ANSWERS, finish=True, expected=201, **customer):
         pdf = b'%PDF-1.4\n% isolated test\n' + (b'%' + b'0' * weight + b'\n' if weight else b'') + b'%%EOF'
         png = base.TestFormForTheTeamTests.tiny_png()
         unit = {'componentKey': 'abs', 'componentName': 'ABS y ESP', 'reference': '1K0 907 379 AD', 'manufacturer': 'ATE',
@@ -78,9 +79,10 @@ class OdooSyncTests(unittest.TestCase):
                    'units': [unit, {**unit, 'componentKey': 'cuadro', 'componentName': 'Cuadros de instrumentos', 'reference': '', 'unknownReference': True,
                                     'answers': {}, 'attachments': [{'uploadKey': 'u1a0', 'name': 'etiqueta-cuadro.png', 'mime': 'image/png', 'size': len(png)}]}],
                    'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'test-v1'}}
-        status, saved, _ = self.client.submit(payload, [('u0a0', 'etiqueta.pdf', 'application/pdf', pdf), ('u1a0', 'etiqueta-cuadro.png', 'image/png', png)])
-        self.assertEqual(status, 201, saved)
-        self.receipt = saved['requestId']
+        status, saved, _ = self.client.submit(payload, [('u0a0', 'etiqueta.pdf', 'application/pdf', pdf), ('u1a0', 'etiqueta-cuadro.png', 'image/png', png)], finish=finish)
+        self.assertEqual(status, expected, saved)
+        if expected != 201: return saved['error']
+        self.saved, self.receipt = saved, saved['requestId']
         return saved['reference']
 
     def database(self, sql, *values):
@@ -424,17 +426,56 @@ class OdooSyncTests(unittest.TestCase):
         self.assertEqual(self.customer_mail(reference)['replyTo'], '')
         self.assertEqual(self.sync_row(reference, 'error')['state'], 'error')
 
-    def test_no_lo_se_reaches_odoo_and_a_missing_option_never_stops_the_order(self):
-        yes_no = [['si', 'Sí'], ['no', 'No']]
+    def test_the_customer_does_not_wait_for_odoo_and_nothing_is_sent_twice(self):
+        # 23 Dec 2026: with one piece and one photo, the customer looked at «Guardando solicitud…» for 12 seconds.
+        self.configure(odoo={'repliesToOdoo': True}, notifications={'customerCopy': True, 'customerTestAllowed': ['@example.invalid']})
+        reference = self.submit(finish=False)
+        self.assertTrue(self.saved['unfinished'])
+        self.assertEqual((FakeOdoo.vistas, self.sync_row(reference)['state']), ([], 'queued'))
+        original, FakeOdoo.responder = FakeOdoo.responder, lambda server, *answer: (time.sleep(.05), original(server, *answer))[1]
+        self.addCleanup(setattr, FakeOdoo, 'responder', original)
+        with ThreadPoolExecutor(3) as pool:  # The page reloaded twice while the first one was still working.
+            answers = list(pool.map(lambda _: self.client.finish(self.saved), range(3)))
+        self.assertEqual([status for status, *_ in answers], [200] * 3)
+        self.assertEqual(self.sync_row(reference)['state'], 'sent')
+        self.assertEqual([order['name'] for order in FakeOdoo.datos['repair.order']], [reference + '-P1', reference + '-P2'])
+        self.assertEqual(self.customer_mail(reference)['replyTo'], 'catchall@empresa-de-prueba.odoo.com')
+        self.assertEqual(self.database("SELECT count(*) FROM events WHERE request_reference=? AND kind LIKE 'customer_email%'", reference), [(1,)])
+        self.assertEqual(self.client.finish(self.saved)[1], {'unfinished': False})
+
+    def test_if_the_page_closes_too_soon_the_scheduled_task_does_the_rest(self):
+        self.configure(odoo={'repliesToOdoo': True}, notifications={'customerCopy': True, 'customerTestAllowed': ['@example.invalid']})
+        reference = self.submit(finish=False)
+        result = self.scheduled()
+        self.assertEqual((result['requests'][reference], result['emailsSent']), ('sent', 1))
+        mail = self.customer_mail(reference)
+        self.assertEqual(mail['replyTo'], 'catchall@empresa-de-prueba.odoo.com')
+        self.assertIn('/resumen.html#' + self.receipt, mail['body'])
+        # The link's token is kept only until the email goes out.
+        self.assertEqual(self.database('SELECT * FROM customer_copies'), [])
+        self.assertEqual(self.scheduled()['emailsSent'], 0)
+
+    def test_the_backend_runs_on_the_sqlite_of_the_hosting(self):
+        # Hostytec has SQLite 3.26 (this computer, a newer one): these came later.
+        for path in (ROOT / 'backend').rglob('*.php'):
+            for sql in ['RETURNING token', 'RETURNING *', 'DROP COLUMN', 'STRICT;']: self.assertNotIn(sql, path.read_text(), path)
+
+    def test_abs_questions_take_only_yes_or_no(self):
+        # 23 Dec 2026: the team ruled out «No lo sé».
+        error = self.submit(answers={**ABS_ANSWERS, 'abs_fuga': 'nose'}, expected=422)
+        self.assertIn('Responde a las preguntas de la pieza 1', error)
+        self.assertEqual(FakeOdoo.datos['repair.order'], [])
+
+    def test_an_option_missing_in_odoo_never_stops_the_order(self):
         fields = FakeOdoo.campos_por_modelo['repair.order']
-        fields['x_menigar_abs_frena'], fields['x_menigar_abs_fuga'] = ({'type': 'selection', 'selection': options} for options in (yes_no, [*yes_no, ['nose', 'No lo sé']]))
-        reference = self.submit(answers={'abs_testigo': 'nose', 'abs_frena': 'nose', 'abs_fuga': 'nose'})
+        fields['x_menigar_abs_frena'], fields['x_menigar_abs_fuga'] = ({'type': 'selection', 'selection': options} for options in ([['si', 'Sí']], [['si', 'Sí'], ['no', 'No']]))
+        reference = self.submit(answers={'abs_testigo': 'no', 'abs_frena': 'no', 'abs_fuga': 'no'})
         row = self.sync_row(reference, 'sent')
         self.assertEqual(row['state'], 'sent', row['last_error'])
         order = FakeOdoo.datos['repair.order'][0]
         self.assertNotIn('x_menigar_abs_frena', order)
-        self.assertEqual(order['x_menigar_abs_fuga'], 'nose')
-        self.assertIn('<strong>¿Frena el coche correctamente?:</strong> No lo sé', order['internal_notes'])
+        self.assertEqual(order['x_menigar_abs_fuga'], 'no')
+        self.assertIn('<strong>¿Frena el coche correctamente?:</strong> No', order['internal_notes'])
 
     def test_on_the_public_site_real_customers_reach_odoo_without_the_test_label(self):
         reference = self.submit(email='alguien@gmail.com')

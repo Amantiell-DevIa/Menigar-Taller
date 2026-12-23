@@ -117,13 +117,19 @@ class Client:
     def json(self, path, payload, headers=None):
         return self.request(path, json.dumps(payload).encode(), {'Origin': self.service.base, 'X-CSRF-Token': self.config['csrfToken'], 'Content-Type': 'application/json', **(headers or {})})
 
-    def submit(self, payload, files=None, headers=None):
+    def finish(self, saved):
+        """What the form asks for in the background, with the confirmation already on screen."""
+        return self.request('/api/terminar', b'', {'Origin': self.service.base, 'X-CSRF-Token': self.config['csrfToken'], 'X-Receipt-Token': saved['requestId']})
+
+    def submit(self, payload, files=None, headers=None, finish=True):
         boundary = 'menigar-test-' + uuid.uuid4().hex
         chunks = [('Content-Disposition: form-data; name="payload"\r\n\r\n' + json.dumps(payload)).encode()]
         for key, name, mime, blob in files or []:
             chunks.append(('Content-Disposition: form-data; name="files[' + key + ']"; filename="' + name + '"\r\nContent-Type: ' + mime + '\r\n\r\n').encode() + blob)
         body = b''.join(b'--' + boundary.encode() + b'\r\n' + part + b'\r\n' for part in chunks) + b'--' + boundary.encode() + b'--\r\n'
-        return self.request('/api/solicitudes', body, {'Origin': self.service.base, 'X-CSRF-Token': self.config['csrfToken'], 'Content-Type': 'multipart/form-data; boundary=' + boundary, **(headers or {})})
+        answer = self.request('/api/solicitudes', body, {'Origin': self.service.base, 'X-CSRF-Token': self.config['csrfToken'], 'Content-Type': 'multipart/form-data; boundary=' + boundary, **(headers or {})})
+        if finish and answer[0] in (200, 201) and answer[1]['unfinished']: self.finish(answer[1])
+        return answer
 
 
 @unittest.skipUnless(Path(PHP).is_file(), 'Set MENIGAR_PHP to a PHP 8.3 runtime')
@@ -631,6 +637,16 @@ class CustomerCopyTests(unittest.TestCase):
         time.sleep(.3)
         self.assertIsNone(self.spooled(saved['reference']))
         self.assertIn('customer_email_skipped', self.events(saved['reference']))
+
+    def test_finishing_a_request_needs_its_private_token_and_this_page(self):
+        saved = self.send('ana@menigar.com')
+        client = Client(self.service)
+        good = {'Origin': self.service.base, 'X-CSRF-Token': client.config['csrfToken'], 'X-Receipt-Token': saved['requestId']}
+        for change, expected in [({'X-Receipt-Token': 'a' * 43}, 404), ({'X-Receipt-Token': ''}, 404),
+                                 ({'X-CSRF-Token': 'otro'}, 419), ({'Origin': 'https://otra-web.example'}, 403)]:
+            self.assertEqual(client.request('/api/terminar', b'', {**good, **change})[0], expected, change)
+        self.assertEqual(client.request('/api/terminar', b'', good)[:2], (200, {'unfinished': False}))
+        self.assertEqual(self.events(saved['reference']).count('customer_email_test_spooled'), 1)
 
     def test_in_the_test_other_addresses_are_never_written_to(self):
         saved = self.send('cliente-real@gmail.com')

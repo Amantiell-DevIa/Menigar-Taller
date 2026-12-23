@@ -15,7 +15,7 @@ const decode = value => String(value || '').replace(/&quot;/g,'"').replace(/&#39
 const draftKey = search => 'menigar-request-v2:' + new URLSearchParams(search).toString();
 
 function fixture(search = '', storage = new Map(), browser = {}) {
-  const nodes = new Map(), posted = [];
+  const nodes = new Map(), posted = [], finished=[];
   let active = null, counter = 0;
   class Element {
     constructor(id = '') {
@@ -32,6 +32,7 @@ function fixture(search = '', storage = new Map(), browser = {}) {
       for (const callback of this.events.get(name) || []) await callback({target:this,preventDefault(){}});
     }
     focus() { active=this.id; }
+    scrollIntoView() { this.broughtIntoView=true; }
     setAttribute(name,value) { this.attributes[name]=value; }
     removeAttribute(name) { delete this.attributes[name]; }
     getClientRects() { return this.hidden ? [] : [{}]; }
@@ -111,15 +112,16 @@ function fixture(search = '', storage = new Map(), browser = {}) {
     sessionStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},
     fetch:async (url,options) => {
       if (url === '/api/config') return {ok:true,json:async()=>({mode:'review',submissions:true,transport:'json'})};
+      if (url === '/api/terminar') { finished.push({options,shown:!element('confirmation').hidden}); return {ok:true,json:async()=>({unfinished:false})}; }
       assert.equal(url,'/api/solicitudes'); posted.push(JSON.parse(options.body));
-      return {ok:true,status:201,json:async()=>({reference:'SOL-20261017-FAKE0001',mode:'review',summaryUrl:'/resumen.html#'+'a'.repeat(43),downloadUrl:'/resumen.html#'+'a'.repeat(43)+'&descargar=datos'})};
+      return {ok:true,status:201,json:async()=>({reference:'SOL-20261017-FAKE0001',mode:'review',requestId:'a'.repeat(43),unfinished:Boolean(browser.unfinished),summaryUrl:'/resumen.html#'+'a'.repeat(43),downloadUrl:'/resumen.html#'+'a'.repeat(43)+'&descargar=datos'})};
     }
   };
   vm.createContext(context);
   vm.runInContext(catalogueSource,context,{filename:'data/catalogo-v2.js'});
   vm.runInContext(questionsSource,context,{filename:'data/preguntas-pieza.js'});
   vm.runInContext(requestSource,context,{filename:'solicitud.js'});
-  return {element,nodes,storage,posted,next,back,form,sections,active:()=>active,
+  return {element,nodes,storage,posted,finished,next,back,form,sections,active:()=>active,
     draft:()=>JSON.parse(storage.get(draftKey(search))),
     // Promise callbacks from the mocked configuration endpoint, never a timer.
     ready:async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve();}
@@ -223,6 +225,8 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     await view.form.emit('submit');
     assert.equal(view.posted.length,1);
     assert.deepEqual(view.posted[0].units[0].attachments,[]);
+    assert.equal(view.element('confirmation').hidden,false);
+    assert.equal(view.element('confirmation').broughtIntoView,true,'el cliente ve la confirmación al enviar, también en el iPhone');
     assert.equal(view.posted[0].contextQuery,'La pantalla no enciende');
   });
 
@@ -348,19 +352,28 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     assert.equal('year' in plain.posted[0].vehicle,false);
   });
 
-  await test('La ayuda de las preguntas solo ofrece «No lo sé» donde se puede elegir, y así se envía (23-12-2026).', async()=>{
-    const abs=savedDraft([]);Object.assign(abs.units[0],{answers:{abs_testigo:'nose',abs_frena:'si',abs_fuga:'nose'}});
+  await test('Las preguntas de ABS solo admiten Sí o No, también en un borrador antiguo con «No lo sé» (23-12-2026).', async()=>{
+    const abs=savedDraft([]);Object.assign(abs.units[0],{answers:{abs_testigo:'nose',abs_frena:'si',abs_fuga:'no'}});
     const view=fixture('',withDraft(abs)); await view.ready();
     const markup=view.element('unitsContainer').innerHTML;
-    assert.match(markup,/elige «No lo sé»/);
-    assert.equal(markup.match(/<option value="nose"/g).length,3);
+    assert.equal(markup.includes('No lo sé'),false);
+    const selects=markup.split('data-unit-answer="').slice(1).map(part=>[...part.split('</select>')[0].matchAll(/<option value="([^"]*)"/g)].map(option=>option[1]));
+    assert.deepEqual(selects,[['','si','no'],['','si','no'],['','si','no']]);
     view.element('privacyRead').checked=true; view.element('conditionsRead').checked=true;
     await view.form.emit('submit');
-    assert.deepEqual(view.posted[0].units[0].answers,{abs_testigo:'nose',abs_frena:'si',abs_fuga:'nose'});
-    const ecu=savedDraft([]);Object.assign(ecu.units[0],{componentKey:'ecu',componentName:'Centralitas de motor',answers:{}});
-    const other=fixture('',withDraft(ecu)); await other.ready();
-    assert.match(other.element('unitsContainer').innerHTML,/Preguntas sobre la centralita de motor/);
-    assert.equal(other.element('unitsContainer').innerHTML.includes('No lo sé'),false);
+    assert.equal(view.posted.length,0);
+    assert.match(view.element('formErrors').innerHTML,/responde «¿Está el testigo de ABS encendido en el cuadro\?»/);
+  });
+
+  await test('Odoo y el correo se piden con la confirmación ya a la vista, y solo si quedan pendientes (23-12-2026).', async()=>{
+    for (const unfinished of [true,false]) {
+      const view=fixture('',withDraft(savedDraft([])),{unfinished}); await view.ready();
+      view.element('privacyRead').checked=true; view.element('conditionsRead').checked=true;
+      await view.form.emit('submit');
+      assert.equal(view.element('confirmation').hidden,false);
+      assert.deepEqual(view.finished.map(request=>[request.shown,request.options.method,request.options.keepalive,request.options.headers['X-Receipt-Token']]),
+        unfinished?[[true,'POST',true,'a'.repeat(43)]]:[]);
+    }
   });
 
   await test('El resguardo nombra los archivos que ya solo tiene el laboratorio, sin un enlace roto (23-12-2026).', async()=>{
@@ -406,6 +419,7 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     const view=fixture('',new Map([[receiptKey,JSON.stringify({result,intent:'repair',units:[{componentName:'ABS y ESP',reference:'R-1'}]})]]));
     await view.ready();
     assert.equal(view.element('confirmation').hidden,false);
+    assert.equal(view.element('confirmation').broughtIntoView,undefined,'al recargar, la página no salta');
     assert.match(view.element('confirmationTitle').textContent,/hoja de envío/);
     assert.match(view.element('confirmationKicker').textContent,/^Prueba · Solicitud de envío/);
     assert.equal(view.element('confirmationUnits').innerHTML.includes('equipo'),false);

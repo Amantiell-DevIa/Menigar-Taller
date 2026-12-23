@@ -180,7 +180,7 @@
     if (!group) return '';
     const answers = unit.answers || {};
     const uid = escape(unit.id);
-    return `<fieldset class="unit-questions"><legend>${escape(group.title)} *</legend><p class="input-help">Nos ayudan a preparar la reparación.${group.questions.every(question => question.options.some(([value]) => value === 'nose')) ? ' Si no sabes la respuesta, elige «No lo sé».' : ''}</p><div class="form-grid">${group.questions.map(question => `<div class="field"><label for="q-${uid}-${escape(question.key)}">${escape(question.label)}</label><select id="q-${uid}-${escape(question.key)}" data-unit-answer="${escape(question.key)}"><option value="">Elige una respuesta</option>${question.options.map(([value,label]) => `<option value="${escape(value)}" ${answers[question.key]===value?'selected':''}>${escape(label)}</option>`).join('')}</select></div>`).join('')}</div></fieldset>`;
+    return `<fieldset class="unit-questions"><legend>${escape(group.title)} *</legend><p class="input-help">Nos ayudan a preparar la reparación. Hay que responder a todas.</p><div class="form-grid">${group.questions.map(question => `<div class="field"><label for="q-${uid}-${escape(question.key)}">${escape(question.label)}</label><select id="q-${uid}-${escape(question.key)}" data-unit-answer="${escape(question.key)}"><option value="">Elige una respuesta</option>${question.options.map(([value,label]) => `<option value="${escape(value)}" ${answers[question.key]===value?'selected':''}>${escape(label)}</option>`).join('')}</select></div>`).join('')}</div></fieldset>`;
   }
 
   function bindQuestions(card) {
@@ -394,7 +394,15 @@
       :'El laboratorio revisará los datos y las fotos y te dirá si tiene reparación y un precio orientativo antes de que desmontes o envíes la pieza.';
     $('summaryLink').textContent=shipping?'Abrir la hoja de envío y la etiqueta':'Ver el resguardo de la consulta';
     $('requestWorkspace').hidden=true;$('confirmation').hidden=false;
-    if(focus)$('confirmation').focus();
+    // The iPhone moves the focus but not the page: without this, the customer stays at the footer and never sees it.
+    if(focus){$('confirmation').focus({preventScroll:true});$('confirmation').scrollIntoView({block:'start'});}
+  }
+
+  // The request is already saved: Odoo and the confirmation email take some ten seconds, and nobody waits for them.
+  // «keepalive» lets it go on if the customer closes the page; if it fails, the server's scheduled task does it.
+  function finishInBackground(result) {
+    if(!result.unfinished||!result.requestId)return;
+    fetch(apiBase+'/api/terminar',{method:'POST',keepalive:true,headers:{'X-CSRF-Token':config.csrfToken,'X-Receipt-Token':result.requestId}}).catch(()=>{});
   }
 
   form.addEventListener('submit',async event=>{
@@ -421,7 +429,7 @@
       }
       let result;try{result=await response.json();}catch(_){throw new Error('No se pudo completar el envío. Conserva los datos y vuelve a intentarlo.');}
       if(!response.ok)throw new Error(result.error||'No se pudo guardar la solicitud.');
-      showConfirmation(result,data.units);
+      showConfirmation(result,data.units);finishInBackground(result);
       try{
         sessionStorage.removeItem(draftKey);
         sessionStorage.setItem(receiptKey,JSON.stringify({result,intent:data.intent,units:data.units.map(unit=>({componentName:unit.componentName,reference:unit.reference}))}));
@@ -484,7 +492,7 @@
     }
     $('submitRequest').disabled=!value.submissions;$('submitRequest').textContent=submitLabel();attachmentNotice();
     if(restored&&state.pending&&value.recovery){
-      fetch(apiBase+'/api/recuperar',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':value.csrfToken},body:JSON.stringify({idempotencyKey:state.key})}).then(async response=>{if(!response.ok)return;const result=await response.json();showConfirmation(result,result.units||[]);try{sessionStorage.setItem(receiptKey,JSON.stringify({result,units:result.units||[]}));sessionStorage.removeItem(draftKey);}catch(_){} }).catch(()=>{});
+      fetch(apiBase+'/api/recuperar',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':value.csrfToken},body:JSON.stringify({idempotencyKey:state.key})}).then(async response=>{if(!response.ok)return;const result=await response.json();showConfirmation(result,result.units||[]);finishInBackground(result);try{sessionStorage.setItem(receiptKey,JSON.stringify({result,units:result.units||[]}));sessionStorage.removeItem(draftKey);}catch(_){} }).catch(()=>{});
     }
   }).catch(()=>{
     $('reviewNotice').hidden=false;

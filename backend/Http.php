@@ -170,6 +170,14 @@ final class Http
                 if (!is_array($raw)) throw new HttpError(400, 'No se han podido leer los datos del formulario.');
                 [$code, $data] = $this->intake->save($raw, $this->uploads()); self::json($data, $code); return;
             }
+            // The form asks for this in the background, with the confirmation already on screen.
+            if ($path === '/api/terminar' && $method === 'POST') {
+                $this->checkPost(); $row = $this->bearerRow();
+                // Neither a closed page nor the customer's next click has to wait for Odoo.
+                ignore_user_abort(true); session_write_close();
+                $this->intake->finish($row['reference']);
+                self::json(['unfinished' => $this->intake->unfinished($row['reference'])]); return;
+            }
             if ($path === '/api/recuperar' && $method === 'POST') {
                 $this->checkPost(); $this->intake->throttle('recovery:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 100);
                 self::json($this->intake->recover((string) ($this->jsonBody()['idempotencyKey'] ?? ''))); return;
