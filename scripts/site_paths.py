@@ -88,6 +88,54 @@ WORDPRESS_HRF_FAQS = (
     'temo-la-pieza-he-mandado-sufra-algun-dano-sufrira-algun-riesgo-la-reparacion',
     'una-pieza-no-encuentro-pagina-web-la-reparan-puedo-enviarsela',
 )
+# Historical / legacy URLs detected in Google Search Console (12-month Performance & Indexation exports)
+# that no longer exist as WordPress pages today but still receive clicks or impressions.
+GSC_LEGACY_REDIRECTS = {
+    '/reparacion-abs/peugeot/207-2004-2009-2/': ('/reparacion-abs/peugeot/207-2004-2009/', 'gsc-legacy',
+        'Variante histórica en Google Search Console (8 clics / 837 impresiones); consolida en la ficha de Peugeot 207.'),
+    '/reparacion-abs/citroen/c4-cactus/': ('/reparacion-abs/citroen/', 'gsc-legacy',
+        'URL histórica de C4 Cactus en Search Console (7 clics); dirige a ABS Citroën con sus variantes MK100 y Bosch 9.'),
+    '/reparacion-instrumentacion/mercedes/vito/': ('/reparacion-cuadro-instrumentos/mercedes/vito/', 'gsc-legacy',
+        'Variante de ruta histórica en Search Console; consolida en el cuadro de instrumentos de Mercedes Vito.'),
+    '/fallo-display-cuentakilometros/': ('/reparacion-displays/', 'gsc-legacy',
+        'URL histórica detectada en Search Console; consolida en la categoría de reparación de displays.'),
+    '/reparacion-bsi-': ('/reparacion-bsi/', 'gsc-legacy',
+        'URL truncada detectada en Search Console (20 impresiones); consolida en /reparacion-bsi/.'),
+    '/cuadro-instrumentos/': ('/reparacion-cuadro-instrumentos/', 'gsc-legacy',
+        'Ruta abreviada detectada en Search Console; consolida en /reparacion-cuadro-instrumentos/.'),
+    '/reparacion-abs/ford/fiesta-2014-2017/': ('/reparacion-abs/ford/fiesta-2014-2017-ate-mk100/', 'gsc-legacy',
+        'URL corta detectada en Search Console; consolida en la ficha ATE MK100 de Ford Fiesta 2014-2017.'),
+    '/reparacion-error-fallo-5df5-abs-bmw-ate-mk60-mk61/': ('/reparacion-error-fallo-5df5-abs-bmw-ate-mk60-y-mk61/', 'gsc-legacy',
+        'Variante de slug detectada en Search Console; consolida en la ficha del error 5DF5 BMW ATE MK60 y MK61.'),
+    '/reparacion-instrumentos/mercedes/clase-a/': ('/reparacion-cuadro-instrumentos/mercedes/clase-a/', 'gsc-legacy',
+        'Variante de ruta detectada en Search Console; consolida en el cuadro de Mercedes Clase A.'),
+    '/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-jeep/palanca-selectora-jeep-grand-cherokee/': (
+        '/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-cambio-jeep/palanca-selectora-jeep-grand-cherokee/',
+        'gsc-legacy', 'Variante de ruta detectada en Search Console; consolida en palanca selectora Jeep Grand Cherokee.'),
+    '/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-mercedes/mercedes-clase-a-1997/': (
+        '/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-cambio-mercedes/mercedes-clase-a-1997/',
+        'gsc-legacy', 'Variante de ruta detectada en Search Console; consolida en palanca selectora Mercedes Clase A 1997.'),
+    '/reparacion-palanca-selectora-cambio/reparacion-palanca-selectora-cambio-mercedes/': (
+        '/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-cambio-mercedes/',
+        'gsc-legacy', 'Variante de ruta detectada en Search Console; consolida en palancas selectoras Mercedes.'),
+    '/reparacion-pantalla-multimedia-coche/': ('/reparacion-pantalla-tactil-multimedia/', 'gsc-legacy',
+        'Variante de ruta detectada en Search Console; consolida en reparación de pantalla táctil multimedia.'),
+    '/reparacion-pantalla-multimedia-coche/dacia-multimedia/': ('/reparacion-pantalla-tactil-multimedia/dacia-multimedia/', 'gsc-legacy',
+        'Variante de ruta detectada en Search Console; consolida en Dacia Multimedia.'),
+    '/reparacion-pantalla-multimedia/suzuki-multimedia/': ('/reparacion-pantalla-tactil-multimedia/suzuki-multimedia/', 'gsc-legacy',
+        'Ruta antigua de pantalla multimedia detectada en Search Console; consolida en Suzuki Multimedia.'),
+    '/reparacion-pantalla-multimedia/ds-navegador/': ('/reparacion-pantalla-tactil-multimedia/ds-navegador/', 'gsc-legacy',
+        'Ruta antigua de pantalla multimedia detectada en Search Console; consolida en DS Navegador.'),
+    '/reparacion-tactil-multimedia/audi-navegador-mmi/': ('/reparacion-pantalla-tactil-multimedia/audi-navegador-mmi/', 'gsc-legacy',
+        'Variante de ruta detectada en Search Console; consolida en Audi Navegador MMI.'),
+    '/reparacion-tactil-multimedia/kia-connect/': ('/reparacion-pantalla-tactil-multimedia/kia-connect/', 'gsc-legacy',
+        'Variante de ruta detectada en Search Console; consolida en Kia Connect.'),
+    '/reparacion-abs/ford/transit-tourneo-courier/': ('/reparacion-abs/ford/transit-courier-2014-2022-ate-mk100/', 'gsc-legacy',
+        'Variante de ruta detectada en Search Console; consolida en Ford Transit Courier ATE MK100.'),
+    '/reparacion-abs/renault/kangoo-1997-2018/': ('/reparacion-abs/renault/', 'gsc-legacy',
+        'Ruta histórica de Kangoo en Search Console; consolida en ABS Renault con todas las generaciones de Kangoo.'),
+}
+
 # The other addresses listed in the sitemaps and custom post types of the two WordPress installations.
 WORDPRESS_SITEMAP = 'Mapa del sitio XML de WordPress; el nuevo /sitemap.xml reúne todas las páginas de las dos webs.'
 WORDPRESS_OTHER = {
@@ -98,6 +146,7 @@ WORDPRESS_OTHER = {
     **{f'/hrf_faq/{slug}/': (PAGE['ayuda'], 'old-faq',
        'Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.')
        for slug in WORDPRESS_HRF_FAQS},
+    **GSC_LEGACY_REDIRECTS,
 }
 
 

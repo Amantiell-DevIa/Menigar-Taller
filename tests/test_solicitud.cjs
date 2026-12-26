@@ -121,7 +121,7 @@ function fixture(search = '', storage = new Map(), browser = {}) {
   vm.runInContext(catalogueSource,context,{filename:'data/catalogo-v2.js'});
   vm.runInContext(questionsSource,context,{filename:'data/preguntas-pieza.js'});
   vm.runInContext(requestSource,context,{filename:'solicitud.js'});
-  return {element,nodes,storage,posted,finished,next,back,form,sections,active:()=>active,
+  return {element,nodes,storage,posted,finished,next,back,form,sections,window:context.window,active:()=>active,
     draft:()=>JSON.parse(storage.get(draftKey(search))),
     // Promise callbacks from the mocked configuration endpoint, never a timer.
     ready:async()=>{await Promise.resolve();await Promise.resolve();await Promise.resolve();}
@@ -228,6 +228,8 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     assert.equal(view.element('confirmation').hidden,false);
     assert.equal(view.element('confirmation').broughtIntoView,true,'el cliente ve la confirmación al enviar, también en el iPhone');
     assert.equal(view.posted[0].contextQuery,'La pantalla no enciende');
+    assert.equal(view.window.g_ECObj.email,'prueba@example.invalid');
+    assert.deepEqual(Array.from(view.window.dataLayer, e => e.event), ['menigar_solicitud_enviada', 'formulario']);
   });
 
   await test('Volver a adjuntar desde Revisión lleva al selector de la pieza correcta.', async()=>{

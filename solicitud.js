@@ -431,8 +431,10 @@
       if(!response.ok)throw new Error(result.error||'No se pudo guardar la solicitud.');
       showConfirmation(result,data.units);finishInBackground(result);
       try{
+        if(data.customer?.email)window.g_ECObj={email:data.customer.email};
         window.dataLayer=window.dataLayer||[];
         window.dataLayer.push({event:'menigar_solicitud_enviada',intent:data.intent,client_type:data.clientType,unit_count:data.units.length});
+        window.dataLayer.push({event:'formulario',form_intent:data.intent,client_type:data.clientType,unit_count:data.units.length});
       }catch(_){}
       try{
         sessionStorage.removeItem(draftKey);

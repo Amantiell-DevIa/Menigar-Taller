@@ -56,26 +56,19 @@ PROTOTYPE_ENVIO_NOTE_RE = re.compile(
     r'<p class="pg-note">Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas\.</p>'
 )
 
-ANALYTICS_JS = f"""/* MENIGAR · External CSP-safe analytics loader (Usercentrics + GTM + GA4).
+ANALYTICS_JS = f"""/* MENIGAR · External CSP-safe GTM loader ({GTM_ID} -> GA4 {GA4_ID} + Google Ads AW-11026735801).
+ * GA4 ({GA4_ID}) is fired inside GTM Tag 16; do NOT load gtag/js separately or pageviews/conversions double-count.
  * Loaded only in production Plesk builds; never active in local/Vercel review previews. */
 (function () {{
   'use strict';
   if (location.hostname !== 'www.menigar.com' && location.hostname !== 'menigar.com') return;
   window.dataLayer = window.dataLayer || [];
-  function gtag() {{ window.dataLayer.push(arguments); }}
-  window.gtag = window.gtag || gtag;
-  gtag('js', new Date());
-  gtag('config', '{GA4_ID}');
   window.dataLayer.push({{ 'gtm.start': Date.now(), event: 'gtm.js' }});
   var first = document.getElementsByTagName('script')[0];
-  var add = function (src) {{
-    var s = document.createElement('script');
-    s.async = true;
-    s.src = src;
-    first.parentNode.insertBefore(s, first);
-  }};
-  add('https://www.googletagmanager.com/gtag/js?id={GA4_ID}');
-  add('https://www.googletagmanager.com/gtm.js?id={GTM_ID}');
+  var s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://www.googletagmanager.com/gtm.js?id={GTM_ID}';
+  first.parentNode.insertBefore(s, first);
 }})();
 """
 
@@ -88,17 +81,22 @@ def production_csp(with_tracking: bool) -> str:
             "frame-src https://www.youtube-nocookie.com https://www.google.com; "
             "frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
         )
-    # Allows Usercentrics CMP v2 + Google Tag Manager + GA4 + Google Ads conversion pings cleanly.
+    # Allows Usercentrics CMP v2 / Cookiebot CMP (inside GTM) + Google Tag Manager + GA4 + Google Ads conversion pings cleanly.
     script_src = (
         "'self' https://www.googletagmanager.com https://www.google-analytics.com "
         "https://www.googleadservices.com https://googleads.g.doubleclick.net "
-        "https://web.cmp.usercentrics.eu https://app.usercentrics.eu https://privacy-proxy.usercentrics.eu"
+        "https://web.cmp.usercentrics.eu https://app.usercentrics.eu https://privacy-proxy.usercentrics.eu "
+        "https://consent.cookiebot.com https://consentcdn.cookiebot.com"
     )
-    style_src = "'self' 'unsafe-inline' https://web.cmp.usercentrics.eu https://app.usercentrics.eu"
+    style_src = (
+        "'self' 'unsafe-inline' https://web.cmp.usercentrics.eu https://app.usercentrics.eu "
+        "https://consent.cookiebot.com https://consentcdn.cookiebot.com"
+    )
     img_src = (
         "'self' data: https://www.google-analytics.com https://www.googletagmanager.com "
         "https://www.google.com https://www.google.es https://googleads.g.doubleclick.net "
-        "https://www.googleadservices.com https://web.cmp.usercentrics.eu"
+        "https://www.googleadservices.com https://web.cmp.usercentrics.eu "
+        "https://imgsct.cookiebot.com https://consent.cookiebot.com"
     )
     connect_src = (
         "'self' https://www.google-analytics.com https://region1.google-analytics.com "
@@ -107,11 +105,13 @@ def production_csp(with_tracking: bool) -> str:
         "https://www.google.com https://web.cmp.usercentrics.eu https://app.usercentrics.eu "
         "https://api.usercentrics.eu https://v1.api.service.cmp.usercentrics.eu "
         "https://consent-rt-service.consent.usercentrics.eu https://graphql.usercentrics.eu "
-        "https://aggregator.service.usercentrics.eu https://privacy-proxy.usercentrics.eu"
+        "https://aggregator.service.usercentrics.eu https://privacy-proxy.usercentrics.eu "
+        "https://consent.cookiebot.com https://consentcdn.cookiebot.com"
     )
     frame_src = (
         "https://www.youtube-nocookie.com https://www.google.com "
-        "https://www.googletagmanager.com https://bid.g.doubleclick.net https://td.doubleclick.net"
+        "https://www.googletagmanager.com https://bid.g.doubleclick.net https://td.doubleclick.net "
+        "https://consentcdn.cookiebot.com"
     )
     return (
         f"default-src 'self'; style-src {style_src}; script-src {script_src}; "
@@ -121,7 +121,7 @@ def production_csp(with_tracking: bool) -> str:
     )
 
 
-def transform_html(content: str, relative_path: str, with_tracking: bool, legal_approved: bool) -> str:
+def transform_html(content: str, relative_path: str, with_tracking: bool, legal_approved: bool, cmp_mode: str = 'usercentrics') -> str:
     is_private_or_error = relative_path in ('resumen.html', '404.html')
     if not is_private_or_error:
         content = NOINDEX_META_RE.sub('', content)
@@ -133,12 +133,13 @@ def transform_html(content: str, relative_path: str, with_tracking: bool, legal_
         inject = ''
         if relative_path == 'index.html' and 'google-site-verification' not in content:
             inject += GOOGLE_VERIFY_META + '\n'
-        inject += (
-            f'<script src="https://web.cmp.usercentrics.eu/modules/autoblocker.js"></script>'
-            f'<script id="usercentrics-cmp" src="https://web.cmp.usercentrics.eu/ui/loader.js" '
-            f'data-settings-id="{USERCENTRICS_CBID}" async></script>'
-            f'<script src="/assets/analytics.js" defer></script>'
-        )
+        if cmp_mode == 'usercentrics':
+            inject += (
+                f'<script src="https://web.cmp.usercentrics.eu/modules/autoblocker.js"></script>'
+                f'<script id="usercentrics-cmp" src="https://web.cmp.usercentrics.eu/ui/loader.js" '
+                f'data-settings-id="{USERCENTRICS_CBID}" async></script>'
+            )
+        inject += '<script src="/assets/analytics.js" defer></script>'
         content = content.replace('</head>', inject + '\n</head>', 1)
     return content
 
@@ -185,6 +186,15 @@ def build_htaccess(redirects: list[dict], with_tracking: bool) -> str:
         lines.append(f'  RewriteRule {pat} {dst} [R=301,L,QSA,NE]')
 
     lines += [
+        '',
+        '  # Case-sensitive & accented legacy URLs seen in Google Search Console (Linux/Apache safety)',
+        '  RewriteRule ^reparacion-cuadro-instrumentos/vw/PASSAT/?$ /reparacion-cuadro-instrumentos/vw/passat/ [R=301,L,QSA,NE]',
+        '  RewriteRule ^reparacion-abs/citroen/c5-2001-2008-ate-MK60/?$ /reparacion-abs/citroen/c5-2001-2008-ate-mk60/ [R=301,L,QSA,NE]',
+        '  RewriteRule ^reparacion-pantalla-t\\xC3\\xA1ctil-multimedia/?$ /reparacion-pantalla-tactil-multimedia/ [R=301,L,QSA,NE]',
+        '  RewriteRule ^reparacion-pantalla-t\\xC3\\xA1ctil-multimedia/(.+)$ /reparacion-pantalla-tactil-multimedia/$1 [R=301,L,QSA,NE]',
+        '  RewriteRule ^reparaci\\xC3\\xB3n-palanca-selectora-cambio-automatico/?$ /reparacion-palanca-selectora-cambio-automatico/ [R=301,L,QSA,NE]',
+        '  RewriteRule ^reparacion-palanca-selectora-cambio-autom\\xC3\\xA1tico/?$ /reparacion-palanca-selectora-cambio-automatico/ [R=301,L,QSA,NE]',
+        '  RewriteRule ^reparacion-palanca-selectora-cambio-autom\\xC3\\xA1tico/(.+)$ /reparacion-palanca-selectora-cambio-automatico/$1 [R=301,L,QSA,NE]',
         '',
         '  # Legacy WordPress images (wp-content/uploads) and historical PDFs (/docs/) -> 301 via exact map',
         '  RewriteRule ^(?:(?:reparacion-abs/)?wp-content/uploads/|docs/) api/legacy-media.php [L]',
@@ -276,7 +286,8 @@ def load_extra_redirects(path: Path | None) -> list[dict]:
 
 def build(destination: Path, with_tracking: bool = True, legal_approved: bool = False,
           legacy_httpdocs: Path | None = DEFAULT_LEGACY_HTTPDOCS,
-          extra_redirects_path: Path | None = None, make_zip: bool = False) -> dict:
+          extra_redirects_path: Path | None = None, make_zip: bool = False,
+          cmp_mode: str = 'usercentrics') -> dict:
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir(mode=0o755, parents=True, exist_ok=True)
@@ -306,7 +317,7 @@ def build(destination: Path, with_tracking: bool = True, legal_approved: bool = 
         target.parent.mkdir(parents=True, exist_ok=True)
         if source.suffix.lower() == '.html':
             raw = source.read_text(encoding='utf-8')
-            transformed = transform_html(raw, relative, with_tracking, legal_approved)
+            transformed = transform_html(raw, relative, with_tracking, legal_approved, cmp_mode=cmp_mode)
             target.write_text(transformed, encoding='utf-8')
         else:
             shutil.copyfile(source, target)
@@ -398,8 +409,9 @@ def build(destination: Path, with_tracking: bool = True, legal_approved: bool = 
         'mode': 'production-plesk',
         'origin': 'https://www.menigar.com',
         'withTracking': with_tracking,
+        'cmpMode': cmp_mode if with_tracking else 'none',
         'legalApproved': legal_approved,
-        'trackingIds': {'gtm': GTM_ID, 'ga4': GA4_ID, 'usercentrics': USERCENTRICS_CBID} if with_tracking else {},
+        'trackingIds': {'gtm': GTM_ID, 'ga4ViaGtm': GA4_ID, 'usercentrics': USERCENTRICS_CBID if cmp_mode == 'usercentrics' else None} if with_tracking else {},
         'publicFileCount': len(manifest),
         'publicBytes': sum(x['bytes'] for x in manifest),
         'activeRedirectCount': len(redirects),
@@ -429,11 +441,14 @@ def build(destination: Path, with_tracking: bool = True, legal_approved: bool = 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Generate production Plesk deployment package for www.menigar.com.')
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument('--no-tracking', action='store_true', help='Omit Usercentrics, GTM and GA4 scripts')
+    parser.add_argument('--no-tracking', action='store_true', help='Omit CMP and GTM scripts')
+    parser.add_argument('--cmp', choices=('usercentrics', 'gtm-cookiebot', 'none'), default='usercentrics',
+                        help='CMP mode: usercentrics in <head> (default), gtm-cookiebot (handled by GTM Tag 19), or none')
     parser.add_argument('--legal-approved', action='store_true', help='Strip "Documento en revisión" banners from legal pages')
     parser.add_argument('--legacy-httpdocs', type=Path, default=DEFAULT_LEGACY_HTTPDOCS)
     parser.add_argument('--extra-redirects', type=Path, default=None)
     parser.add_argument('--zip', action='store_true', help='Also create a verified .zip + .sha256 archive')
     args = parser.parse_args()
     build(args.output, with_tracking=not args.no_tracking, legal_approved=args.legal_approved,
-          legacy_httpdocs=args.legacy_httpdocs, extra_redirects_path=args.extra_redirects, make_zip=args.zip)
+          legacy_httpdocs=args.legacy_httpdocs, extra_redirects_path=args.extra_redirects,
+          make_zip=args.zip, cmp_mode=args.cmp)

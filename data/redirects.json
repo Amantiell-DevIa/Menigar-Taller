@@ -22,6 +22,28 @@
     "reviewRequired": true
   },
   {
+    "from": "https://www.menigar.com/cuadro-instrumentos/",
+    "fromPath": "/cuadro-instrumentos/",
+    "to": "/reparacion-cuadro-instrumentos/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Ruta abreviada detectada en Search Console; consolida en /reparacion-cuadro-instrumentos/.",
+    "uid": "main-171",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/fallo-display-cuentakilometros/",
+    "fromPath": "/fallo-display-cuentakilometros/",
+    "to": "/reparacion-displays/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "URL histórica detectada en Search Console; consolida en la categoría de reparación de displays.",
+    "uid": "main-1940",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
     "from": "https://www.menigar.com/home/",
     "fromPath": "/home/",
     "to": "/",
@@ -290,6 +312,17 @@
     "reviewRequired": true
   },
   {
+    "from": "https://www.menigar.com/reparacion-abs/citroen/c4-cactus/",
+    "fromPath": "/reparacion-abs/citroen/c4-cactus/",
+    "to": "/reparacion-abs/citroen/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "URL histórica de C4 Cactus en Search Console (7 clics); dirige a ABS Citroën con sus variantes MK100 y Bosch 9.",
+    "uid": "abs-470",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
     "from": "https://www.menigar.com/reparacion-abs/citroen/c4/",
     "fromPath": "/reparacion-abs/citroen/c4/",
     "to": "/reparacion-abs/citroen/c4-2004-2010/",
@@ -307,6 +340,28 @@
     "status": 301,
     "kind": "merged-page",
     "reason": "Contacto de la web de ABS; la nueva web tiene un solo contacto, en Ayuda.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-abs/ford/fiesta-2014-2017/",
+    "fromPath": "/reparacion-abs/ford/fiesta-2014-2017/",
+    "to": "/reparacion-abs/ford/fiesta-2014-2017-ate-mk100/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "URL corta detectada en Search Console; consolida en la ficha ATE MK100 de Ford Fiesta 2014-2017.",
+    "uid": "abs-2386",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-abs/ford/transit-tourneo-courier/",
+    "fromPath": "/reparacion-abs/ford/transit-tourneo-courier/",
+    "to": "/reparacion-abs/ford/transit-courier-2014-2022-ate-mk100/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en Ford Transit Courier ATE MK100.",
+    "uid": "abs-3169",
     "enabled": false,
     "reviewRequired": true
   },
@@ -385,6 +440,17 @@
     "reviewRequired": true
   },
   {
+    "from": "https://www.menigar.com/reparacion-abs/peugeot/207-2004-2009-2/",
+    "fromPath": "/reparacion-abs/peugeot/207-2004-2009-2/",
+    "to": "/reparacion-abs/peugeot/207-2004-2009/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante histórica en Google Search Console (8 clics / 837 impresiones); consolida en la ficha de Peugeot 207.",
+    "uid": "abs-651",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
     "from": "https://www.menigar.com/reparacion-abs/politica-de-cookies/",
     "fromPath": "/reparacion-abs/politica-de-cookies/",
     "to": "/politica-de-cookies/",
@@ -401,6 +467,17 @@
     "status": 301,
     "kind": "merged-page",
     "reason": "Copia de la política de privacidad en la web de ABS; la nueva web tiene una sola.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-abs/renault/kangoo-1997-2018/",
+    "fromPath": "/reparacion-abs/renault/kangoo-1997-2018/",
+    "to": "/reparacion-abs/renault/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Ruta histórica de Kangoo en Search Console; consolida en ABS Renault con todas las generaciones de Kangoo.",
+    "uid": "abs-445",
     "enabled": false,
     "reviewRequired": true
   },
@@ -479,6 +556,17 @@
     "reviewRequired": true
   },
   {
+    "from": "https://www.menigar.com/reparacion-bsi-",
+    "fromPath": "/reparacion-bsi-",
+    "to": "/reparacion-bsi/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "URL truncada detectada en Search Console (20 impresiones); consolida en /reparacion-bsi/.",
+    "uid": "main-195",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
     "from": "https://www.menigar.com/reparacion-cuadro-instrumentos/fiat/qubo-2/",
     "fromPath": "/reparacion-cuadro-instrumentos/fiat/qubo-2/",
     "to": "/reparacion-cuadro-instrumentos/fiat/qubo/",
@@ -487,6 +575,61 @@
     "reason": "Copia de otra página: se une a su ficha más completa.",
     "uid": "main-8236",
     "mergedFrom": "main-8241",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-error-fallo-5df5-abs-bmw-ate-mk60-mk61/",
+    "fromPath": "/reparacion-error-fallo-5df5-abs-bmw-ate-mk60-mk61/",
+    "to": "/reparacion-error-fallo-5df5-abs-bmw-ate-mk60-y-mk61/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de slug detectada en Search Console; consolida en la ficha del error 5DF5 BMW ATE MK60 y MK61.",
+    "uid": "main-2832",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-instrumentacion/mercedes/vito/",
+    "fromPath": "/reparacion-instrumentacion/mercedes/vito/",
+    "to": "/reparacion-cuadro-instrumentos/mercedes/vito/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta histórica en Search Console; consolida en el cuadro de instrumentos de Mercedes Vito.",
+    "uid": "main-790",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-instrumentos/mercedes/clase-a/",
+    "fromPath": "/reparacion-instrumentos/mercedes/clase-a/",
+    "to": "/reparacion-cuadro-instrumentos/mercedes/clase-a/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en el cuadro de Mercedes Clase A.",
+    "uid": "main-720",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-jeep/palanca-selectora-jeep-grand-cherokee/",
+    "fromPath": "/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-jeep/palanca-selectora-jeep-grand-cherokee/",
+    "to": "/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-cambio-jeep/palanca-selectora-jeep-grand-cherokee/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en palanca selectora Jeep Grand Cherokee.",
+    "uid": "main-11063",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-mercedes/mercedes-clase-a-1997/",
+    "fromPath": "/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-mercedes/mercedes-clase-a-1997/",
+    "to": "/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-cambio-mercedes/mercedes-clase-a-1997/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en palanca selectora Mercedes Clase A 1997.",
+    "uid": "main-7981",
     "enabled": false,
     "reviewRequired": true
   },
@@ -590,6 +733,39 @@
     "reviewRequired": true
   },
   {
+    "from": "https://www.menigar.com/reparacion-palanca-selectora-cambio/reparacion-palanca-selectora-cambio-mercedes/",
+    "fromPath": "/reparacion-palanca-selectora-cambio/reparacion-palanca-selectora-cambio-mercedes/",
+    "to": "/reparacion-palanca-selectora-cambio-automatico/reparacion-palanca-selectora-cambio-mercedes/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en palancas selectoras Mercedes.",
+    "uid": "main-7977",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-pantalla-multimedia-coche/",
+    "fromPath": "/reparacion-pantalla-multimedia-coche/",
+    "to": "/reparacion-pantalla-tactil-multimedia/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en reparación de pantalla táctil multimedia.",
+    "uid": "main-8674",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-pantalla-multimedia-coche/dacia-multimedia/",
+    "fromPath": "/reparacion-pantalla-multimedia-coche/dacia-multimedia/",
+    "to": "/reparacion-pantalla-tactil-multimedia/dacia-multimedia/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en Dacia Multimedia.",
+    "uid": "main-10928",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
     "from": "https://www.menigar.com/reparacion-pantalla-multimedia/",
     "fromPath": "/reparacion-pantalla-multimedia/",
     "to": "/reparacion-pantalla-tactil-multimedia/",
@@ -653,6 +829,17 @@
     "kind": "wordpress-redirect",
     "reason": "Dirección antigua que WordPress ya redirige a esta página; se mantiene la 301.",
     "uid": "main-10928",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-pantalla-multimedia/ds-navegador/",
+    "fromPath": "/reparacion-pantalla-multimedia/ds-navegador/",
+    "to": "/reparacion-pantalla-tactil-multimedia/ds-navegador/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Ruta antigua de pantalla multimedia detectada en Search Console; consolida en DS Navegador.",
+    "uid": "main-13549",
     "enabled": false,
     "reviewRequired": true
   },
@@ -844,6 +1031,17 @@
     "reviewRequired": true
   },
   {
+    "from": "https://www.menigar.com/reparacion-pantalla-multimedia/suzuki-multimedia/",
+    "fromPath": "/reparacion-pantalla-multimedia/suzuki-multimedia/",
+    "to": "/reparacion-pantalla-tactil-multimedia/suzuki-multimedia/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Ruta antigua de pantalla multimedia detectada en Search Console; consolida en Suzuki Multimedia.",
+    "uid": "main-14418",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
     "from": "https://www.menigar.com/reparacion-pantalla-multimedia/toyota-touch/",
     "fromPath": "/reparacion-pantalla-multimedia/toyota-touch/",
     "to": "/reparacion-pantalla-tactil-multimedia/toyota-touch/",
@@ -886,6 +1084,28 @@
     "reason": "Copia de otra página: se une a su ficha más completa.",
     "uid": "main-14508",
     "mergedFrom": "main-9052",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-tactil-multimedia/audi-navegador-mmi/",
+    "fromPath": "/reparacion-tactil-multimedia/audi-navegador-mmi/",
+    "to": "/reparacion-pantalla-tactil-multimedia/audi-navegador-mmi/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en Audi Navegador MMI.",
+    "uid": "main-8695",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/reparacion-tactil-multimedia/kia-connect/",
+    "fromPath": "/reparacion-tactil-multimedia/kia-connect/",
+    "to": "/reparacion-pantalla-tactil-multimedia/kia-connect/",
+    "status": 301,
+    "kind": "gsc-legacy",
+    "reason": "Variante de ruta detectada en Search Console; consolida en Kia Connect.",
+    "uid": "main-11047",
     "enabled": false,
     "reviewRequired": true
   },

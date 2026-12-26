@@ -16,7 +16,12 @@ def routes():
     # to the current archived 2026a PDF so historical links from emails/workshops never 404.
     current_petition = next((d['localPath'] for d in documents if 'peticion_reparacion-2026a.pdf' in d['localPath']), None)
     if current_petition:
-        for legacy_pdf in ('/docs/peticion_reparacion 2026.pdf', '/docs/peticion_reparacion_2026.pdf', '/docs/peticion reparacion menigar.pdf'):
+        for legacy_pdf in (
+            '/docs/peticion',
+            '/docs/peticion_reparacion 2026.pdf',
+            '/docs/peticion_reparacion_2026.pdf',
+            '/docs/peticion reparacion menigar.pdf',
+        ):
             entries.append((legacy_pdf, current_petition))
     for source, target in entries:
         source = unquote(urlsplit(source).path)

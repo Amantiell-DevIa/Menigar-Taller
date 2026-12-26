@@ -72,10 +72,12 @@ class SeoMigrationTests(unittest.TestCase):
         redirects = {r['fromPath']: r['to'] for r in json.loads((ROOT / 'data/redirects.json').read_text(encoding='utf-8'))}
         self.assertEqual(redirects['/sitemap_index.xml'], '/sitemap.xml')
         self.assertEqual(redirects['/reparacion-abs/home-abs-coches/'], '/reparacion-abs/')
+        self.assertEqual(redirects['/reparacion-abs/peugeot/207-2004-2009-2/'], '/reparacion-abs/peugeot/207-2004-2009/')
+        self.assertEqual(redirects['/reparacion-abs/citroen/c4-cactus/'], '/reparacion-abs/citroen/')
         for slug in WORDPRESS_HRF_FAQS:
             self.assertEqual(redirects[f'/hrf_faq/{slug}/'], '/preguntas-frecuentes/')
         media = json.loads((ROOT / 'data/legacy-media-routes.json').read_text(encoding='utf-8'))
-        for doc in ('/docs/como_embalar.pdf', '/docs/direccion_envio.pdf', '/docs/peticion_reparacion 2026a.pdf',
+        for doc in ('/docs/peticion', '/docs/como_embalar.pdf', '/docs/direccion_envio.pdf', '/docs/peticion_reparacion 2026a.pdf',
                     '/docs/peticion_reparacion 2026.pdf', '/docs/peticion_reparacion_2026.pdf', '/docs/peticion reparacion menigar.pdf'):
             self.assertIn(doc, media)
 
@@ -110,12 +112,21 @@ class SeoMigrationTests(unittest.TestCase):
             self.assertIn('api/legacy-media.php [L]', htaccess)
             self.assertIn('googletagmanager.com', htaccess)
             self.assertIn('web.cmp.usercentrics.eu', htaccess)
+            self.assertIn('consent.cookiebot.com', htaccess)
+            self.assertIn('vw/PASSAT', htaccess)
+            self.assertIn('ate-MK60', htaccess)
             # Production legacy-media.php does not send X-Robots-Tag: noindex
             self.assertNotIn('X-Robots-Tag: noindex', (public / 'api/legacy-media.php').read_text(encoding='utf-8'))
-            # External analytics loader carries both IDs
+            # External analytics loader loads GTM only (GA4 G-J3L8FVNYBC lives inside GTM Tag 16 -> no duplication)
             analytics = (public / 'assets/analytics.js').read_text(encoding='utf-8')
             self.assertIn('GTM-WCXFGGD', analytics)
-            self.assertIn('G-J3L8FVNYBC', analytics)
+            self.assertNotIn('googletagmanager.com/gtag/js', analytics)
+            # Verify --cmp gtm-cookiebot omits Usercentrics <head> loader cleanly
+            out_cb = Path(tmp) / 'menigar-prod-cb'
+            build_production_package.build(out_cb, with_tracking=True, legacy_httpdocs=None, cmp_mode='gtm-cookiebot')
+            home_cb = (out_cb / 'public/index.html').read_text(encoding='utf-8')
+            self.assertNotIn('usercentrics-cmp', home_cb)
+            self.assertIn('/assets/analytics.js', home_cb)
         # Repo working tree (Vercel preview) must STAY noindex!
         self.assertIn('noindex, nofollow', (ROOT / 'index.html').read_text(encoding='utf-8'))
         self.assertIn('noindex, nofollow', (ROOT / 'reparacion-abs/index.html').read_text(encoding='utf-8'))
