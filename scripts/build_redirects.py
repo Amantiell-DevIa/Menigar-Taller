@@ -29,7 +29,7 @@ def wordpress_redirects(catalogue, excluded, aliases):
     """The WordPress addresses that change, from the pages left out of the catalogue and the aliases."""
     by_uid = {row['uid']: row for row in catalogue}
     by_path = {row['localPath']: row for row in catalogue}
-    served = set(by_path) | {page['path'] for page in GENERAL_PAGES} | {'/', '/sitemap.xml'}
+    served = set(by_path) | {page['path'] for page in GENERAL_PAGES} | {'/', '/sitemap.xml', '/solicitud.html'}
     kept = {page['wordpress'] for page in GENERAL_PAGES if page['wordpress']} | {'/'}
     merged_into = {entry['uid']: by_uid[entry['mergedInto']] for entry in excluded if entry.get('mergedInto')}
     entries = []

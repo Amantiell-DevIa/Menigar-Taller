@@ -70,6 +70,8 @@ class SeoMigrationTests(unittest.TestCase):
 
     def test_legacy_sitemap_hrf_faqs_and_all_6_docs_pdfs_redirect(self):
         redirects = {r['fromPath']: r['to'] for r in json.loads((ROOT / 'data/redirects.json').read_text(encoding='utf-8'))}
+        self.assertEqual(redirects['/contacto/'], '/solicitud.html')
+        self.assertEqual(redirects['/reparacion-abs/contacto/'], '/solicitud.html')
         self.assertEqual(redirects['/sitemap_index.xml'], '/sitemap.xml')
         self.assertEqual(redirects['/reparacion-abs/home-abs-coches/'], '/reparacion-abs/')
         self.assertEqual(redirects['/reparacion-abs/peugeot/207-2004-2009-2/'], '/reparacion-abs/peugeot/207-2004-2009/')
@@ -98,6 +100,9 @@ class SeoMigrationTests(unittest.TestCase):
             ficha = (public / 'reparacion-cuadro-instrumentos/bmw/serie-3/index.html').read_text(encoding='utf-8')
             self.assertNotIn('noindex', ficha)
             self.assertNotIn('Vista de prueba', ficha)
+            sol_html = (public / 'solicitud.html').read_text(encoding='utf-8')
+            self.assertNotIn('noindex', sol_html)
+            self.assertIn('<link rel="canonical" href="https://www.menigar.com/solicitud.html">', sol_html)
             # Private receipt and 404 MUST remain noindex
             self.assertIn('noindex', (public / 'resumen.html').read_text(encoding='utf-8'))
             self.assertIn('noindex', (public / '404.html').read_text(encoding='utf-8'))

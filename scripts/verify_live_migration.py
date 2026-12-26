@@ -30,7 +30,8 @@ CORE_200 = [
     '/reparacion-pantalla-tactil-multimedia/', '/sitemap.xml', '/robots.txt',
 ]
 CORE_301 = [
-    ('/contacto/', '/preguntas-frecuentes/#contacto'),
+    ('/contacto/', '/solicitud.html'),
+    ('/reparacion-abs/contacto/', '/solicitud.html'),
     ('/home/', '/'),
     ('/reparacion-abs/home-abs-coches/', '/reparacion-abs/'),
     ('/reparacion-abs/home-abs-motos/', '/reparacion-abs/'),

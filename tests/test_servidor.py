@@ -106,7 +106,7 @@ class IntakeHTTPTests(unittest.TestCase):
                          (301, '/reparacion-abs/jaguar/x-type-2001-2009-bosch_57/?marca=Jaguar'))
 
     def test_old_addresses_redirect_once_to_their_page(self):
-        for path, target in [('/contacto/', '/preguntas-frecuentes/#contacto'), ('/home/', '/'),
+        for path, target in [('/contacto/', '/solicitud.html'), ('/reparacion-abs/contacto/', '/solicitud.html'), ('/home/', '/'),
                              ('/reparacion-abs/home-abs-coches/', '/reparacion-abs/'),
                              ('/reparacion-pantalla-multimedia/', '/reparacion-pantalla-tactil-multimedia/'),
                              ('/sitemap_index.xml', '/sitemap.xml'),

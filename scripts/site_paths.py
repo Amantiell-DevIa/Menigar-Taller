@@ -50,8 +50,7 @@ EMPTY_PAGE = 'Página publicada sin contenido: lleva a la ficha de su marca, la 
 # that WordPress itself redirects, from data/legacy-link-resolution.json.
 WORDPRESS_PAGES = {
     '/home/': ('/', 'duplicate-home', 'Copia de la portada publicada como página aparte, con su propia dirección.'),
-    '/contacto/': (CONTACT, 'merged-page', 'Contacto se une a Ayuda, que conserva /preguntas-frecuentes/. '
-                   'El robots.txt de WordPress bloqueaba esta dirección.'),
+    '/contacto/': ('/solicitud.html', 'merged-page', 'Contacto histórico (14.921 clics/año de Google Ads); redirige directo al formulario de consulta.'),
     '/top-repair/': (PAGE['servicios'], 'no-equivalent', 'Lista de reparaciones frecuentes sin página propia en la nueva web; '
                      'Servicios presenta las destacadas. Pendiente de confirmar con el dueño.'),
     '/ofertas-de-empleo/': (PAGE['sobre-nosotros'], 'no-equivalent', 'Ofertas de empleo antiguas (noindex en WordPress) sin '
@@ -59,7 +58,7 @@ WORDPRESS_PAGES = {
     '/reparacion-abs/home-abs-coches/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para coches; consolida en la portada estática de ABS.'),
     '/reparacion-abs/home-abs-motos/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para motos; consolida en la portada estática de ABS.'),
     '/reparacion-abs/404-2/': (ABS_RESULTS, 'no-equivalent', 'Página de error de la web de ABS, publicada como indexable y en su mapa del sitio.'),
-    '/reparacion-abs/contacto/': (CONTACT, 'merged-page', 'Contacto de la web de ABS; la nueva web tiene un solo contacto, en Ayuda.'),
+    '/reparacion-abs/contacto/': ('/solicitud.html', 'merged-page', 'Contacto de la web de ABS (490 clics de pago + 105 orgánicos); redirige directo al formulario de consulta.'),
     '/reparacion-abs/politica-de-privacidad/': (PAGE['privacidad'], 'merged-page', 'Copia de la política de privacidad en la web de ABS; la nueva web tiene una sola.'),
     '/reparacion-abs/politica-de-cookies/': (PAGE['cookies'], 'merged-page', 'Copia de la política de cookies en la web de ABS; la nueva web tiene una sola.'),
     '/reparacion-abs/avisos-legales/': (PAGE['condiciones'], 'merged-page', 'Copia del aviso legal en la web de ABS; la nueva web tiene uno solo.'),

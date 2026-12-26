@@ -272,7 +272,11 @@ DEPLOYMENT_GUIDE = """# MENIGAR · Guía rápida de corte en Plesk (0 s de caíd
 7. **Corte atómico:** en *Plesk → Configuración de alojamiento*, cambia la **Raíz de documentos (Document Root)** de `httpdocs` a `menigar-web/public` y pulsa Aplicar.
 8. **Verificación inmediata (30 segundos):**
    `python3 scripts/verify_live_migration.py --base-url https://www.menigar.com --production`
-9. **Google Search Console + Google Tag Assistant:** envía `https://www.menigar.com/sitemap.xml` en GSC y verifica en Tag Assistant que `GTM-WCXFGGD`, `G-J3L8FVNYBC`, Usercentrics y las conversiones de Google Ads se disparan correctamente.
+9. **Google Search Console + GTM/GA4 (MUY IMPORTANTE el día del corte):**
+   - Envía `https://www.menigar.com/sitemap.xml` en Search Console.
+   - En **GTM (`GTM-WCXFGGD`)**: importa `GTM-WCXFGGD_v9_migracion.json` (Combinar → Sobrescribir en conflicto) y publica. Esto pausa Cookiebot duplicado (Etiqueta 19), pausa la Etiqueta 11 obsoleta y WhatsApp retirada (Etiqueta 5), corrige `formulario de contacto` (Etiqueta 15) y dispara el evento GA4 `form_submit` solo cuando una solicitud real queda registrada (`menigar_solicitud_enviada`).
+   - En **GA4 (`G-J3L8FVNYBC` → Administrar → Flujos de datos → Web → Medición mejorada)**: **DESACTIVA «Interacciones con formularios»** al publicar la nueva web. Así el buscador de piezas no generará falsas conversiones `form_submit` en Google Ads y se mantiene intacto el histórico de 510 conversiones/año de `Formulario`.
+   - Verifica en Tag Assistant / Vista previa de GTM que cargan `Usercentrics`, `GTM-WCXFGGD`, `G-J3L8FVNYBC` (1 sola vez) y las conversiones al enviar una solicitud real.
 10. **Rollback en 5 segundos:** si detectaras cualquier incidencia grave, cambia el Document Root de vuelta a `httpdocs`. Conserva `httpdocs` sin borrar durante 15–30 días monitorizando Search Console.
 """
 

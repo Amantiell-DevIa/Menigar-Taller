@@ -14,10 +14,10 @@
   {
     "from": "https://www.menigar.com/contacto/",
     "fromPath": "/contacto/",
-    "to": "/preguntas-frecuentes/#contacto",
+    "to": "/solicitud.html",
     "status": 301,
     "kind": "merged-page",
-    "reason": "Contacto se une a Ayuda, que conserva /preguntas-frecuentes/. El robots.txt de WordPress bloqueaba esta dirección.",
+    "reason": "Contacto histórico (14.921 clics/año de Google Ads); redirige directo al formulario de consulta.",
     "enabled": false,
     "reviewRequired": true
   },
@@ -336,10 +336,10 @@
   {
     "from": "https://www.menigar.com/reparacion-abs/contacto/",
     "fromPath": "/reparacion-abs/contacto/",
-    "to": "/preguntas-frecuentes/#contacto",
+    "to": "/solicitud.html",
     "status": 301,
     "kind": "merged-page",
-    "reason": "Contacto de la web de ABS; la nueva web tiene un solo contacto, en Ayuda.",
+    "reason": "Contacto de la web de ABS (490 clics de pago + 105 orgánicos); redirige directo al formulario de consulta.",
     "enabled": false,
     "reviewRequired": true
   },
