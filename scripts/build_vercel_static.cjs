@@ -9,12 +9,12 @@ const path = require('path');
 
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'dist');
-const ROOT_FILES = ['index.html', 'solicitud.html',
+const ROOT_FILES = ['index.html', 'solicitud.html', '404.html',
   'style.css', 'solicitud.css', 'hyundai.css', 'bmw.css', 'reparaciones.css', 'garantia.css', 'servicios.css', 'paginas.css',
   'app.js', 'solicitud.js', 'resumen.js', 'robots.txt', 'sitemap.xml', 'resumen.html', 'receipt.js', 'favicon.ico', 'apple-touch-icon.png'];
 // Pages served from a folder at their WordPress address (scripts/site_paths.py): these general pages
 // and every ficha of the catalogue.
-const PAGE_FOLDERS = ['servicios/', 'envios/', 'garantias/', 'preguntas-frecuentes/', 'sobre-nosotros/',
+const PAGE_FOLDERS = ['servicios/', 'reparacion-abs/', 'envios/', 'garantias/', 'preguntas-frecuentes/', 'sobre-nosotros/',
   'politica-de-privacidad/', 'politica-de-cookies/', 'avisos-legales/'];
 const FICHA_PATH = /^\/(?:reparacion|fallo|programacion|sustitucion)-[a-z0-9_-]+\/(?:[a-z0-9_-]+\/){0,3}$/;
 const DATA_FILES = ['catalogo-v2.js', 'preguntas-pieza.js'];

@@ -105,9 +105,12 @@ class PublicDecisionContentTests(unittest.TestCase):
         links = [block for section in self.lookup['main-8674']['sourceSections'] for block in section['blocks']
                  if block.get('originalHref', '').endswith('/seat-full-link/')]
         self.assertEqual([(block['href'], block['relatedServiceUid']) for block in links], [(self.lookup['main-14508']['localPath'], 'main-14508')])
-        # Every generated ficha page belongs to a ficha in the catalogue, at its WordPress address.
+        # Every generated ficha page belongs to a ficha in the catalogue, at its WordPress address
+        # (excluding dedicated general specialty landing pages such as /reparacion-abs/).
+        from site_paths import GENERAL_PAGES
+        general_paths = {page['path'] for page in GENERAL_PAGES}
         tops = {row['localPath'].split('/')[1] for row in self.rows}
-        pages = {'/' + str(page.parent.relative_to(ROOT)) + '/' for top in tops for page in (ROOT / top).rglob('index.html')}
+        pages = {'/' + str(page.parent.relative_to(ROOT)) + '/' for top in tops for page in (ROOT / top).rglob('index.html')} - general_paths
         self.assertEqual(pages, {row['localPath'] for row in self.rows})
         self.assertFalse((ROOT / 'reparaciones').exists(), 'The prototype addresses only redirect now.')
 

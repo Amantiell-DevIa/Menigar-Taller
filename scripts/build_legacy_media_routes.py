@@ -12,6 +12,12 @@ def routes():
     documents = json.loads((ROOT / 'data/documentos-local-manifest.json').read_text())
     result = {}
     entries = list(media['urlIndex'].items()) + [(d['sourcePath'], d['localPath']) for d in documents]
+    # Also redirect earlier versions of the paper repair-request PDF found in httpdocs/docs/
+    # to the current archived 2026a PDF so historical links from emails/workshops never 404.
+    current_petition = next((d['localPath'] for d in documents if 'peticion_reparacion-2026a.pdf' in d['localPath']), None)
+    if current_petition:
+        for legacy_pdf in ('/docs/peticion_reparacion 2026.pdf', '/docs/peticion_reparacion_2026.pdf', '/docs/peticion reparacion menigar.pdf'):
+            entries.append((legacy_pdf, current_petition))
     for source, target in entries:
         source = unquote(urlsplit(source).path)
         if not source.startswith(('/wp-content/uploads/', '/reparacion-abs/wp-content/uploads/', '/docs/')):

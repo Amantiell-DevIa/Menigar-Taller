@@ -76,7 +76,7 @@ def vercel_redirects(catalogue, excluded, redirects):
     """The 301s of the preview: the WordPress ones, then the prototype's former addresses."""
     by_uid = {row['uid']: row for row in catalogue}
     pairs = [(entry['fromPath'], entry['to']) for entry in redirects]
-    pairs += [(page['prototype'], page['path']) for page in GENERAL_PAGES] + list(OLDER_PROTOTYPE_PAGES.items())
+    pairs += [(page['prototype'], page['path']) for page in GENERAL_PAGES if page.get('prototype')] + list(OLDER_PROTOTYPE_PAGES.items())
     pairs += [(entry['formerLocalPath'], by_uid[entry['mergedInto']]['localPath']) for entry in excluded if entry.get('mergedInto')]
     pairs += sorted((prototype_path(row), row['localPath']) for row in catalogue)
     items = [{'source': source, 'destination': destination, 'statusCode': 301} for source, destination in pairs]

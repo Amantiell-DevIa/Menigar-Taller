@@ -25,6 +25,30 @@ ORIGIN = "https://www.menigar.com"
 ADDRESS = "C/ José Echegaray 16, Edificio A1 · Planta 2.ª · Nave 4, 28100 Alcobendas, Madrid"
 PHONE = "91 662 27 81"
 EMAIL = "informacion@menigar.com"
+DEFAULT_OG_IMAGE = "/assets/home/cuadro-cruze-1280.webp"
+
+# Standalone top-level fichas mapped to their natural specialty/brand hub so 100% of the
+# 1,642 fichas stay reachable from / via static HTML links (zero orphan SEO islands).
+STANDALONE_PARENTS = {
+    "/fallo-cuentakilometros-fiat-doblo/": "/reparacion-displays/",
+    "/fallo-display-cuentakilometros-mercedes-clase-a-y-b/": "/reparacion-displays/",
+    "/fallo-display-cuentakilometros-mercedes-vito/": "/reparacion-displays/",
+    "/reparacion-fallo-abs-renault-ate-mk60/": "/reparacion-abs/renault/",
+    "/reparacion-fallo-iluminacion-cuadro-renault-laguna-3/": "/reparacion-cuadro-instrumentos/renault/",
+    "/reparacion-fallo-iluminacion-cuadro-renault-megane-3/": "/reparacion-cuadro-instrumentos/renault/",
+    "/reparacion-centralita-opel-isuzu/": "/programacion-reparacion-centralitas/",
+    "/reparacion-unidad-de-mando-hibrida-gm-opel/": "/programacion-reparacion-centralitas/",
+}
+
+_YOAST_META = None
+
+
+def yoast_meta():
+    global _YOAST_META
+    if _YOAST_META is None:
+        meta_path = ROOT / "data" / "yoast-seo-meta.json"
+        _YOAST_META = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {"byUid": {}, "special": {}}
+    return _YOAST_META
 
 
 def e(value):
@@ -122,17 +146,30 @@ def footer():
 </div><div class="container footer-bottom"><span>© <span data-current-year>2026</span> MENIGAR</span><div><a href="/politica-de-privacidad/">Privacidad</a><a href="/avisos-legales/">Condiciones</a><a href="/politica-de-cookies/">Cookies</a></div><span>Alcobendas · Madrid</span></div></footer>'''
 
 
-def page(title, description, path, body, active="", extra_head="", body_class=""):
+def page(title, description, path, body, active="", extra_head="", body_class="", seo_title=None, og_image=DEFAULT_OG_IMAGE):
     document_manifest = ROOT / 'data/documentos-local-manifest.json'
     if document_manifest.exists():
         for document in json.loads(document_manifest.read_text()):
             old = 'https://www.menigar.com' + document['sourcePath']
             for original in (old, old.replace(' ', '%20')):
                 body = body.replace(original, document['localPath'])
+    doc_title = seo_title if seo_title else f"{title} | Menigar"
+    canonical = f"{ORIGIN}{path}" if path else f"{ORIGIN}/"
+    og_img_url = f"{ORIGIN}{og_image}" if og_image and og_image.startswith("/") else f"{ORIGIN}{DEFAULT_OG_IMAGE}"
+    og_tags = (
+        f'<meta property="og:type" content="website">'
+        f'<meta property="og:locale" content="es_ES">'
+        f'<meta property="og:site_name" content="MENIGAR">'
+        f'<meta property="og:title" content="{e(doc_title)}">'
+        f'<meta property="og:description" content="{e(description)}">'
+        f'<meta property="og:url" content="{e(canonical)}">'
+        f'<meta property="og:image" content="{e(og_img_url)}">'
+    )
+    canonical_tag = f'<link rel="canonical" href="{e(canonical)}">' if path else ""
     return f'''<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(title)} | Menigar</title><meta name="description" content="{e(description)}"><meta name="robots" content="noindex, nofollow">
-<link rel="canonical" href="{ORIGIN}{e(path)}"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/style.css">{extra_head}<script src="/app.js" defer></script></head>
+<title>{e(doc_title)}</title><meta name="description" content="{e(description)}"><meta name="robots" content="noindex, nofollow">
+{canonical_tag}{og_tags}<link rel="icon" href="/favicon.ico" sizes="any"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="/style.css">{extra_head}<script src="/app.js" defer></script></head>
 <body class="{e(body_class)}">{header(active)}<main id="contenido">{body}</main>{footer()}</body></html>\n'''
 
 
@@ -406,7 +443,117 @@ def ancestor_pages(record, records_by_path):
     return ancestors
 
 
-def repair_page(record, records_by_id, records_by_path=None):
+def write_abs_landing_page():
+    """Dedicated static indexable landing page at /reparacion-abs/ (1:1 parity with legacy WordPress ABS home).
+
+    Preserves the full SEO equity of /reparacion-abs/ and links statically to all 58 ABS brand pages
+    (/reparacion-abs/<brand>/) so all 585+ ABS fichas remain directly crawlable from / without JavaScript.
+    """
+    from build_servicios import build_hub, catalogue as servicios_catalogue
+    records, families, public = servicios_catalogue()
+    names = {f['key']: f['name'] for f in families}
+    services = [r for r in records if not r.get('isInstruction')]
+    by_uid = {r['uid']: r for r in services}
+    abs_hub_html = build_hub('abs', names['abs'], services, by_uid, public, direct_brand_links=True)
+    meta = yoast_meta().get('special', {}).get('/reparacion-abs/', {})
+    seo_title = meta.get('title') or 'Reparación módulos ABS para coches y motos en 24–48 h | Menigar'
+    seo_desc = meta.get('description') or 'Reparación de módulos, bloques hidráulicos y centralitas ABS/ESP para coches y motos en Alcobendas, Madrid. Garantía limitada de 2 años.'
+    path = PAGE['reparacion-abs']
+    intro = f'''<section class="page-intro catalog-intro s-intro" id="catalog-intro"><div class="container">
+    <nav class="breadcrumbs" aria-label="Ruta de navegación"><a href="/">Inicio</a><span aria-hidden="true">/</span><a href="/servicios/">Servicios</a><span aria-hidden="true">/</span><span>ABS y ESP</span></nav>
+    <p class="eyebrow">Especialidad · <strong>58</strong> marcas de coche y moto</p>
+    <h1>Reparación de módulos y centralitas ABS y ESP</h1>
+    <p class="s-lead">Módulos hidráulicos, bombas y centralitas ABS/ESP para coches y motos. Elige tu marca abajo o busca por código de avería.</p>
+    <form class="s-search" action="/servicios/" method="get" role="search">
+      <input type="hidden" name="pieza" value="abs">
+      <label class="p-visually-hidden" for="abs-query">Código de avería, referencia o modelo ABS</label>
+      <svg class="s-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      <input type="search" name="q" id="abs-query" maxlength="180" placeholder="Código (01130) o modelo" autocomplete="off" enterkeyhint="search" required>
+      <button class="button button-primary s-search-btn" type="submit"><span>Buscar</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <p class="s-intro-links"><a href="#hub-marcas-abs">Elegir marca de coche o moto</a><a href="/solicitud.html?tipo=consulta&amp;familia=abs">No sé qué módulo llevo: consultar con una foto</a></p>
+    <ul class="s-trust-bar" aria-label="Garantías del laboratorio">
+      <li><a href="/garantias/"><strong>Garantía limitada de 2 años</strong></a></li>
+      <li>Plazo habitual 24–48 h tras recepción</li>
+      <li>Desde 1989 · 4,8 ★ en Google</li>
+    </ul>
+  </div></section>'''
+    closing = f'''<section class="s-help"><div class="container"><div class="s-help-card">
+    <div><p class="eyebrow">¿No encuentras tu módulo ABS?</p><h2>Mándanos una foto de la etiqueta</h2><p>Reparamos módulos ATE, Bosch, TRW, Lucas, Kelsey-Hayes, Teves y Nissin aunque tu referencia no aparezca en el catálogo.</p></div>
+    <div class="s-help-actions"><a class="button button-primary" href="/solicitud.html?tipo=consulta&amp;familia=abs">Consultar mi módulo ABS <span aria-hidden="true">↗</span></a><a class="text-link" href="/solicitud.html?cliente=empresa&amp;intencion=envio">¿Eres un taller? Enviar varias piezas →</a><a class="text-link" href="tel:+34916622781">o llama al {PHONE}</a></div>
+  </div></div></section>'''
+    schema = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "Inicio", "item": ORIGIN + "/"},
+                    {"@type": "ListItem", "position": 2, "name": "Servicios", "item": ORIGIN + "/servicios/"},
+                    {"@type": "ListItem", "position": 3, "name": "ABS y ESP", "item": ORIGIN + path},
+                ],
+            },
+            {
+                "@type": "Service",
+                "name": "Reparación de módulos y centralitas ABS y ESP",
+                "description": seo_desc[:240],
+                "serviceType": "ABS y ESP",
+                "url": ORIGIN + path,
+                "provider": {"@type": "AutoRepair", "name": "MENIGAR", "url": ORIGIN + "/"},
+                "areaServed": "ES",
+            },
+        ],
+    }
+    extra = '<link rel="stylesheet" href="/servicios.css">' + json_ld(schema)
+    write_page(path, page("Reparación de módulos ABS y ESP", seo_desc, path, intro + abs_hub_html + closing, PAGE["servicios"], extra, "abs-landing-page", seo_title=seo_title, og_image="/assets/home/abs-modulo-497.webp"))
+
+
+def write_404_page():
+    """Custom 404 page for Plesk/Apache (ErrorDocument 404 /404.html) and Vercel."""
+    body = f'''<section class="page-intro page-heading pg-intro"><div class="container">
+    <nav class="breadcrumb" aria-label="Ruta de navegación"><a href="/">Inicio</a><span aria-hidden="true">/</span>Página no encontrada</nav>
+    <p class="eyebrow">Error 404</p>
+    <h1>No encontramos esta página</h1>
+    <p class="lead">Es posible que la dirección haya cambiado o que la pieza esté agrupada en otra ficha. Puedes buscar tu modelo o referencia directamente.</p>
+    <form class="s-search" action="/servicios/" method="get" role="search">
+      <label class="p-visually-hidden" for="notfound-query">Buscar pieza, referencia o modelo</label>
+      <svg class="s-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      <input type="search" name="q" id="notfound-query" maxlength="180" placeholder="Código, referencia o modelo" autocomplete="off" enterkeyhint="search" required>
+      <button class="button button-primary s-search-btn" type="submit"><span>Buscar</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <div class="pg-actions">
+      <a class="pg-button-light" href="/servicios/">Ver todas las especialidades <span aria-hidden="true">→</span></a>
+      <a class="pg-link-light" href="/reparacion-abs/">Módulos ABS y ESP</a>
+      <a class="pg-link-light" href="/solicitud.html?tipo=consulta">Consultar con una foto</a>
+    </div>
+  </div></section>
+  {help_card("¿No encuentras tu pieza?", "Te ayudamos a localizarla", "Envíanos el modelo, el fallo y una foto de la etiqueta y te indicamos si tiene reparación.")}'''
+    doc = page("Página no encontrada", "La página solicitada no existe en Menigar. Busca tu pieza por referencia, código de avería o modelo.", "", body, "", '<link rel="stylesheet" href="/paginas.css"><link rel="stylesheet" href="/servicios.css">', "info-page")
+    (ROOT / "404.html").write_text(doc, encoding="utf-8")
+
+
+def build_children_map(catalog):
+    """Map each parent ficha path to its direct child/standalone fichas for 100% static HTML crawlability."""
+    by_path = {r["localPath"]: r for r in catalog}
+    children = {}
+    for row in catalog:
+        path = row["localPath"]
+        parent_path = STANDALONE_PARENTS.get(path)
+        if not parent_path:
+            parts = path.strip("/").split("/")
+            for depth in range(len(parts) - 1, 0, -1):
+                candidate = "/" + "/".join(parts[:depth]) + "/"
+                if candidate in by_path:
+                    parent_path = candidate
+                    break
+        if parent_path and parent_path != path and parent_path in by_path:
+            children.setdefault(parent_path, []).append(row)
+    for items in children.values():
+        items.sort(key=lambda r: (r.get("brand") or "", r.get("model") or "", r.get("title") or "", r["localPath"]))
+    return children
+
+
+def repair_page(record, records_by_id, records_by_path=None, children_map=None):
     if records_by_path is None:
         records_by_path = {item["localPath"]: item for item in records_by_id.values()}
     uid = record["uid"]
@@ -496,6 +643,17 @@ def repair_page(record, records_by_id, records_by_path=None):
             if show_warranty:
                 body += f'<dt>Garantía indicada</dt><dd>{e(warranty_text)}</dd>'
             body += '</dl>'
+    if children_map:
+        missing_children = [
+            child for child in children_map.get(path, ())
+            if f'href="{child["localPath"]}"' not in body
+        ]
+        if missing_children:
+            links = "".join(
+                f'<li><a href="{e(child["localPath"])}">{e(public_text(child.get("title") or child.get("model") or child["localPath"], child["uid"], "title"))}</a></li>'
+                for child in missing_children
+            )
+            body += f'<section class="repair-children" aria-label="Versiones y servicios relacionados"><h2>Más versiones y servicios relacionados</h2><ul>{links}</ul></section>'
     body += '<p class="repair-warranty-link"><a href="/garantias/">Qué cubre la garantía y cómo reclamarla</a></p>'
     body += '<p class="source-note">El diagnóstico y el presupuesto final se confirman al revisar la unidad.</p>'
     if comp_key and has_brand:
@@ -541,13 +699,17 @@ def repair_page(record, records_by_id, records_by_path=None):
             },
         ],
     }
+    yoast = yoast_meta().get("byUid", {}).get(uid, {})
+    seo_title = yoast.get("title")
+    meta_desc = yoast.get("description") or description[:240]
+    first_photo = next((img.get("src") for img in (record.get("gallery") or []) if str(img.get("src", "")).startswith("/assets/")), DEFAULT_OG_IMAGE)
     detail_head = ''
     if record.get('contentPilot'):
         detail_head += '<link rel="stylesheet" href="/hyundai.css">'
     if record.get('contentExpansion') == 'bmw-v1':
         detail_head += '<link rel="stylesheet" href="/bmw.css">'
     detail_head += '<link rel="stylesheet" href="/reparaciones.css">' + json_ld(ficha_schema)
-    return page(title, description[:240], path, body, PAGE["servicios"], detail_head, "repair-detail-page")
+    return page(title, meta_desc[:300], path, body, PAGE["servicios"], detail_head, "repair-detail-page", seo_title=seo_title, og_image=first_photo)
 
 
 def write_catalogue():
@@ -572,8 +734,9 @@ def write_catalogue():
             raise ValueError(f"Duplicate catalogue path: {path}")
         seen_paths.add(path)
     by_path = {record["localPath"]: record for record in catalog}
+    children_map = build_children_map(catalog)
     for record in catalog:
-        write_page(record["localPath"], repair_page(record, lookup, by_path))
+        write_page(record["localPath"], repair_page(record, lookup, by_path, children_map))
     write_copy_report(ROOT)
     print(f"Generated {len(catalog)} source-backed repair pages")
     return sorted(seen_paths)
@@ -600,7 +763,9 @@ def write_search_engine_files(paths):
 
 if __name__ == "__main__":
     write_info_pages()
+    write_abs_landing_page()
     write_warranty_page()
     write_legal_pages()
+    write_404_page()
     paths = write_catalogue()
     write_search_engine_files(paths)

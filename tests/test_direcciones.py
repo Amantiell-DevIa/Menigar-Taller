@@ -56,9 +56,9 @@ class UrlParityTests(unittest.TestCase):
                 else:
                     self.assertIn(path, WORDPRESS_DROPPED)
                     outcome['dropped'] += 1
-        # The fichas, the home and seven general pages keep their address; the six merged copies and
-        # fourteen pages without an equivalent redirect; only the WordPress error page disappears.
-        self.assertEqual(outcome, {'kept': len(self.rows) + 8, 'redirected': 20, 'dropped': 1})
+        # The fichas, the home and eight general pages (including /reparacion-abs/) keep their address;
+        # the six merged copies and thirteen pages without an equivalent redirect; only /error-404/ disappears.
+        self.assertEqual(outcome, {'kept': len(self.rows) + 9, 'redirected': 19, 'dropped': 1})
 
     def test_each_redirect_leads_to_a_page_in_one_step(self):
         sources = {entry['fromPath'] for entry in self.redirects}
@@ -78,7 +78,7 @@ class UrlParityTests(unittest.TestCase):
         for entry in self.redirects:
             self.assertEqual(items[entry['fromPath']]['destination'], entry['to'])
         prototype = {prototype_path(row): row['localPath'] for row in self.rows}
-        prototype.update({page['prototype']: page['path'] for page in GENERAL_PAGES})
+        prototype.update({page['prototype']: page['path'] for page in GENERAL_PAGES if page.get('prototype')})
         prototype.update(OLDER_PROTOTYPE_PAGES)
         prototype.update({entry['formerLocalPath']: next(row['localPath'] for row in self.rows if row['uid'] == entry['mergedInto'])
                           for entry in self.report['excluded'] if entry.get('mergedInto')})

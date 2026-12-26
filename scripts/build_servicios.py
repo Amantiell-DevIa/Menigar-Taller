@@ -257,10 +257,15 @@ def prose_name(name):
     return ' '.join(word if word.isupper() else word.lower() for word in name.split())
 
 
-def build_hub(key, name, services, by_uid, public):
+def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
     lead, placeholder = HUB_INTRO[key]
     fam_brands = ordered_brands_for_hub(services, key)
     meta = plural(len(fam_brands), 'marca', 'marcas')
+    abs_brand_paths = {
+        r['brand']: r['localPath']
+        for r in services
+        if r['componentKey'] == 'abs' and r.get('brand') and r['localPath'].startswith('/reparacion-abs/') and r['localPath'].count('/') == 3
+    } if (direct_brand_links and key == 'abs') else {}
 
     video_html = ''
     if key in HUB_VIDEOS:
@@ -314,21 +319,23 @@ def build_hub(key, name, services, by_uid, public):
     if has_segments:
         for idx, brand in enumerate(car_brands):
             extra = ' class="s-brand-extra" hidden' if idx >= HUB_BRAND_LIMIT else ''
-            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            href = abs_brand_paths.get(brand) if direct_brand_links else f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            hub_attrs = '' if direct_brand_links else f' data-hub-brand="{escape(brand)}" data-hub-component="{key}"'
             logo = brand_logo(brand)
             brand_items.append(
                 f'<li data-brand-item data-brand-vehicle="coche" data-brand-search="{escape(norm_search(brand))}"{extra}>'
-                f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
+                f'<a class="s-brand-card" href="{escape(href)}"{hub_attrs}>'
                 f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
                 f'<span class="s-brand-name">{escape(brand)}</span>'
                 f'</a></li>'
             )
         for brand in moto_brands:
-            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            href = abs_brand_paths.get(brand) if direct_brand_links else f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            hub_attrs = '' if direct_brand_links else f' data-hub-brand="{escape(brand)}" data-hub-component="{key}"'
             logo = brand_logo(brand)
             brand_items.append(
                 f'<li data-brand-item data-brand-vehicle="moto" data-brand-search="{escape(norm_search(brand))}" class="s-brand-moto" hidden>'
-                f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
+                f'<a class="s-brand-card" href="{escape(href)}"{hub_attrs}>'
                 f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
                 f'<span class="s-brand-name">{escape(brand)}</span>'
                 f'</a></li>'
@@ -381,12 +388,13 @@ def build_hub(key, name, services, by_uid, public):
         )
 
     brands_heading = 'Elige la marca de tu vehículo' if has_segments else 'Elige la marca de tu coche'
+    abs_page_note = ' <a class="text-link" href="/reparacion-abs/">Ver página dedicada de ABS →</a>' if (key == 'abs' and not direct_brand_links) else ''
     brands_html = (
         f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
         f'<div class="s-brands-head">'
         f'<div class="s-head"><p class="eyebrow">Busca tu vehículo</p>'
         f'<h2>{brands_heading}</h2>'
-        f'<p>Te mostraremos solo los modelos y averías de {escape(prose_name(name))} para tu marca.</p></div>'
+        f'<p>Te mostraremos solo los modelos y averías de {escape(prose_name(name))} para tu marca.{abs_page_note}</p></div>'
         f'{filter_html}</div>'
         f'{tabs_html}'
         f'<ul class="s-brands-grid" id="hub-brands-{key}">{"".join(brand_items)}</ul>'
@@ -395,10 +403,11 @@ def build_hub(key, name, services, by_uid, public):
         f'{expand_html}</div></div>'
     )
 
+    hidden_attr = '' if direct_brand_links else ' hidden'
     return (
         f'<section class="s-hub" id="hub-{key}" data-hub="{key}" '
         f'data-hub-title="{escape(name)}" data-hub-meta="{escape(meta)}" '
-        f'data-hub-lead="{escape(lead)}" data-hub-placeholder="{escape(placeholder)}" hidden>'
+        f'data-hub-lead="{escape(lead)}" data-hub-placeholder="{escape(placeholder)}"{hidden_attr}>'
         f'{video_html}{recurring_html}{brands_html}</section>'
     )
 

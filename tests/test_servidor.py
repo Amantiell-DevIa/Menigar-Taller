@@ -94,7 +94,7 @@ class IntakeHTTPTests(unittest.TestCase):
             connection.close()
 
     def test_pages_answer_at_their_wordpress_address(self):
-        for path in ['/', '/servicios/', '/envios/', '/garantias/', '/preguntas-frecuentes/', '/sobre-nosotros/',
+        for path in ['/', '/servicios/', '/reparacion-abs/', '/envios/', '/garantias/', '/preguntas-frecuentes/', '/sobre-nosotros/',
                      '/politica-de-privacidad/', '/politica-de-cookies/', '/avisos-legales/', '/reparacion-bsi/',
                      '/reparacion-cuadro-instrumentos/', '/reparacion-abs/jaguar/x-type-2001-2009-bosch_57/',
                      '/reparacion-cuadro-instrumentos/bmw/serie-3/index.html', '/sitemap.xml']:
@@ -107,8 +107,10 @@ class IntakeHTTPTests(unittest.TestCase):
 
     def test_old_addresses_redirect_once_to_their_page(self):
         for path, target in [('/contacto/', '/preguntas-frecuentes/#contacto'), ('/home/', '/'),
-                             ('/reparacion-abs/', '/servicios/?pieza=abs#resultados'),
+                             ('/reparacion-abs/home-abs-coches/', '/reparacion-abs/'),
                              ('/reparacion-pantalla-multimedia/', '/reparacion-pantalla-tactil-multimedia/'),
+                             ('/sitemap_index.xml', '/sitemap.xml'),
+                             ('/hrf_faq/puedo-enviarles-una-pieza-reparacion/', '/preguntas-frecuentes/'),
                              ('/como-funciona.html', '/envios/'), ('/servicios.html', '/servicios/'),
                              ('/reparaciones/abs-1786-x-type-2001-2009-bosch_57/', '/reparacion-abs/jaguar/x-type-2001-2009-bosch_57/'),
                              ('/reparaciones/abs-1786-x-type-2001-2009-bosch_57', '/reparaciones/abs-1786-x-type-2001-2009-bosch_57/')]:

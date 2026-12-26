@@ -381,6 +381,10 @@
       if(!response.ok)throw new Error(result.error||'No se pudo guardar la solicitud.');
       showConfirmation(result,data.units);
       try{
+        window.dataLayer=window.dataLayer||[];
+        window.dataLayer.push({event:'menigar_solicitud_enviada',intent:data.intent,client_type:data.clientType,unit_count:data.units.length});
+      }catch(_){}
+      try{
         sessionStorage.removeItem(draftKey);
         sessionStorage.setItem(receiptKey,JSON.stringify({result,intent:data.intent,units:data.units.map(unit=>({componentName:unit.componentName,reference:unit.reference}))}));
       }catch(_){}

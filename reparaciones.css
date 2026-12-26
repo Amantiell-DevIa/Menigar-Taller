@@ -95,6 +95,11 @@
 .repair-related-link { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; margin: 4px 7px 8px 0; border: 1px solid var(--p-line-strong); border-radius: var(--r-pill); background: var(--p-card); color: var(--action); text-decoration: none; overflow-wrap: anywhere; }
 .repair-related-link:hover { border-color: var(--p-ink); background: #fff; text-decoration: none; }
 .repair-variant-consult { margin-top: 12px; }
+.repair-children { margin: 26px 0 18px; padding: 18px 20px; border: 1px solid var(--p-line); border-radius: var(--r-card); background: var(--p-card); }
+.repair-children h2 { margin: 0 0 12px; font-size: var(--fs-lead); color: var(--p-ink); }
+.repair-children ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.repair-children a { display: inline-flex; align-items: center; min-height: 40px; padding: 7px 14px; border: 1px solid var(--p-line-strong); border-radius: var(--r-pill); background: var(--p-ivory-2); color: var(--p-ink); font-size: var(--fs-small); font-weight: 600; text-decoration: none; }
+.repair-children a:hover { border-color: var(--action); background: #fff; color: var(--action); text-decoration: none; }
 .repair-warranty-link { margin-top: 20px; font-weight: 600; }
 .existing-repair-contact { scroll-margin-top: 96px; margin: 26px 0; border-left: 3px solid var(--p-accent); }
 .repair-source a:focus-visible, .repair-table-scroll:focus-visible, .repair-variant:focus { outline: 3px solid var(--action); outline-offset: 4px; }

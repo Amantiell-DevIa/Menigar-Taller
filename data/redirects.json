@@ -32,6 +32,156 @@
     "reviewRequired": true
   },
   {
+    "from": "https://www.menigar.com/hrf_faq/coste-no-se-detecta-ningun-fallo-la-pieza-enviada/",
+    "fromPath": "/hrf_faq/coste-no-se-detecta-ningun-fallo-la-pieza-enviada/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/cuando-precio-la-reparacion-no-merece-la-pena-mas-caro-la-pieza-nueva-intercambio-actuan/",
+    "fromPath": "/hrf_faq/cuando-precio-la-reparacion-no-merece-la-pena-mas-caro-la-pieza-nueva-intercambio-actuan/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/debo-empaquetar-la-pieza-envio/",
+    "fromPath": "/hrf_faq/debo-empaquetar-la-pieza-envio/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/he-recibido-la-pieza-reparada-necesario-algun-ajuste-del-componente-la-hora-volver-instalarlo-vehiculo/",
+    "fromPath": "/hrf_faq/he-recibido-la-pieza-reparada-necesario-algun-ajuste-del-componente-la-hora-volver-instalarlo-vehiculo/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/la-pieza-me-ha-devuelta-indicando-no-tenia-ningun-error-aun-errores-hago/",
+    "fromPath": "/hrf_faq/la-pieza-me-ha-devuelta-indicando-no-tenia-ningun-error-aun-errores-hago/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/no-estoy-seguro-una-pieza-fallo-no-puedo-enviarla-solo-probarla/",
+    "fromPath": "/hrf_faq/no-estoy-seguro-una-pieza-fallo-no-puedo-enviarla-solo-probarla/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/permiten-envio-piezas-defectuosas-la-reparacion-equipo-ya-haya-reparado-previamente/",
+    "fromPath": "/hrf_faq/permiten-envio-piezas-defectuosas-la-reparacion-equipo-ya-haya-reparado-previamente/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/puede-la-pieza-enviada-no-tenga-reparacion/",
+    "fromPath": "/hrf_faq/puede-la-pieza-enviada-no-tenga-reparacion/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/puedo-enviarles-una-pieza-reparacion/",
+    "fromPath": "/hrf_faq/puedo-enviarles-una-pieza-reparacion/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/puedo-pedirles-piezas-recambio/",
+    "fromPath": "/hrf_faq/puedo-pedirles-piezas-recambio/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/reparan-piezas-hayan-reparadas-previamente-sitio/",
+    "fromPath": "/hrf_faq/reparan-piezas-hayan-reparadas-previamente-sitio/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/se-puede-enviar-una-pieza-defectuosa-desde-pais-no-sea-espana-portugal/",
+    "fromPath": "/hrf_faq/se-puede-enviar-una-pieza-defectuosa-desde-pais-no-sea-espana-portugal/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/servicios-talleres-profesionales-tambien-particulares/",
+    "fromPath": "/hrf_faq/servicios-talleres-profesionales-tambien-particulares/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/temo-la-pieza-he-mandado-sufra-algun-dano-sufrira-algun-riesgo-la-reparacion/",
+    "fromPath": "/hrf_faq/temo-la-pieza-he-mandado-sufra-algun-dano-sufrira-algun-riesgo-la-reparacion/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/hrf_faq/una-pieza-no-encuentro-pagina-web-la-reparan-puedo-enviarsela/",
+    "fromPath": "/hrf_faq/una-pieza-no-encuentro-pagina-web-la-reparan-puedo-enviarsela/",
+    "to": "/preguntas-frecuentes/",
+    "status": 301,
+    "kind": "old-faq",
+    "reason": "Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
     "from": "https://www.menigar.com/mitsubishi/colt/",
     "fromPath": "/mitsubishi/colt/",
     "to": "/reparacion-cuadro-instrumentos/mitsubishi/colt/",
@@ -64,19 +214,9 @@
     "reviewRequired": true
   },
   {
-    "from": "https://www.menigar.com/reparacion-abs/",
-    "fromPath": "/reparacion-abs/",
-    "to": "/servicios/?pieza=abs#resultados",
-    "status": 301,
-    "kind": "no-equivalent",
-    "reason": "Portada de la web de ABS. La nueva web no tiene una página propia de ABS y lleva a sus resultados en Servicios. Es la redirección con más riesgo SEO.",
-    "enabled": false,
-    "reviewRequired": true
-  },
-  {
     "from": "https://www.menigar.com/reparacion-abs/404-2/",
     "fromPath": "/reparacion-abs/404-2/",
-    "to": "/servicios/?pieza=abs#resultados",
+    "to": "/reparacion-abs/",
     "status": 301,
     "kind": "no-equivalent",
     "reason": "Página de error de la web de ABS, publicada como indexable y en su mapa del sitio.",
@@ -173,20 +313,20 @@
   {
     "from": "https://www.menigar.com/reparacion-abs/home-abs-coches/",
     "fromPath": "/reparacion-abs/home-abs-coches/",
-    "to": "/servicios/?pieza=abs#resultados",
+    "to": "/reparacion-abs/",
     "status": 301,
     "kind": "no-equivalent",
-    "reason": "Portada de ABS para coches, sin página propia en la nueva web.",
+    "reason": "Portada de ABS para coches; consolida en la portada estática de ABS.",
     "enabled": false,
     "reviewRequired": true
   },
   {
     "from": "https://www.menigar.com/reparacion-abs/home-abs-motos/",
     "fromPath": "/reparacion-abs/home-abs-motos/",
-    "to": "/servicios/?pieza=abs#resultados",
+    "to": "/reparacion-abs/",
     "status": 301,
     "kind": "no-equivalent",
-    "reason": "Portada de ABS para motos, sin página propia en la nueva web.",
+    "reason": "Portada de ABS para motos; consolida en la portada estática de ABS.",
     "enabled": false,
     "reviewRequired": true
   },
@@ -288,7 +428,7 @@
   {
     "from": "https://www.menigar.com/reparacion-abs/sitemap.html",
     "fromPath": "/reparacion-abs/sitemap.html",
-    "to": "/servicios/?pieza=abs#resultados",
+    "to": "/reparacion-abs/",
     "status": 301,
     "kind": "old-sitemap",
     "reason": "Mapa del sitio en HTML de la web de ABS.",
@@ -762,6 +902,16 @@
   {
     "from": "https://www.menigar.com/sitemap-posttype-page.xml",
     "fromPath": "/sitemap-posttype-page.xml",
+    "to": "/sitemap.xml",
+    "status": 301,
+    "kind": "old-sitemap",
+    "reason": "Mapa del sitio XML de WordPress; el nuevo /sitemap.xml reúne todas las páginas de las dos webs.",
+    "enabled": false,
+    "reviewRequired": true
+  },
+  {
+    "from": "https://www.menigar.com/sitemap_index.xml",
+    "fromPath": "/sitemap_index.xml",
     "to": "/sitemap.xml",
     "status": 301,
     "kind": "old-sitemap",

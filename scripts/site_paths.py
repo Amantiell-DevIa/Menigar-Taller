@@ -19,6 +19,8 @@ FICHA_PATH = re.compile(r'/(?:reparacion|fallo|programacion|sustitucion)-[a-z0-9
 GENERAL_PAGES = [
     {'key': 'servicios', 'path': '/servicios/', 'wordpress': '/servicios/', 'prototype': '/servicios.html',
      'decision': 'Equivalente 1:1 de la página de servicios de WordPress.'},
+    {'key': 'reparacion-abs', 'path': '/reparacion-abs/', 'wordpress': '/reparacion-abs/', 'prototype': None,
+     'decision': 'Portada histórica del WordPress de ABS, conservada como página estática indexable 1:1 para proteger su posicionamiento y enlazado interno.'},
     {'key': 'como-funciona', 'path': '/envios/', 'wordpress': '/envios/', 'prototype': '/como-funciona.html',
      'decision': 'Cómo funciona nació de «Envíos» (cómo preparar y enviar la pieza) y conserva su dirección.'},
     {'key': 'garantia', 'path': '/garantias/', 'wordpress': '/garantias/', 'prototype': '/garantia.html',
@@ -40,7 +42,7 @@ PAGE = {page['key']: page['path'] for page in GENERAL_PAGES}
 OLDER_PROTOTYPE_PAGES = {'/envios.html': PAGE['como-funciona'], '/taller.html': PAGE['sobre-nosotros']}
 
 CONTACT = PAGE['ayuda'] + '#contacto'
-ABS_RESULTS = PAGE['servicios'] + '?pieza=abs#resultados'
+ABS_RESULTS = PAGE['reparacion-abs']
 EMPTY_PAGE = 'Página publicada sin contenido: lleva a la ficha de su marca, la página superior en WordPress.'
 
 # WordPress pages that are neither a ficha nor one of the general pages: (destination, kind, reason).
@@ -54,10 +56,8 @@ WORDPRESS_PAGES = {
                      'Servicios presenta las destacadas. Pendiente de confirmar con el dueño.'),
     '/ofertas-de-empleo/': (PAGE['sobre-nosotros'], 'no-equivalent', 'Ofertas de empleo antiguas (noindex en WordPress) sin '
                             'página en la nueva web; Sobre nosotros presenta la empresa. Pendiente de confirmar con el dueño.'),
-    '/reparacion-abs/': (ABS_RESULTS, 'no-equivalent', 'Portada de la web de ABS. La nueva web no tiene una página propia de ABS '
-                         'y lleva a sus resultados en Servicios. Es la redirección con más riesgo SEO.'),
-    '/reparacion-abs/home-abs-coches/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para coches, sin página propia en la nueva web.'),
-    '/reparacion-abs/home-abs-motos/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para motos, sin página propia en la nueva web.'),
+    '/reparacion-abs/home-abs-coches/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para coches; consolida en la portada estática de ABS.'),
+    '/reparacion-abs/home-abs-motos/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para motos; consolida en la portada estática de ABS.'),
     '/reparacion-abs/404-2/': (ABS_RESULTS, 'no-equivalent', 'Página de error de la web de ABS, publicada como indexable y en su mapa del sitio.'),
     '/reparacion-abs/contacto/': (CONTACT, 'merged-page', 'Contacto de la web de ABS; la nueva web tiene un solo contacto, en Ayuda.'),
     '/reparacion-abs/politica-de-privacidad/': (PAGE['privacidad'], 'merged-page', 'Copia de la política de privacidad en la web de ABS; la nueva web tiene una sola.'),
@@ -70,13 +70,34 @@ WORDPRESS_PAGES = {
 WORDPRESS_DROPPED = {
     '/error-404/': 'Página de error de WordPress: noindex y bloqueada en su robots.txt, nunca estuvo en Google.',
 }
-# The other addresses listed in the sitemaps of the two WordPress installations.
+# The 15 individual FAQ entries published under /hrf_faq/<slug>/ on legacy WordPress.
+WORDPRESS_HRF_FAQS = (
+    'coste-no-se-detecta-ningun-fallo-la-pieza-enviada',
+    'cuando-precio-la-reparacion-no-merece-la-pena-mas-caro-la-pieza-nueva-intercambio-actuan',
+    'debo-empaquetar-la-pieza-envio',
+    'he-recibido-la-pieza-reparada-necesario-algun-ajuste-del-componente-la-hora-volver-instalarlo-vehiculo',
+    'la-pieza-me-ha-devuelta-indicando-no-tenia-ningun-error-aun-errores-hago',
+    'no-estoy-seguro-una-pieza-fallo-no-puedo-enviarla-solo-probarla',
+    'permiten-envio-piezas-defectuosas-la-reparacion-equipo-ya-haya-reparado-previamente',
+    'puede-la-pieza-enviada-no-tenga-reparacion',
+    'puedo-enviarles-una-pieza-reparacion',
+    'puedo-pedirles-piezas-recambio',
+    'reparan-piezas-hayan-reparadas-previamente-sitio',
+    'se-puede-enviar-una-pieza-defectuosa-desde-pais-no-sea-espana-portugal',
+    'servicios-talleres-profesionales-tambien-particulares',
+    'temo-la-pieza-he-mandado-sufra-algun-dano-sufrira-algun-riesgo-la-reparacion',
+    'una-pieza-no-encuentro-pagina-web-la-reparan-puedo-enviarsela',
+)
+# The other addresses listed in the sitemaps and custom post types of the two WordPress installations.
 WORDPRESS_SITEMAP = 'Mapa del sitio XML de WordPress; el nuevo /sitemap.xml reúne todas las páginas de las dos webs.'
 WORDPRESS_OTHER = {
     '/reparacion-abs/sitemap.html': (ABS_RESULTS, 'old-sitemap', 'Mapa del sitio en HTML de la web de ABS.'),
     **{path: ('/sitemap.xml', 'old-sitemap', WORDPRESS_SITEMAP) for path in (
-        '/sitemap-posttype-page.xml', '/sitemap-author.xml', '/reparacion-abs/sitemap.xml',
+        '/sitemap_index.xml', '/sitemap-posttype-page.xml', '/sitemap-author.xml', '/reparacion-abs/sitemap.xml',
         '/reparacion-abs/page-sitemap.xml', '/reparacion-abs/sitemap-misc.xml')},
+    **{f'/hrf_faq/{slug}/': (PAGE['ayuda'], 'old-faq',
+       'Entrada individual de preguntas frecuentes (hrf_faq) en WordPress; integrada en /preguntas-frecuentes/.')
+       for slug in WORDPRESS_HRF_FAQS},
 }
 
 

@@ -26,13 +26,13 @@ MAX_TOTAL = 15 * 1024 * 1024
 MAX_BODY = 25 * 1024 * 1024
 LOCK = threading.Lock()
 STATIC_ROOT_FILES = {
-    'index.html', 'solicitud.html',
+    'index.html', 'solicitud.html', '404.html',
     'style.css', 'solicitud.css', 'hyundai.css', 'bmw.css', 'reparaciones.css', 'garantia.css', 'servicios.css', 'paginas.css', 'app.js', 'solicitud.js', 'resumen.js',
     'robots.txt', 'sitemap.xml', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'resumen.html', 'receipt.js',
 }
 # Pages served from a folder at their WordPress address (scripts/site_paths.py): the general pages and every ficha.
 PAGE_FOLDERS = {
-    'servicios/', 'envios/', 'garantias/', 'preguntas-frecuentes/', 'sobre-nosotros/',
+    'servicios/', 'reparacion-abs/', 'envios/', 'garantias/', 'preguntas-frecuentes/', 'sobre-nosotros/',
     'politica-de-privacidad/', 'politica-de-cookies/', 'avisos-legales/',
 }
 FICHA_FOLDER = re.compile(r'(?:reparacion|fallo|programacion|sustitucion)-[a-z0-9_-]+/(?:[a-z0-9_-]+/){0,3}')

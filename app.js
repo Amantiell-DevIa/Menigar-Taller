@@ -597,7 +597,11 @@
   // search or the selector, or scrolls near it; whatever was chosen in the meantime is kept.
   function setupCatalogue() {
     const form = document.getElementById('catalog-filter-form');
-    if (!form) return;
+    if (!form) {
+      // Standalone specialty landing pages (e.g. /reparacion-abs/) still wire their hub brand tabs & filter.
+      if (document.querySelectorAll('.s-hub[data-hub]').length) createHubController();
+      return;
+    }
     const hubCtrl = createHubController();
     const source = form.dataset?.catalogSrc;
     if (all.length || !source) { startCatalogue(form, hubCtrl); return; }
