@@ -1,5 +1,7 @@
 """The Odoo test tool, run against the inbox CSV format and a fake Odoo 19 JSON-2 server."""
+import base64
 import csv
+import hashlib
 import io
 import json
 import re
@@ -51,6 +53,7 @@ class FakeOdoo(BaseHTTPRequestHandler):
     datos: dict = {}
     vistas: list = []
     campos_adjunto = {'datas': {'type': 'binary'}}
+    recomprime = True
 
     def log_message(self, *args):
         pass
@@ -89,6 +92,17 @@ class FakeOdoo(BaseHTTPRequestHandler):
         if metodo == 'fields_get':
             campos = getattr(FakeOdoo, 'campos_por_modelo', {}).get(modelo, FakeOdoo.campos_adjunto)
             return self.responder(200, {k: v for k, v in campos.items() if k in cuerpo.get('allfields', [k])})
+        # Like Odoo: a value that is not in a selection field's list is refused, and the whole record with it.
+        for valores in cuerpo.get('vals_list', []) + [cuerpo.get('vals', {})]:
+            for campo, valor in valores.items():
+                lista = getattr(FakeOdoo, 'campos_por_modelo', {}).get(modelo, {}).get(campo, {}).get('selection')
+                if lista and valor not in [opcion[0] for opcion in lista]:
+                    return self.responder(500, {'name': 'builtins.ValueError', 'message': f'Wrong value for {modelo}.{campo}: {valor!r}'})
+        if metodo == 'message_post':
+            mensajes = FakeOdoo.datos.setdefault('mail.message', [])
+            mensajes.append({'id': 5000 + len(mensajes), 'model': modelo, 'res_id': cuerpo['ids'][0], 'reply_to': '"MENIGAR" <catchall@empresa-de-prueba.odoo.com>',
+                             **{k: v for k, v in cuerpo.items() if k != 'ids'}})
+            return self.responder(200, [mensajes[-1]['id']])
         if metodo == 'write':
             for registro in tabla:
                 if registro['id'] in cuerpo['ids']:
@@ -100,6 +114,12 @@ class FakeOdoo(BaseHTTPRequestHandler):
                 registro = {'id': sum(len(t) for t in FakeOdoo.datos.values()) + 1, **valores}
                 if modelo == 'repair.order':
                     registro.setdefault('picking_type_id', [7, 'Almacén: Reparaciones'])
+                if modelo == 'ir.attachment':
+                    contenido = base64.b64decode(valores.get('raw') or valores.get('datas') or '')
+                    # Odoo makes large photos smaller, unless the request asks for the file as it is.
+                    if FakeOdoo.recomprime and not cuerpo.get('context', {}).get('image_no_postprocess'):
+                        contenido = b'recomprimida ' + contenido
+                    registro.update(file_size=len(contenido), checksum=hashlib.sha1(contenido).hexdigest())
                 tabla.append(registro)
                 ids.append(registro['id'])
             return self.responder(200, ids)

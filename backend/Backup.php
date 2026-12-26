@@ -29,7 +29,8 @@ final class Backup
             $configuration = $intake->config;
             file_put_contents($stage . '/configuration.json', json_encode($configuration, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
             $files['configuration.json'] = $stage . '/configuration.json';
-            foreach ($database->query('SELECT path,sha256 FROM files')->fetchAll() as $file) {
+            // Copies already deleted because Odoo has them (OdooSync::freeSpace) are not here to be saved.
+            foreach ($database->query("SELECT path,sha256 FROM files WHERE id NOT IN (SELECT file_id FROM odoo_files WHERE purged_at<>'')")->fetchAll() as $file) {
                 if (!preg_match('~^SOL-\d{8}-[A-F0-9]{8}/[a-f0-9]{48}\.bin$~D', $file['path'])) throw new RuntimeException('Unexpected stored attachment path');
                 $path = $intake->storage . '/uploads/' . $file['path'];
                 if (!is_file($path) || hash_file('sha256', $path) !== $file['sha256']) throw new RuntimeException('Attachment snapshot mismatch');
@@ -98,6 +99,7 @@ final class Backup
             $configuration['mode'] = 'review'; $configuration['baseUrl'] = $baseUrl;
             $configuration['dataDir'] = $destination; $configuration['acceptSubmissions'] = false;
             $configuration['notifications'] = ['transport' => 'spool', 'to' => '', 'from' => ''];
+            unset($configuration['odoo']); // A recovery test must never write in the laboratory's Odoo.
             file_put_contents($destination . '/config.php', "<?php\nreturn " . var_export($configuration, true) . ";\n"); chmod($destination . '/config.php', 0600);
             $database = new \PDO('sqlite:' . $destination . '/database.sqlite3');
             if ($database->query('PRAGMA integrity_check')->fetchColumn() !== 'ok' || $database->query('PRAGMA foreign_key_check')->fetch()) throw new RuntimeException('Restored database invalid');

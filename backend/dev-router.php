@@ -36,7 +36,7 @@ if ($relative !== '' && !str_ends_with($relative, '/') && $isPage($relative . '/
 $folder = preg_replace('~index\.html$~D', '', $relative);
 // A folder without its own index.html would make the PHP server look for one in the folders above it.
 $allowed = $path === '/' || in_array($relative, $rootFiles, true)
-    || $relative === 'data/catalogo-v2.js'
+    || in_array($relative, ['data/catalogo-v2.js', 'data/preguntas-pieza.js'], true)
     || $relative === 'assets/equipo.js'
     || (str_starts_with($path, '/assets/') && preg_match('~\.(?:jpg|jpeg|png|gif|webp|svg|ico|pdf|css|woff2|mp4)$~i', $path))
     || ($isPage($folder) && is_file($root . '/' . $folder . 'index.html'));

@@ -22,6 +22,7 @@ final class Views
         'customer_email_test_spooled' => 'Copia al cliente guardada sin enviar (prueba)',
         'customer_email_skipped' => 'Copia al cliente no enviada: correo no autorizado en la prueba',
         'customer_email_failed' => 'No se pudo enviar la copia al cliente',
+        'copies_in_odoo' => 'Fotos y documentos: comprobados en Odoo y borrados de este servidor',
     ];
 
     public static function e(mixed $value): string { return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -261,11 +262,11 @@ final class Views
 
     // --------------------------------------------------------------- request
 
-    /** Odoo test connection: where this request is in Odoo, with one link per piece. */
-    private static function odooCard(array $odoo, string $base, string $csrf): string
+    /** Where this request is in Odoo, with one link per piece. */
+    private static function odooCard(array $odoo, string $base, string $csrf, bool $test): string
     {
         $state = (string) ($odoo['state'] ?? 'nuevo');
-        $html = '<section class="eq-card" id="odoo" aria-labelledby="eq-odoo"><h2 id="eq-odoo">Odoo (prueba)</h2>';
+        $html = '<section class="eq-card" id="odoo" aria-labelledby="eq-odoo"><h2 id="eq-odoo">Odoo' . ($test ? ' (prueba)' : '') . '</h2>';
         if ($state === 'sent') {
             $html .= '<p>' . self::chip('done', 'En Odoo') . ' Enviada ' . self::e(self::when((string) $odoo['synced_at'])) . '. Una orden de reparación por pieza, con su código.</p><ul class="eq-odoo-links">';
             foreach ($odoo['orders'] ?? [] as $code => $id) {
@@ -293,7 +294,7 @@ final class Views
         return self::EVENT_LABELS[$event['kind']] ?? $event['kind'];
     }
 
-    public static function staffRequest(array $row, string $csrf, string $mode, array $units = [], string $basePath = '', int $savedUnit = 0, array $events = [], string $actor = '', array $odoo = []): string
+    public static function staffRequest(array $row, string $csrf, string $mode, array $units = [], string $basePath = '', int $savedUnit = 0, array $events = [], string $actor = '', array $odoo = [], array $purged = []): string
     {
         $bp = self::e(rtrim($basePath, '/'));
         $ref = (string) $row['reference'];
@@ -378,7 +379,7 @@ final class Views
             $history .= '<li><span>' . self::e(self::eventLabel($event)) . $who . '</span><time datetime="' . self::e($event['created_at']) . '">' . self::e(self::when((string) $event['created_at'])) . '</time></li>';
         }
         $side .= '<section class="eq-card" aria-labelledby="eq-historial"><h2 id="eq-historial">Historial</h2>' . ($events ? $history . '</ol>' : '<p class="eq-muted">Sin movimientos.</p>') . '</section>'
-            . ($odoo ? self::odooCard($odoo, $base, $csrf) : '<section class="eq-card eq-card-quiet" id="exportar" aria-labelledby="eq-gestion"><h2 id="eq-gestion">Programa de gestión</h2>'
+            . ($odoo ? self::odooCard($odoo, $base, $csrf, $mode !== 'production') : '<section class="eq-card eq-card-quiet" id="exportar" aria-labelledby="eq-gestion"><h2 id="eq-gestion">Programa de gestión</h2>'
             . '<p>Esta prueba no está conectada a ningún programa: hoy los datos se teclean en MotorWin. Para comprobar si se pueden importar sin teclear, descarga el archivo (una fila por pieza).</p>'
             . '<a class="eq-btn" href="' . $base . '/datos.csv">' . self::icon('download') . 'Descargar CSV</a></section>');
 
@@ -414,7 +415,12 @@ final class Views
                 $main .= '<ul class="eq-files" aria-label="Fotos y documentos de P' . $num . '">';
                 foreach ($unit['attachments'] as $i => $file) {
                     $url = $base . '/archivo/' . self::e($file['id']);
-                    if (str_starts_with((string) ($file['mime'] ?? ''), 'image/')) {
+                    if (in_array($file['id'], $purged, true)) {
+                        // Only in Odoo now, in the order of this piece.
+                        $order = (string) ($odoo['links'][$code] ?? '');
+                        $main .= '<li>' . ($order !== '' ? '<a class="eq-filechip" href="' . self::e($order) . '" target="_blank" rel="noopener">' : '<span class="eq-filechip">')
+                            . self::icon('file') . '<span>' . self::e($file['name']) . ' · en Odoo</span>' . ($order !== '' ? '</a>' : '</span>') . '</li>';
+                    } elseif (str_starts_with((string) ($file['mime'] ?? ''), 'image/')) {
                         $main .= '<li><a class="eq-thumb" href="' . $url . '?ver=1" target="_blank" rel="noopener"><img src="' . $url . '?ver=1" alt="Foto ' . ($i + 1) . ' de P' . $num . ': ' . self::e($file['name']) . '" loading="lazy" decoding="async"></a></li>';
                     } else {
                         $main .= '<li><a class="eq-filechip" href="' . $url . '">' . self::icon('file') . '<span>' . self::e($file['name']) . '</span></a></li>';

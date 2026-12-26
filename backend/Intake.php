@@ -99,6 +99,12 @@ CREATE TABLE IF NOT EXISTS events (
  id INTEGER PRIMARY KEY AUTOINCREMENT, request_reference TEXT NOT NULL REFERENCES requests(reference),
  kind TEXT NOT NULL, actor TEXT NOT NULL, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS odoo_files (
+ file_id TEXT PRIMARY KEY REFERENCES files(id), attachment_id INTEGER NOT NULL, purged_at TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS customer_copies (
+ request_reference TEXT PRIMARY KEY REFERENCES requests(reference), token TEXT NOT NULL, next_attempt INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS rate_limits (bucket TEXT NOT NULL, window INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(bucket,window));
 SQL);
             foreach (['solicitudes.sqlite3', 'solicitudes.sqlite3-wal', 'solicitudes.sqlite3-shm'] as $dbFile) {
@@ -137,15 +143,26 @@ SQL);
         if (($this->config['acceptSubmissions'] ?? false) !== true) return false;
         if ($this->config['mode'] !== 'production') return true;
         $mail = $this->config['notifications'] ?? [];
+        // One address, several separated by commas or a list, like Notifications: a list used to leave the form closed.
+        $to = is_array($mail['to'] ?? '') ? $mail['to'] : explode(',', (string) ($mail['to'] ?? ''));
         return !empty($this->config['staffUsers']) && ($mail['transport'] ?? '') === 'sendmail'
-            && filter_var($mail['to'] ?? '', FILTER_VALIDATE_EMAIL) && filter_var($mail['from'] ?? '', FILTER_VALIDATE_EMAIL);
+            && $to && !array_filter($to, static fn($address) => !filter_var(trim((string) $address), FILTER_VALIDATE_EMAIL))
+            && filter_var($mail['from'] ?? '', FILTER_VALIDATE_EMAIL);
     }
     public function storageBytes(): int
     {
-        $bytes = (int) $this->db->query('SELECT COALESCE(sum(bytes),0) FROM files')->fetchColumn();
+        $bytes = (int) $this->db->query("SELECT COALESCE(sum(bytes),0) FROM files WHERE id NOT IN (SELECT file_id FROM odoo_files WHERE purged_at<>'')")->fetchColumn();
         foreach (['solicitudes.sqlite3', 'solicitudes.sqlite3-wal', 'solicitudes.sqlite3-shm'] as $file) if (is_file($this->storage . '/' . $file)) $bytes += filesize($this->storage . '/' . $file);
         foreach (glob($this->storage . '/spool/*.json') ?: [] as $file) $bytes += filesize($file);
         return $bytes;
+    }
+    public function storageBudget(): int { return (int) ($this->config['storageBudgetBytes'] ?? 128 * 1024 * 1024); }
+    /** Files of a request whose copy here was deleted because Odoo has them (OdooSync::freeSpace). @return list<string> */
+    public function purgedFiles(string $reference): array
+    {
+        $statement = $this->db->prepare("SELECT f.id FROM files f JOIN odoo_files o ON o.file_id=f.id WHERE f.request_reference=? AND o.purged_at<>''");
+        $statement->execute([$reference]);
+        return $statement->fetchAll(PDO::FETCH_COLUMN);
     }
     public function now(): string { return gmdate('Y-m-d\TH:i:s\Z'); }
     public function token(string $key): string { return rtrim(strtr(base64_encode(hash_hmac('sha256', 'receipt:' . $key, $this->config['secret'], true)), '+/', '-_'), '='); }
@@ -315,7 +332,7 @@ SQL);
             $bytes = array_sum(array_column(array_column($files, 'meta'), 'size'));
             $free = disk_free_space($this->storage);
             if ($free === false || $free < (int) ($this->config['minFreeBytes'] ?? 50 * 1024 * 1024) + $bytes) throw new HttpError(503, 'No se ha podido guardar la solicitud. Conserva los datos y contacta con el taller.');
-            if ($this->storageBytes() + $bytes + 256 * 1024 > (int) ($this->config['storageBudgetBytes'] ?? 128 * 1024 * 1024)) throw new HttpError(503, 'No se ha podido guardar la solicitud. Conserva los datos y contacta con el taller.');
+            if ($this->storageBytes() + $bytes + 256 * 1024 > $this->storageBudget()) throw new HttpError(503, 'No se ha podido guardar la solicitud. Conserva los datos y contacta con el taller.');
             $reference = 'SOL-' . (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid')))->format('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
             $directory = $this->storage . '/uploads/' . $reference;
             if (!mkdir($directory, 0700)) throw new RuntimeException('Private request directory unavailable');
@@ -333,6 +350,10 @@ SQL);
             foreach ($files as $file) $this->execute('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', [$file['id'], $reference, $file['unit'], $file['meta']['name'], $file['meta']['mime'], $file['meta']['size'], $file['meta']['sha256'], $file['path']]);
             $this->execute('INSERT INTO notifications(request_reference) VALUES (?)', [$reference]);
             if ($sendToOdoo) $this->execute('INSERT OR IGNORE INTO odoo_sync(request_reference) VALUES (?)', [$reference]);
+            // The private link of the customer's email cannot be rebuilt later: its token waits here until the email goes out.
+            if (($this->config['notifications']['customerCopy'] ?? false) === true) {
+                $this->execute('INSERT INTO customer_copies(request_reference,token) VALUES (?,?)', [$reference, $this->token($key)]);
+            }
             $this->execute('INSERT INTO events(request_reference,kind,actor,created_at) VALUES (?,?,?,?)', [$reference, 'submitted', 'customer', $created]);
             $this->db->exec('COMMIT');
             $savedRow = ['reference' => $reference, 'payload' => $encoded, 'created_at' => $created];
@@ -353,26 +374,6 @@ SQL);
                     error_log('MENIGAR aviso inmediato: ' . get_class($error) . ' en ' . $reference);
                 }
             }
-            if (($this->config['notifications']['customerCopy'] ?? false) === true) {
-                // The customer's copy of what they sent, once they already have their answer on screen.
-                $intake = $this; $token = $this->token($key);
-                register_shutdown_function(static function () use ($intake, $reference, $token): void {
-                    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
-                    try {
-                        if (!class_exists(Notifications::class) && is_file(__DIR__ . '/Notifications.php')) require_once __DIR__ . '/Notifications.php';
-                        if (class_exists(Notifications::class)) (new Notifications($intake))->sendCustomerCopy($reference, $token);
-                    } catch (Throwable $error) { error_log('MENIGAR copia al cliente: ' . get_class($error) . ' en ' . $reference); }
-                });
-            }
-            if ($sendToOdoo) {
-                // Hand the request to Odoo after the customer has their answer. If Odoo fails,
-                // it stays queued for the inbox button or the scheduled bin/odoo-sync.php.
-                register_shutdown_function(static function () use ($odooSync, $reference): void {
-                    if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
-                    try { $odooSync->run(1, $reference); }
-                    catch (Throwable $error) { error_log('MENIGAR Odoo: ' . get_class($error) . ' en ' . $reference); }
-                });
-            }
             return [201, $this->receipt($savedRow, $this->token($key))];
         } catch (Throwable $e) {
             $this->db->exec('ROLLBACK');
@@ -380,6 +381,61 @@ SQL);
             if ($directory && is_dir($directory)) rmdir($directory);
             throw $e;
         }
+    }
+
+    /** Whether Odoo or the customer's copy still wait for this request. */
+    public function unfinished(string $reference): bool
+    {
+        if ($this->one('SELECT 1 FROM customer_copies WHERE request_reference=?', [$reference])) return true;
+        return class_exists(OdooSync::class) && (new OdooSync($this))->waiting($reference);
+    }
+
+    /**
+     * The slow part of a request that is already saved, in this order: it goes to Odoo; the customer's copy goes out
+     * by email (after Odoo, so that their reply can be kept in the order); and the photos Odoo already holds are
+     * deleted from here. If Odoo fails, the copy goes out all the same, with replies to the mailbox, and the request
+     * stays queued. The form asks for this once the customer has their answer on screen (they waited 12 seconds on
+     * 23 Dec 2026: the server cannot go on working after answering); the scheduled bin/odoo-sync.php picks up the rest.
+     */
+    public function finish(string $reference): void
+    {
+        $odoo = class_exists(OdooSync::class) ? new OdooSync($this) : null;
+        if ($odoo && !$odoo->configured()) $odoo = null;
+        $step = static function (string $label, callable $work) use ($reference): void {
+            try { $work(); } catch (Throwable $error) { error_log('MENIGAR ' . $label . ': ' . get_class($error) . ' en ' . $reference); }
+        };
+        if ($odoo) $step('Odoo', static fn() => $odoo->run(1, $reference, false));
+        $step('copia al cliente', fn() => $this->sendCopy($reference, $odoo));
+        if ($odoo) $step('espacio', static fn() => $odoo->freeSpace());
+    }
+
+    /** Customer copies nobody sent: the phone lost the connection, or the page was closed too soon. */
+    public function sendWaitingCopies(int $limit = 20): int
+    {
+        $odoo = class_exists(OdooSync::class) ? new OdooSync($this) : null;
+        if ($odoo && !$odoo->configured()) $odoo = null;
+        $waiting = $this->db->prepare('SELECT request_reference FROM customer_copies WHERE next_attempt<=? ORDER BY rowid LIMIT ' . max(1, $limit));
+        $waiting->execute([time()]);
+        $sent = 0;
+        foreach ($waiting->fetchAll(PDO::FETCH_COLUMN) as $reference) if ($this->sendCopy((string) $reference, $odoo)) $sent++;
+        return $sent;
+    }
+
+    /**
+     * One copy per request: whoever claims the row sends it, and a send cut short can be tried again after ten minutes.
+     * It waits while the request is on its way to Odoo. No RETURNING here: the hosting has SQLite 3.26.
+     */
+    private function sendCopy(string $reference, ?OdooSync $odoo): bool
+    {
+        $copy = $odoo?->sending($reference) ? null : $this->one('SELECT * FROM customer_copies WHERE request_reference=? AND next_attempt<=?', [$reference, time()]);
+        if (!$copy) return false;
+        $claim = $this->db->prepare('UPDATE customer_copies SET next_attempt=? WHERE request_reference=? AND next_attempt=?');
+        $claim->execute([time() + 600, $reference, $copy['next_attempt']]);
+        if ($claim->rowCount() !== 1) return false;
+        if (!class_exists(Notifications::class) && is_file(__DIR__ . '/Notifications.php')) require_once __DIR__ . '/Notifications.php';
+        $result = (new Notifications($this))->sendCustomerCopy($reference, $copy['token'], $odoo);
+        $this->execute('DELETE FROM customer_copies WHERE request_reference=?', [$reference]);
+        return in_array($result, ['sent', 'test_spooled'], true);
     }
 
     public function receipt(array $row, string $token): array
@@ -391,7 +447,7 @@ SQL);
             'unitReferences' => array_map(fn($n) => $row['reference'] . '-P' . $n, range(1, count($payload['units']))),
             'units' => array_map(fn($u) => ['componentName' => $u['componentName'], 'reference' => $u['reference']], $payload['units']),
             'summaryUrl' => $basePath . '/resumen.html#' . $token, 'downloadUrl' => $basePath . '/resumen.html#' . $token . '&descargar=datos',
-            'status' => 'saved_for_review', 'emailSent' => ($notification['state'] ?? '') === 'sent', 'notificationState' => $notification['state'] ?? 'queued', 'workshopIntegration' => 'not_configured'];
+            'status' => 'saved_for_review', 'unfinished' => $this->unfinished($row['reference']), 'emailSent' => ($notification['state'] ?? '') === 'sent', 'notificationState' => $notification['state'] ?? 'queued', 'workshopIntegration' => 'not_configured'];
         return $out;
     }
 

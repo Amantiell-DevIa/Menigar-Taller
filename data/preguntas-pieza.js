@@ -2,7 +2,8 @@
    (backend/Intake.php) reads this same file to check the answers: keep it valid JSON after «=».
    In Odoo each answer goes to the field x_menigar_<key> of the repair order; after a change here,
    run scripts/configurar_odoo.py --aplicar so Odoo gets the new fields and options.
-   Questions agreed with the team on 25 Nov 2026. */
+   Questions agreed with the team on 25 Nov 2026. All have to be answered, and the ABS ones only with Sí or No:
+   the team ruled out «No lo sé» on 23 Dec 2026. */
 window.MENIGAR_UNIT_QUESTIONS = {
   "abs": {
     "title": "Preguntas sobre el ABS / ESP",

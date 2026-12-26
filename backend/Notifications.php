@@ -121,8 +121,9 @@ final class Notifications
     /**
      * Copy for the customer of what they have just sent, with the private link to their
      * request sheet. In test mode it only goes to the addresses allowed for testing.
+     * If they reply, the reply goes to their order in Odoo ('repliesToOdoo'); without Odoo, to the mailbox.
      */
-    public function sendCustomerCopy(string $reference, string $token): string
+    public function sendCustomerCopy(string $reference, string $token, ?OdooSync $odoo = null): string
     {
         $settings = $this->intake->config['notifications'] ?? [];
         $row = $this->intake->one('SELECT * FROM requests WHERE reference=?', [$reference]);
@@ -144,17 +145,22 @@ final class Notifications
         catch (HttpError) { $event('customer_email_skipped'); return 'skipped'; }
         $basePath = rtrim((string) ($this->intake->config['basePath'] ?? ''), '/');
         $message = $this->buildCustomerBody($payload, $reference, (string) $row['created_at'], $this->intake->config['baseUrl'] . $basePath . '/resumen.html#' . $token, $test);
+        $seed = 'customer:' . $reference; $replyTo = '';
+        if ($odoo?->repliesToOdoo()) {
+            try { $replyTo = $odoo->receiveReplies($reference, $this->messageId($seed), $email); }
+            catch (Throwable $error) { error_log('MENIGAR respuesta del cliente en Odoo: ' . get_class($error) . ' en ' . $reference); }
+        }
         try {
             $transport = $settings['transport'] ?? 'spool';
             if ($transport === 'spool') {
                 if (!$test) throw new \RuntimeException('Test transport cannot notify production');
                 $path = $this->intake->storage . '/spool/' . $reference . '-cliente.json';
-                if (file_put_contents($path, json_encode(['testOnly' => true, 'to' => $email, ...$message], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) throw new \RuntimeException('Spool write failed');
+                if (file_put_contents($path, json_encode(['testOnly' => true, 'to' => $email, 'messageId' => $this->messageId($seed), 'replyTo' => $replyTo, ...$message], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) throw new \RuntimeException('Spool write failed');
                 chmod($path, 0600);
                 $event('customer_email_test_spooled'); return 'test_spooled';
             }
             if ($transport !== 'sendmail') throw new \RuntimeException('Notification transport unavailable');
-            $this->deliver([$email], $message['subject'], $message['body'], $message['html'], 'customer:' . $reference);
+            $this->deliver([$email], $message['subject'], $message['body'], $message['html'], $seed, $replyTo);
             $event('customer_email_sent'); return 'sent';
         } catch (Throwable $error) {
             error_log('MENIGAR copia al cliente: ' . get_class($error) . ' en ' . $reference);
@@ -240,25 +246,30 @@ final class Notifications
         return ['subject' => $subject, 'body' => implode("\r\n", $lines) . "\r\n", 'html' => $html];
     }
 
-    /** Hands one message (plain text plus HTML) to the server's mail program. */
-    private function deliver(array $recipients, string $subject, string $body, string $html, string $seed): void
+    /** The same for the same message. Odoo recognises replies by it, so it is short enough to never be split in two lines. */
+    private function messageId(string $seed): string
+    {
+        return '<' . substr(hash_hmac('sha256', $seed, $this->intake->config['secret']), 0, 40) . '@' . parse_url($this->intake->config['baseUrl'], PHP_URL_HOST) . '>';
+    }
+
+    /** Hands one message (plain text plus HTML) to the server's mail program. Replies go to the mailbox unless told otherwise. */
+    private function deliver(array $recipients, string $subject, string $body, string $html, string $seed, string $replyTo = ''): void
     {
         $settings = $this->intake->config['notifications'] ?? [];
         $from = (string) ($settings['from'] ?? '');
         foreach ($recipients as $address) if (!filter_var($address, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n,]/', $address)) throw new \RuntimeException('Mail configuration unavailable');
         if (!$recipients || !filter_var($from, FILTER_VALIDATE_EMAIL) || !preg_match('/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/D', $from) || !function_exists('mail')) throw new \RuntimeException('Mail configuration unavailable');
-        $domain = parse_url($this->intake->config['baseUrl'], PHP_URL_HOST);
-        $messageId = hash_hmac('sha256', $seed, $this->intake->config['secret']);
+        $messageId = $this->messageId($seed);
         $cleanSubject = preg_replace('/[\r\n]+/', ' ', $subject) ?? $subject;
         $encodedSubject = '=?UTF-8?B?' . base64_encode($cleanSubject) . '?=';
         if ($html !== '') {
-            $boundary = '=_Menigar_' . substr($messageId, 0, 24);
+            $boundary = '=_Menigar_' . substr($messageId, 1, 24);
             $headers = [
                 'From' => '=?UTF-8?B?' . base64_encode('MENIGAR Recepción') . '?= <' . $from . '>',
-                'Reply-To' => $from,
+                'Reply-To' => $replyTo !== '' ? 'MENIGAR <' . $replyTo . '>' : $from,
                 'MIME-Version' => '1.0',
                 'Content-Type' => 'multipart/alternative; boundary="' . $boundary . '"',
-                'Message-ID' => '<' . $messageId . '@' . $domain . '>',
+                'Message-ID' => $messageId,
             ];
             // Base64-encode MIME parts to guarantee RFC 5322 line length compliance and prevent boundary/dot spoofing.
             $mimeBody = "--{$boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . chunk_split(base64_encode($body))
@@ -266,11 +277,11 @@ final class Notifications
         } else {
             $headers = [
                 'From' => '=?UTF-8?B?' . base64_encode('MENIGAR Recepción') . '?= <' . $from . '>',
-                'Reply-To' => $from,
+                'Reply-To' => $replyTo !== '' ? 'MENIGAR <' . $replyTo . '>' : $from,
                 'MIME-Version' => '1.0',
                 'Content-Type' => 'text/plain; charset=UTF-8',
                 'Content-Transfer-Encoding' => 'base64',
-                'Message-ID' => '<' . $messageId . '@' . $domain . '>',
+                'Message-ID' => $messageId,
             ];
             $mimeBody = chunk_split(base64_encode($body));
         }

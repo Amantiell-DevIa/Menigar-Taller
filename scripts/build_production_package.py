@@ -25,6 +25,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from site_paths import GENERAL_PAGES
+from build_prueba_formulario import BACKEND_FILES
 
 DEFAULT_OUTPUT = Path('/Users/kaykostar/Documents/MENIGAR/menigar-produccion-plesk')
 DEFAULT_LEGACY_HTTPDOCS = Path('/Users/kaykostar/Documents/MENIGAR/respaldo-web-2026-10-14/archivos/httpdocs')
@@ -37,11 +38,7 @@ ROOT_FILES = [
     'sitemap.xml', 'favicon.ico', 'apple-touch-icon.png',
 ]
 DATA_FILES = ['catalogo-v2.js', 'preguntas-pieza.js']
-PRIVATE_BACKEND_FILES = [
-    'Intake.php', 'Http.php', 'Views.php', 'Notifications.php',
-    'OdooConnector.php', 'OdooSync.php', 'Backup.php', 'README.md',
-    'bin/common.php', 'bin/check.php', 'bin/notify.php', 'bin/backup.php', 'bin/restore.php',
-]
+PRIVATE_BACKEND_FILES = list(BACKEND_FILES)
 GOOGLE_VERIFY_FILES = [
     'google52d4a1a5d3a3ace2.html',
     'google97760edfc7244203.html',
@@ -296,6 +293,8 @@ def build(destination: Path, with_tracking: bool = True, legal_approved: bool = 
         if p.is_file() and not p.name.startswith('.')
         and p.suffix.lower() in {'.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.ico', '.pdf', '.css', '.woff2', '.mp4'}
     ]
+    if (ROOT / 'assets/equipo.js').is_file():
+        selected.append(ROOT / 'assets/equipo.js')
     selected += sorted((ROOT / 'assets/fonts').rglob('LICENSE*.txt'))
 
     manifest = []

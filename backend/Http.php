@@ -124,6 +124,7 @@ final class Http
         if (!preg_match('/^[a-f0-9]{48}$/D', $id)) throw new HttpError(404, 'Archivo no encontrado.');
         $file = $this->intake->one('SELECT * FROM files WHERE id=? AND request_reference=?', [$id, $row['reference']]);
         if (!$file) throw new HttpError(404, 'Archivo no encontrado.');
+        if (in_array($id, $this->intake->purgedFiles($row['reference']), true)) throw new HttpError(410, 'Este archivo ya no se guarda en la web: lo tiene el laboratorio con la orden de la pieza.');
         $root = $this->intake->storage . '/uploads/'; $path = realpath($root . $file['path']);
         if (!$path || !str_starts_with($path, $root) || !is_file($path)) throw new HttpError(404, 'Archivo no encontrado.');
         if (filesize($path) !== (int) $file['bytes'] || !hash_equals($file['sha256'], hash_file('sha256', $path))) throw new HttpError(503, 'El archivo no está disponible. Contacta con el taller.');
@@ -169,13 +170,23 @@ final class Http
                 if (!is_array($raw)) throw new HttpError(400, 'No se han podido leer los datos del formulario.');
                 [$code, $data] = $this->intake->save($raw, $this->uploads()); self::json($data, $code); return;
             }
+            // The form asks for this in the background, with the confirmation already on screen.
+            if ($path === '/api/terminar' && $method === 'POST') {
+                $this->checkPost(); $row = $this->bearerRow();
+                // Neither a closed page nor the customer's next click has to wait for Odoo.
+                ignore_user_abort(true); session_write_close();
+                $this->intake->finish($row['reference']);
+                self::json(['unfinished' => $this->intake->unfinished($row['reference'])]); return;
+            }
             if ($path === '/api/recuperar' && $method === 'POST') {
                 $this->checkPost(); $this->intake->throttle('recovery:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 100);
                 self::json($this->intake->recover((string) ($this->jsonBody()['idempotencyKey'] ?? ''))); return;
             }
             if ($path === '/api/resumen' && $method === 'GET') {
                 $row = $this->bearerRow();
-                self::json(['reference' => $row['reference'], 'createdAt' => $row['created_at'], 'mode' => $this->intake->config['mode'], ...json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR)]); return;
+                self::json(['reference' => $row['reference'], 'createdAt' => $row['created_at'], 'mode' => $this->intake->config['mode'], ...json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR),
+                    // The laboratory has these in Odoo and they can no longer be downloaded from here.
+                    'filesAtLaboratory' => $this->intake->purgedFiles($row['reference'])]); return;
             }
             if (preg_match('~^/api/archivos/([a-f0-9]{48})$~D', $path, $m) && in_array($method, ['GET', 'HEAD'], true)) {
                 $this->file($this->bearerRow(), $m[1]); return;
@@ -227,7 +238,7 @@ final class Http
                             $state['links'] = array_map(fn($id) => $sync->orderUrl((int) $id), $state['orders']);
                             $odooState = $state;
                         }
-                        echo Views::staffRequest($row, $csrf, $this->intake->config['mode'], $odooPayload, $basePath, isset($_GET['guardado']) ? (int) $_GET['guardado'] : 0, $events->fetchAll(), $actor, $odooState);
+                        echo Views::staffRequest($row, $csrf, $this->intake->config['mode'], $odooPayload, $basePath, isset($_GET['guardado']) ? (int) $_GET['guardado'] : 0, $events->fetchAll(), $actor, $odooState, $this->intake->purgedFiles($m[1]));
                         return;
                     }
                     if ($action === 'correo' && $method === 'GET') {
