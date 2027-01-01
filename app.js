@@ -326,7 +326,7 @@
         if (lead) lead.textContent = defaults.lead;
         if (searchBox) searchBox.hidden = false;
         if (queryInput) queryInput.placeholder = defaults.placeholder;
-        if (introLinks) introLinks.innerHTML = defaults.links;
+        if (introLinks) { introLinks.innerHTML = ''; introLinks.hidden = true; }
         if (defaultTitle) document.title = defaultTitle;
         return;
       }
@@ -384,19 +384,18 @@
       }
       if (introLinks) {
         if (inHub) {
-          introLinks.innerHTML =
-            '<a href="/servicios/" data-show-showcase>← Todas las especialidades</a>' +
-            '<a href="' + consultHref + '" data-context-consult>¿No ves tu marca o modelo? Consultar con una foto</a>';
+          introLinks.innerHTML = '';
+          introLinks.hidden = true;
         } else if (state.model && hasModelsStep && !state.q) {
+          introLinks.hidden = false;
           introLinks.innerHTML =
             '<a href="/servicios/?' + escape(newSearchParams({ component: key, brand: state.brand }).toString()) + '" data-back-to-brand="' + escape(state.brand) + '">← Elegir otro modelo de ' + escape(state.brand) + '</a>' +
-            '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">Cambiar marca</a>' +
-            '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>';
+            '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">Cambiar marca</a>';
         } else {
+          introLinks.hidden = false;
           introLinks.innerHTML =
             '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">← Elegir otra marca</a>' +
-            '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>' +
-            '<a href="' + consultHref + '" data-context-consult>¿No ves tu modelo? Consultar con una foto</a>';
+            '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>';
         }
       }
       if (defaultTitle) {

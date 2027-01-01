@@ -316,14 +316,13 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
     )
 
     brands_heading = 'Selecciona tu marca de vehículo'
-    abs_page_note = ' <a class="text-link" href="/reparacion-abs/">Ver página dedicada de ABS →</a>' if (key == 'abs' and not direct_brand_links) else ''
     hint_html = '<p class="s-marquee-hint">Pasa el ratón para pausar el carrusel y haz clic en tu marca.</p>' if len(fam_brands) >= 6 else ''
     brands_html = (
         f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
         f'<div class="s-brands-head">'
         f'<div class="s-head"><p class="eyebrow">Paso 1 · Tu marca</p>'
         f'<h2>{brands_heading}</h2>'
-        f'<p>Usa el desplegable o elige tu marca en el carrusel para ver solo tus modelos de {escape(prose_name(name))}.{abs_page_note}</p></div>'
+        f'<p>Usa el desplegable o elige tu marca en el carrusel para ver solo tus modelos de {escape(prose_name(name))}.</p></div>'
         f'<div class="s-hub-controls">{select_html}</div></div>'
         f'{marquee_html}{hint_html}'
         f'</div></div>'

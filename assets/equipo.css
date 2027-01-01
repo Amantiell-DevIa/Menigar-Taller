@@ -43,7 +43,7 @@
 .eq-topbar-inner { max-width: 1200px; margin: 0 auto; padding: 0 24px; height: 58px; display: flex; align-items: center; gap: 20px; }
 .eq-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--eq-ink); font-weight: 650; font-size: .9375rem; }
 .eq-brand:hover { text-decoration: none; }
-.eq-brand img { display: block; height: 54px; width: auto; }
+.eq-brand img { display: block; height: 40px; width: auto; border-radius: 6px; }
 .eq-brand span { padding-left: 12px; border-left: 1px solid var(--eq-line); color: var(--eq-muted); }
 .eq-nav { display: flex; gap: 4px; margin-left: 8px; }
 .eq-nav a { padding: 7px 12px; border-radius: 8px; color: var(--eq-muted); font-weight: 600; font-size: .875rem; }
