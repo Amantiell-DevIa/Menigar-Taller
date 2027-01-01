@@ -18,6 +18,26 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN = '2026-10-13-publico'
 PLAY_ICON = '<svg viewBox="0 0 24 24" focusable="false"><path d="M8.5 5.8v12.4L18.6 12Z"/></svg>'
 SMALL_THUMB_MAX_WIDTH = 180
+LEGACY_BOILERPLATE_LINES = frozenset({
+    'ventajas menigar:', 'ventajas menigar',
+    'trabajamos a nivel nacional e internacional',
+    'reparado por profesionales',
+    'profesionales de la electrónica del automóvil',
+    'garantía de reparación de 2 años',
+    'garantía de reparación 2 años',
+    'garantía reparación abs 2 años:',
+    'garantía reparación abs 2 años',
+    'garantía 2 años en todas las reparaciones',
+    'ahorro de coste de sustitución de la pieza',
+    'evitamos la sustitución de la pieza',
+    'reparación normal en 1 día',
+    'arreglos comunes en 1 día',
+    'reparamos su abs en 24h',
+})
+
+
+def _is_legacy_boilerplate(text):
+    return ' '.join(str(text or '').split()).casefold() in LEGACY_BOILERPLATE_LINES
 
 
 @lru_cache(maxsize=None)
@@ -263,8 +283,27 @@ def render_sections(record):
         return ''
     output = ['<section class="repair-source" data-repair-uid="' + e(record['uid']) + '" data-repair-brand="' + e(record.get('brand')) + '" aria-label="Información de la pieza y sus variantes">']
     vehicle_sections = [s for s in sections if s.get('vehicleModel')]
-    index = vehicle_sections if vehicle_sections else [s for s in sections if s['title'] and s['blocks']]
-    if len(index) >= 2:
+    lead_norm = ' '.join(str(record.get('description') or '').split()).casefold()
+
+    def section_has_visible_blocks(sec):
+        for b in sec.get('blocks') or []:
+            if b['kind'] in {'heading', 'text'}:
+                txt = ' '.join(str(b.get('text', '')).split())
+                if not txt or _is_legacy_boilerplate(txt):
+                    continue
+                if not sec.get('title') and txt.casefold() == lead_norm:
+                    continue
+                return True
+            if b['kind'] in {'image', 'table', 'embed', 'link'}:
+                return True
+        return False
+
+    index = vehicle_sections if vehicle_sections else [
+        s for s in sections
+        if s['title'] and ' '.join(s['title'].split()).casefold() != lead_norm and not _is_legacy_boilerplate(s['title']) and section_has_visible_blocks(s)
+    ]
+    min_index = 2 if vehicle_sections else 3
+    if len(index) >= min_index:
         def index_link(s):
             return '<a href="#' + e(s['anchor']) + '"' + (' data-model-group="' + e(s['vehicleModel']) + '" data-model-anchor="' + e(s['anchor']) + '"' if s.get('vehicleModel') else '') + '>' + e(public_text(s['title'], record['uid'], 'section:' + s['anchor'])) + '</a>'
         groups = REVIEWED_INDEX_GROUPS.get(record['uid'])
@@ -284,15 +323,14 @@ def render_sections(record):
     if vehicle_sections:
         output.append('<div id="repair-model-context" class="repair-model-context" role="status" hidden></div>')
     for section in sections:
-        if not section['title'] and section['blocks'] and all(
-                b['kind'] in {'heading', 'text'} and
-                ' '.join(b.get('text', '').split()) == ' '.join(record.get('description', '').split())
-                for b in section['blocks']):
-            continue  # Intro already presents this paragraph; no empty spacer card.
+        title_clean = ' '.join(str(section.get('title') or '').split())
+        skip_title = not title_clean or title_clean.casefold() == lead_norm or _is_legacy_boilerplate(title_clean)
+        if skip_title and not section_has_visible_blocks(section):
+            continue  # Intro already presents this paragraph or section only held legacy boilerplate.
         model_attrs = (' data-model-group="' + e(section['vehicleModel']) + '" data-model-anchor="' + e(section['anchor']) + '"') if section.get('vehicleModel') else ''
-        section_cls = 'repair-source-section' + (' repair-variant' if section.get('vehicleModel') else '') + (' repair-source-section--compact' if section['title'] and not section['blocks'] else '')
+        section_cls = 'repair-source-section' + (' repair-variant' if section.get('vehicleModel') else '') + (' repair-source-section--compact' if not skip_title and not section['blocks'] else '')
         output.append('<article class="' + section_cls + '"' + model_attrs + ' id="' + e(section['anchor']) + '">')
-        if section['title']:
+        if not skip_title:
             output.append('<h2>' + e(public_text(section['title'], record['uid'], 'section:' + section['anchor'])) + '</h2>')
         images = []
         videos = []
@@ -317,6 +355,8 @@ def render_sections(record):
         for block in section['blocks']:
             kind, text = block['kind'], block.get('text', '')
             marker = ' data-source-order="' + str(block['order']) + '"'
+            if kind in {'heading', 'text'} and _is_legacy_boilerplate(text):
+                continue  # Legacy WordPress marketing boilerplate replaced by the structured sidebar card.
             if not section['title'] and kind in {'heading', 'text'} and ' '.join(text.split()) == ' '.join(record.get('description', '').split()):
                 continue  # Already shown, unchanged, in the page introduction.
             if kind == 'image':

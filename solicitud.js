@@ -124,17 +124,21 @@
     $('vehicleModel').disabled = modelUnknown;
     $('vehicleModel').required = !modelUnknown;
     $('vehicleModelRequired').hidden = modelUnknown;
-    $('vehicleModelHelp').textContent = shipping
+    const modelHelpText = shipping
       ? 'Necesitamos el modelo para el envío. Si no lo sabes, cambia a «Consultar mi pieza».'
-      : modelUnknown ? 'Puedes subir una foto de la pieza o etiqueta en el paso siguiente.' : 'Márcalo si no conoces el modelo exacto.';
+      : modelUnknown ? 'Puedes subir una foto de la pieza o etiqueta en el paso siguiente.' : '';
+    $('vehicleModelHelp').textContent = modelHelpText;
+    $('vehicleModelHelp').hidden = !modelHelpText;
     $('requestEyebrow').textContent = shipping ? 'Envío al laboratorio' : 'Solicitud online';
     $('requestTitle').textContent = shipping ? 'Prepara la solicitud de envío.' : 'Consulta tu pieza.';
     $('requestIntro').textContent = shipping
       ? 'Obtendrás la hoja para la caja y la etiqueta de envío exterior.'
       : 'Cuéntanos qué falla y añade una foto si no tienes la referencia.';
-    $('intentHelp').textContent = shipping
+    const intentHelpText = shipping
       ? 'El registro no reserva una recogida: envía por tu agencia (recomendamos MRW) o en Alcobendas.'
-      : 'Sirve para confirmar viabilidad antes de enviar (no autoriza reparación ni recogida).';
+      : '';
+    $('intentHelp').textContent = intentHelpText;
+    $('intentHelp').hidden = !intentHelpText;
     document.title = (shipping ? 'Preparar solicitud de envío' : 'Consultar mi pieza') + ' · MENIGAR';
     $('submitRequest').textContent = submitLabel();
     $('shippingFields').hidden = !shipping;

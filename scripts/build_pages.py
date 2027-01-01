@@ -158,7 +158,7 @@ def footer():
     )
     return f'''<footer class="site-footer"><div class="container footer-social-band"><div class="footer-social-copy"><p class="footer-social-kicker">Síguenos en redes</p><p class="footer-social-lead">Reparaciones reales, pruebas en banco y novedades del laboratorio.</p></div><ul class="footer-social-list" aria-label="Redes sociales de MENIGAR">{socials}</ul></div><div class="container footer-grid">
   <div><a class="brand brand--placa" href="/" aria-label="MENIGAR, inicio"><img class="brand-logo" src="/assets/marca/menigar-logo-1x.webp" srcset="/assets/marca/menigar-logo-2x.webp 2x, /assets/marca/menigar-logo-3x.webp 3x" width="240" height="68" alt="" loading="lazy" decoding="async"></a><p>Reparación de electrónica del automóvil.<br>Talleres y particulares.</p><div class="footer-phones"><div class="footer-phone-row"><a class="footer-phone" href="tel:+34916622781">{PHONE_SVG}<span>{PHONE}</span></a><a class="footer-wa-pill" href="{WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp al {PHONE}">{WA_SVG}<span>WhatsApp</span></a></div><div class="footer-phone-row"><a class="footer-phone footer-phone--secondary" href="tel:+34916610397">{PHONE_SVG}<span>{PHONE_SECONDARY}</span></a></div></div></div>
-  <div><h2>Tu reparación</h2><a href="/servicios/">Buscar mi pieza</a><a href="/reparacion-abs/">Reparación de módulos ABS</a><a href="/solicitud.html?tipo=consulta">Consultar mi pieza</a><a href="/solicitud.html?intencion=envio">Preparar solicitud de envío</a><a href="/preguntas-frecuentes/#reparacion-en-curso">Consultar una reparación en curso</a><a href="/envios/#preparar">Cómo preparar el paquete</a><a href="/garantias/">Garantía de la reparación</a></div>
+  <div><h2>Tu reparación</h2><a href="/servicios/">Buscar mi pieza</a><a href="/reparacion-cuadro-instrumentos/">Cuadros de instrumentos</a><a href="/reparacion-abs/">Reparación de módulos ABS</a><a href="/solicitud.html?tipo=consulta">Consultar mi pieza</a><a href="/solicitud.html?intencion=envio">Preparar solicitud de envío</a><a href="/preguntas-frecuentes/#reparacion-en-curso">Consultar una reparación en curso</a><a href="/envios/#preparar">Cómo preparar el paquete</a><a href="/garantias/">Garantía de la reparación</a></div>
   <div><h2>Encuéntranos</h2><p>C/ José Echegaray, 16<br>Edificio A1 · Planta 2ª · Nave 4<br>28100 Alcobendas, Madrid</p><a href="mailto:{EMAIL}">{EMAIL}</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Menigar+Alcobendas" target="_blank" rel="noopener noreferrer">Cómo llegar ↗</a></div>
   <div><h2>Horario de atención</h2><p>Lunes a jueves<br><strong>8:00–16:00</strong></p><p>Viernes<br><strong>8:00–14:00</strong></p><a href="/preguntas-frecuentes/#contacto">Consultar con el equipo →</a></div>
 </div><div class="container footer-bottom"><span>© <span data-current-year>2026</span> MENIGAR</span><div><a href="/politica-de-privacidad/">Privacidad</a><a href="/avisos-legales/">Condiciones</a><a href="/politica-de-cookies/">Cookies</a></div><span>Alcobendas · Madrid</span></div></footer><a class="wa-float" href="{WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp a MENIGAR ({PHONE})" title="WhatsApp {PHONE}">{WA_SVG}<span class="wa-float-label">WhatsApp</span></a>'''
@@ -201,7 +201,8 @@ def write_page(path, document):
 def page_intro(kicker, title, intro, breadcrumb="", kicker_html=None):
     crumb = f'<nav class="breadcrumb" aria-label="Ruta de navegación"><a href="/">Inicio</a><span aria-hidden="true">/</span>{breadcrumb}</nav>' if breadcrumb else ""
     eyebrow = kicker_html if kicker_html is not None else e(kicker)
-    return f'<section class="page-intro page-heading"><div class="container">{crumb}<p class="eyebrow">{eyebrow}</p><h1>{e(title)}</h1><p class="lead">{e(intro)}</p></div></section>'
+    eyebrow_html = f'<p class="eyebrow">{eyebrow}</p>' if eyebrow else ""
+    return f'<section class="page-intro page-heading"><div class="container">{crumb}{eyebrow_html}<h1>{e(title)}</h1><p class="lead">{e(intro)}</p></div></section>'
 
 
 def contact_card(title="¿Necesitas ayuda?"):
@@ -269,10 +270,8 @@ def write_info_pages():
     journey_html = "".join(f'<li>{svg_icon(icon, "pg-step-icon")}<h3>{title}</h3><p>{text}</p></li>' for icon, title, text in journey)
     steps = [
         ("buscar", "Identifica la pieza y el fallo", "<p>Indica modelo, referencia o foto de la etiqueta. Si dudas, consúltanos antes de enviar.</p>", ""),
-        ("documento", "Mete el resumen en la caja", "<p>Incluye tus datos, la pieza y el fallo observado. Si envías varias, identifica cada unidad y sus accesorios.</p><p class=\"pg-note\">Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas.</p>",
-         f'<a class="pg-step-link" href="https://www.menigar.com/docs/peticion_reparacion%202026a.pdf"{blank}>Petición vigente (PDF)</a>'),
-        ("caja", "Protege conectores y rellena huecos", "<p>Caja rígida ajustada a la pieza, conectores protegidos y sin holguras. Si envías un ABS hidráulico o una mecatrónica de cambio, vacía los restos de líquido o aceite e introdúcelo en una bolsa bien cerrada antes de acolcharlo.</p>",
-         f'<a class="pg-step-link" href="https://www.menigar.com/docs/como_embalar.pdf"{blank}>Guía de embalaje (PDF)</a>'),
+        ("documento", "Mete el resumen en la caja", "<p>Al completar tu solicitud online obtendrás la hoja de envío y la etiqueta listas para imprimir. Si envías varias piezas, identifica cada unidad y sus accesorios.</p>", ""),
+        ("caja", "Protege conectores y rellena huecos", "<p>Caja rígida ajustada a la pieza, conectores protegidos y sin holguras. Si envías un ABS hidráulico o una mecatrónica de cambio, vacía los restos de líquido o aceite e introdúcelo en una bolsa bien cerrada antes de acolcharlo.</p>", ""),
         ("camion", "Envía y guarda el seguimiento", "<p>El envío de ida lo gestionas tú con tu agencia de mensajería (recomendamos MRW) o en mano en Alcobendas; nosotros gestionamos la devolución por MRW. Para islas o envíos desde fuera de la península, consúltanos antes.</p><p class=\"pg-note\">No confundas el número del transportista con tu referencia.</p>", ""),
     ]
     steps_html = "".join(f'<li>{svg_icon(icon, "pg-step-icon")}<h3>{title}</h3>{text}{link}</li>' for icon, title, text, link in steps)
@@ -282,10 +281,11 @@ def write_info_pages():
 {fragment("proceso")}
 <section class="pg-section" id="preparar" aria-labelledby="pasos-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Guía de envío</p><h2 id="pasos-titulo">Cómo preparar el paquete</h2><div class="pg-links"><a href="/solicitud.html?intencion=envio">Preparar mi solicitud de envío <span aria-hidden="true">→</span></a><a href="/solicitud.html?cliente=empresa&amp;intencion=envio">¿Eres taller? Enviar varias piezas <span aria-hidden="true">→</span></a></div></div><ol class="pg-steps">{steps_html}</ol></div></section>
 <section class="pg-section" aria-labelledby="destino-titulo"><div class="container pg-grid pg-grid--stretch">
-<div class="pg-card pg-address"><p class="eyebrow">Destino del envío</p><h2 id="destino-titulo">Menigar · Alcobendas, Madrid</h2><address>{e(ADDRESS)}<br>Desarrollos Digitales Menigar, S.L.<br>Tel.: <a href="tel:+34916622781">{PHONE}</a></address><div class="pg-links"><a href="https://www.menigar.com/docs/direccion_envio.pdf"{blank}>Etiqueta con dirección (PDF)</a></div>
+<div class="pg-card pg-address"><p class="eyebrow">Destino del envío</p><h2 id="destino-titulo">Menigar · Alcobendas, Madrid</h2><address>{e(ADDRESS)}<br>Desarrollos Digitales Menigar, S.L.<br>Tel.: <a href="tel:+34916622781">{PHONE}</a></address>
 <div class="pg-guide"><a href="/assets/ayuda-embalaje.svg"{blank}><img src="/assets/ayuda-embalaje.svg" width="680" height="1090" alt="Guía de embalaje: proteger los conectores, inmovilizar la pieza dentro de la caja e incluir el resumen de solicitud" loading="lazy" decoding="async"></a><p><strong>Esquema de embalaje</strong><br>Protección de conectores y sujeción interior. <a href="/assets/ayuda-embalaje.svg"{blank}>Ampliar ↗</a></p></div></div>
-<div class="pg-card pg-checklist-card"><p class="eyebrow">Checklist rápido</p><h2>Antes de cerrar la caja</h2><ul class="pg-check"><li>Referencia o foto legible de la etiqueta</li><li>Petición o resumen dentro de la caja</li><li>Unidades y accesorios identificados</li><li>Líquidos/aceite vaciados y bolsa sellada (ABS hidráulico o mecatrónica)</li><li>Conectores protegidos y sin movimiento</li><li>Número de seguimiento guardado</li></ul><div class="pg-callout-inline"><h3>¿Pieza completa o módulo suelto?</h3><p>Cada servicio indica qué componentes enviar. Los elementos de seguridad deben ser desmontados por personal cualificado.</p><a href="/servicios/">Ver requisitos de mi pieza →</a></div></div>
-</div><div class="container"><p class="source-note">Guía adaptada de <a href="https://www.menigar.com/envios/" target="_blank" rel="noopener">menigar.com/envios</a>. Confirma condiciones de transporte según destino.</p></div></section>
+<div class="pg-card pg-checklist-card"><p class="eyebrow">Antes de desmontar</p><h2>¿Pieza completa o módulo suelto?</h2><p>Cada ficha de servicio indica exactamente qué componentes necesitas enviar. Los elementos de seguridad deben ser desmontados y montados por personal cualificado.</p><div class="pg-links"><a href="/servicios/">Ver requisitos de mi pieza →</a></div>
+<details class="faq-item"><summary>¿Prefieres los documentos clásicos en PDF?</summary><div><ul class="pg-check"><li><a href="https://www.menigar.com/docs/peticion_reparacion%202026a.pdf"{blank}>Petición de reparación (PDF)</a></li><li><a href="https://www.menigar.com/docs/como_embalar.pdf"{blank}>Guía de embalaje (PDF)</a></li><li><a href="https://www.menigar.com/docs/direccion_envio.pdf"{blank}>Etiqueta con dirección (PDF)</a></li></ul></div></details></div>
+</div></section>
 {help_card("¿Dudas antes de enviar?")}"""
     path = PAGE["como-funciona"]
     write_page(path, page("Cómo funciona", "Cómo reparar tu pieza con Menigar: cuéntanos qué falla, te orientamos y la envías desde cualquier punto de España. Dirección, embalaje y petición de reparación.", path, funciona, path, INFO_HEAD, "info-page"))
@@ -305,7 +305,7 @@ def write_info_pages():
     gallery_html = "".join(f'<li><figure>{photo(src, alt, ("(max-width: 600px) 92vw" if index == 0 else "(max-width: 600px) 46vw") + ", (max-width: 1240px) 31vw, 400px")}<figcaption><strong>{e(title)}</strong>{e(subtitle)}</figcaption></figure></li>' for index, (src, alt, title, subtitle) in enumerate(gallery))
     sobre += f"""<section class="pg-section" aria-labelledby="laboratorio-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">El laboratorio</p><h2 id="laboratorio-titulo">Ingeniería, bancos propios y diagnóstico a medida</h2><p>Ingenieros y técnicos especializados con sistemas propios de simulación y programación desde 1989.</p></div><ul class="pg-gallery">{gallery_html}</ul></div></section>
 {fragment("por-que-reparar")}
-<section class="pg-section" aria-labelledby="reparamos-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Qué reparamos</p><h2 id="reparamos-titulo">Especialistas en electrónica del vehículo</h2><p>Elige una especialidad o consulta directamente con el laboratorio.</p></div><ul class="pg-chips">{chips}</ul>
+<section class="pg-section" aria-labelledby="reparamos-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">A quién atendemos</p><h2 id="reparamos-titulo">Talleres profesionales y particulares</h2></div>
 <div class="pg-grid pg-grid--stretch pg-audience"><article class="pg-card"><h3>Para talleres</h3><p>Tu departamento externo de electrónica. Varias piezas en una sola solicitud, cada una con sus fotos y fallo.</p><div class="pg-links"><a href="/solicitud.html?cliente=empresa&amp;tipo=consulta">Consultar como taller <span aria-hidden="true">↗</span></a></div></article><article class="pg-card"><h3>Para particulares</h3><p>Te ayudamos a identificar la pieza aunque no conozcas su referencia.</p><div class="pg-links"><a href="/solicitud.html?tipo=consulta">Consultar mi pieza <span aria-hidden="true">↗</span></a></div></article></div></div></section>
 {fragment("videos")}
 {fragment("opiniones")}
@@ -351,19 +351,16 @@ def write_info_pages():
             for question, answer in faqs
         ],
     }
-    tiles = [("consulta", "/solicitud.html?tipo=consulta", "Consultar mi pieza", "Fallo y foto de etiqueta."),
-             ("reloj", "#reparacion-en-curso", "Mi pieza ya está en Menigar", "Seguimiento por n.º de orden."),
-             ("caja", "/envios/", "Cómo funciona", "Pasos y embalaje."),
-             ("escudo", "/garantias/", "Garantía", "Cobertura y reclamación.")]
+    tiles = [("reloj", "#reparacion-en-curso", "Mi pieza ya está en Menigar", "Seguimiento rápido por número de orden, sin abrir una solicitud nueva.")]
     tiles_html = "".join(f'<li><a class="pg-tile" href="{href}"><span class="pg-tile-icon">{svg_icon(icon)}</span><span class="pg-tile-title">{e(title)}</span><span class="pg-tile-text">{e(text)}</span></a></li>' for icon, href, title, text in tiles)
     ayuda = intro_band("Ayuda", "¿En qué podemos ayudarte?", "Respuestas rápidas sobre consultas, envíos y seguimiento de tu pieza.", "Ayuda",
                        [("#contacto", "Contactar con el laboratorio", True, ""), ("tel:+34916622781", f"Llamar al {PHONE}", False, "")])
-    ayuda += f"""<section class="pg-section pg-section--compact" aria-label="Lo más consultado"><div class="container"><ul class="pg-tiles">{tiles_html}</ul></div></section>
+    ayuda += f"""<section class="pg-section pg-section--compact" aria-label="Seguimiento rápido"><div class="container"><ul class="pg-tiles">{tiles_html}</ul></div></section>
 <section class="pg-section" aria-labelledby="preguntas-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Preguntas frecuentes</p><h2 id="preguntas-titulo">Respuestas rápidas</h2></div><div class="pg-faq">{faq_html}</div></div></section>
 <section class="pg-help" aria-labelledby="contacto-titulo"><div class="container"><div class="pg-head"><p class="eyebrow">Contacto</p><h2 id="contacto-titulo">Habla con el laboratorio</h2></div><div class="pg-grid pg-grid--stretch">
 <section class="pg-card existing-repair-contact" id="reparacion-en-curso"><p class="eyebrow">Reparación en marcha</p><h2>Consultar una reparación en curso</h2><p>Indícanos tu número de orden y el nombre del solicitante. No necesitas abrir una consulta nueva.</p><p><a class="button button-primary" href="mailto:{EMAIL}?subject=Consulta%20de%20reparaci%C3%B3n%20en%20curso">Escribir sobre mi reparación</a></p><p><a href="tel:+34916622781">Llamar al {PHONE}</a></p></section>
 <div class="pg-card pg-contact" id="contacto"><p class="eyebrow">Atención directa</p><h2>Laboratorio y administración</h2><dl><dt>Asistencia técnica</dt><dd><a href="mailto:{EMAIL}">{EMAIL}</a></dd><dt>Administración</dt><dd><a href="mailto:admon@menigar.com">admon@menigar.com</a></dd><dt>Teléfonos</dt><dd><div class="contact-phone-line"><a class="contact-phone-link pg-nowrap" href="tel:+34916622781">{PHONE_SVG}<span>{PHONE}</span></a><a class="contact-wa-badge" href="{WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp al {PHONE}">{WA_SVG}<span>WhatsApp</span></a></div><div class="contact-phone-line"><a class="contact-phone-link pg-nowrap" href="tel:+34916610397">{PHONE_SVG}<span>{PHONE_SECONDARY}</span></a></div></dd><dt>Horario</dt><dd>L–J <span class="pg-nowrap">8:00–16:00</span> · V <span class="pg-nowrap">8:00–14:00</span></dd></dl></div>
-</div><p class="source-note">Adaptado de <a href="https://www.menigar.com/preguntas-frecuentes/" target="_blank" rel="noopener">menigar.com/preguntas-frecuentes</a>.</p></div></section>"""
+</div></div></section>"""
     path = PAGE["ayuda"]
     write_page(path, page("Ayuda y contacto", "Preguntas frecuentes sobre las reparaciones de Menigar. Cómo identificar tu pieza, preparar el envío y contactar con el laboratorio.", path, ayuda, path, INFO_HEAD + json_ld(faq_schema), "info-page"))
 
@@ -604,7 +601,7 @@ def repair_page(record, records_by_id, records_by_path=None, children_map=None):
     if has_model:
         kicker_parts.append(f'<span>{e(model)}</span>')
     kicker_html = ' <span aria-hidden="true">·</span> '.join(kicker_parts)
-    body = page_intro(kicker, title, description, crumb, kicker_html=kicker_html)
+    body = page_intro(kicker, title, description, crumb, kicker_html="")
     body += '<section class="section"><div class="container subpage-grid"><div class="prose">'
     # Keep the initial focus on identifying the unit. Budget conditions remain
     # next to the consultation action and in the request review, without an
@@ -628,7 +625,15 @@ def repair_page(record, records_by_id, records_by_path=None, children_map=None):
         body += '<h2>Fallos frecuentes</h2>' + list_html([public_text(value, uid, 'symptom:' + str(i)) for i, value in enumerate(record["symptoms"])])
     if record.get("dtcCodes"):
         body += '<h2>Códigos de avería</h2>' + list_html(record["dtcCodes"], "reference-list")
-        details = [item for item in record.get("dtcDetails", []) if item.get("description") and item.get("code") in record["dtcCodes"]]
+        raw_details = [item for item in record.get("dtcDetails", []) if item.get("description") and item.get("code") in record["dtcCodes"]]
+        desc_counts = {}
+        for item in raw_details:
+            dkey = norm(item["description"])
+            desc_counts[dkey] = desc_counts.get(dkey, 0) + 1
+        details = [
+            item for item in raw_details
+            if desc_counts.get(norm(item["description"]), 0) == 1 and norm(item["description"]) not in seen_texts
+        ]
         if details and not record.get("isInstruction"):
             body += '<details class="card"><summary>Ver descripción de los códigos</summary><dl class="detail-list">' + ''.join(f'<dt>{e(item["code"])}</dt><dd>{e(item["description"])}</dd>' for item in details) + '</dl></details>'
     if record.get("referenceGroups"):
@@ -672,8 +677,6 @@ def repair_page(record, records_by_id, records_by_path=None, children_map=None):
                 for child in missing_children
             )
             body += f'<section class="repair-children" aria-label="Versiones y servicios relacionados"><h2>Más versiones y servicios relacionados</h2><ul>{links}</ul></section>'
-    body += '<p class="repair-warranty-link"><a href="/garantias/">Qué cubre la garantía y cómo reclamarla</a></p>'
-    body += '<p class="source-note">El diagnóstico y el presupuesto final se confirman al revisar la unidad.</p>'
     if comp_key and has_brand:
         back_funnel = f'<a href="/servicios/?pieza={quote(comp_key, safe="")}&amp;marca={quote(brand, safe="")}">Otros modelos de {e(brand)}</a>'
     elif comp_key:

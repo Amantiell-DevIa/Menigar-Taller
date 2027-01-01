@@ -43,11 +43,8 @@ class ServicesPageTests(unittest.TestCase):
     def test_specialties_and_featured_services_are_real(self):
         tiles = re.findall(r'<a class="s-family" href="/servicios/\?pieza=(\w+)#resultados" data-catalog-link>', self.page)
         self.assertEqual(tiles, ['cuadro', 'abs', 'multimedia', 'display', 'cambio', 'palanca'])
-        featured = re.findall(r'<a class="s-featured-card" href="([^"]+)">', self.page)
-        self.assertEqual(len(featured), 6)
-        for path in featured:
-            with self.subTest(path=path):
-                self.assertTrue((ROOT / path.strip('/') / 'index.html').is_file())
+        self.assertNotIn('s-section--featured', self.page)
+        self.assertNotIn('fichas de reparación', self.page)
         for src in re.findall(r'<img class="s-fit-\w+" src="([^"]+)"', self.page):
             with self.subTest(src=src):
                 self.assertTrue((ROOT / src.lstrip('/')).is_file())

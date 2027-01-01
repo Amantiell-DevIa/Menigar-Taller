@@ -61,8 +61,9 @@ class WarrantyPageTests(unittest.TestCase):
                 self.assertEqual(labels, [('servicios/', 'Servicios'), ('envios/', 'Cómo funciona'), ('garantias/', 'Garantía'),
                                           ('sobre-nosotros/', 'Sobre nosotros'), ('preguntas-frecuentes/', 'Ayuda')])
         ficha = (ROOT / 'reparacion-abs/bmw/index.html').read_text()
-        self.assertIn('<a href="/garantias/">Qué cubre la garantía y cómo reclamarla</a>', ficha)
+        self.assertIn('<a href="/garantias/">Ver condiciones</a>', ficha)
         self.assertIn('<a href="/garantias/">Garantía de la reparación</a>', ficha)
+        self.assertNotIn('Ventajas Menigar', ficha)
         self.assertIn('<a href="/garantias/">', (ROOT / 'avisos-legales/index.html').read_text())
 
     def test_wordpress_address_and_public_file_lists(self):

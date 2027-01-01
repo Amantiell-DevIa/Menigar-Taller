@@ -316,7 +316,6 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
     )
 
     brands_heading = 'Selecciona tu marca de vehículo'
-    hint_html = '<p class="s-marquee-hint">Pasa el ratón para pausar el carrusel y haz clic en tu marca.</p>' if len(fam_brands) >= 6 else ''
     brands_html = (
         f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
         f'<div class="s-brands-head">'
@@ -324,7 +323,7 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
         f'<h2>{brands_heading}</h2>'
         f'<p>Usa el desplegable o elige tu marca en el carrusel para ver solo tus modelos de {escape(prose_name(name))}.</p></div>'
         f'<div class="s-hub-controls">{select_html}</div></div>'
-        f'{marquee_html}{hint_html}'
+        f'{marquee_html}'
         f'</div></div>'
     )
 
@@ -387,10 +386,7 @@ def build_services_carousel(services):
     ordered = [b for b in POPULAR_BRANDS if b in available]
     rest = sorted(available - set(ordered), key=brand_sort_key)
     all_ordered = ordered + rest
-    return (
-        '<p class="s-services-carousel-label">Marcas con las que trabajamos · haz clic para filtrar</p>'
-        + brand_marquee_html(all_ordered, 'servicios', carousel_general=True)
-    )
+    return brand_marquee_html(all_ordered, 'servicios', carousel_general=True)
 
 
 def build():
@@ -421,23 +417,14 @@ def build():
     specialties = (f'<ul class="s-families">{"".join(tiles)}</ul>\n'
                    f'<div class="s-minor"><p>También reparamos</p><ul>{minor_html}</ul></div>')
 
-    cards = []
-    for uid, src, fit, alt in FEATURED:
-        record = by_uid[uid]
-        cards.append(f'''<li><a class="s-featured-card" href="{escape(record["localPath"])}"><span class="s-featured-media">{image(src, fit, alt, "(max-width: 600px) 78vw, (max-width: 1100px) 46vw, 380px")}</span>
-<span class="s-featured-body"><span class="s-featured-family">{escape(names[record["componentKey"]])}</span><span class="s-featured-title">{escape(public[uid])}</span><span class="s-featured-go">Ver servicio <span aria-hidden="true">→</span></span></span></a></li>''')
-    featured = f'<ul class="s-featured">{"".join(cards)}</ul>'
-
     # The selectors work before the catalogue arrives: app.js replaces these options with its own.
     brands = sorted({record['brand'] for record in services if record['brand'] and not GENERIC_BRAND.match(record['brand'])},
                     key=brand_sort_key)
     brand_options = ''.join(f'<option value="{escape(brand)}">{escape(brand)}</option>' for brand in brands)
     family_options = ''.join(f'<option value="{family["key"]}">{escape(family["name"])}</option>' for family in families if counts[family['key']])
-    total = len(services)
-    return {'especialidades': specialties, 'hubs': '\n'.join(hubs), 'destacados': featured,
+    return {'especialidades': specialties, 'hubs': '\n'.join(hubs),
             'carrusel-marcas': build_services_carousel(services),
-            'opciones-marca': brand_options, 'opciones-pieza': family_options,
-            'total': f'<strong>{number(total)}</strong> fichas de reparación'}
+            'opciones-marca': brand_options, 'opciones-pieza': family_options}
 
 
 def build_home():

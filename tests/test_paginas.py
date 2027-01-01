@@ -79,7 +79,8 @@ class InformationPagesTests(unittest.TestCase):
         for document in ['direccion_envio.pdf', 'peticion_reparacion-2026a.pdf', 'como_embalar.pdf']:
             with self.subTest(document=document):
                 self.assertRegex(html, rf'href="/assets/documentos/[0-9a-f]+-{re.escape(document)}"')
-        self.assertIn('Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas', html)
+        self.assertNotIn('Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas', html)
+        self.assertNotIn('Guía adaptada de', html)
         self.assertIn('No confundas el número del transportista', html)
         self.assertIn('El presupuesto final se confirma al revisar la unidad.', html)
         self.assertIn('vacía los restos de líquido o aceite', html)
@@ -91,8 +92,11 @@ class InformationPagesTests(unittest.TestCase):
         h1 = re.search(r'<h1[^>]*>(.*?)</h1>', html, re.S).group(1)
         self.assertIn('Laboratorio', h1)
         self.assertNotRegex(h1, r'\b[Tt]aller\b')
-        chips = re.findall(r'<a href="/servicios/\?pieza=(\w+)#resultados">', html)
-        self.assertEqual(chips, ['cuadro', 'abs', 'multimedia', 'display', 'cambio', 'palanca'])
+        self.assertNotIn('pg-chips', html)
+        self.assertIn('<span class="p-num">55</span>', html)
+        self.assertIn('+34 91 662 27 81', html)
+        self.assertIn('+34 91 661 03 97', html)
+        self.assertNotIn('Google no verifica las opiniones', html)
         gallery = re.search(r'<ul class="pg-gallery">(.*?)</ul>', html, re.S).group(1)
         self.assertEqual(len(re.findall(r'<figcaption><strong>', gallery)), 3)
         self.assertRegex(html, r'<img src="/assets/paginas/hero-lab-\d+\.webp"[^>]*fetchpriority="high"')
