@@ -127,7 +127,7 @@ final class Views
         $v = '?v=' . self::assetVersion();
         $current = static fn(string $key): string => $active === $key ? ' aria-current="page"' : '';
         $topbar = '<header class="eq-topbar"><div class="eq-topbar-inner">'
-            . '<a class="eq-brand" href="' . $bp . '/equipo/solicitudes"><img src="' . $bp . '/assets/marca/menigar-logo-1x.webp" srcset="' . $bp . '/assets/marca/menigar-logo-2x.webp 2x" width="141" height="40" alt="MENIGAR"><span>Equipo</span></a>'
+            . '<a class="eq-brand" href="' . $bp . '/equipo/solicitudes"><img src="' . $bp . '/assets/marca/menigar-logo-1x.webp" srcset="' . $bp . '/assets/marca/menigar-logo-2x.webp 2x" width="191" height="54" alt="MENIGAR"><span>Equipo</span></a>'
             . '<nav class="eq-nav" aria-label="Zona del equipo">'
             . '<a href="' . $bp . '/equipo/solicitudes"' . $current('inbox') . '>Solicitudes</a>'
             . '<a href="' . $bp . '/solicitud.html" target="_blank" rel="noopener">Formulario del cliente</a>'
