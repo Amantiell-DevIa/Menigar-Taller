@@ -369,7 +369,7 @@
       if (lead) {
         const hubProse = proseTitle(hubTitle);
         if (inHub) lead.textContent = hubLead;
-        else if (inModelStep) lead.textContent = 'Elige el modelo de tu ' + state.brand + ' para ver solo los servicios de tu coche.';
+        else if (inModelStep) lead.textContent = 'Elige el modelo de tu ' + state.brand + ' para ver solo los servicios de tu vehículo.';
         else if (state.brand && state.model) lead.textContent = 'Servicios de ' + hubProse + ' para ' + state.brand + ' ' + state.model + '.';
         else if (state.brand) lead.textContent = 'Servicios de ' + hubProse + ' disponibles para ' + state.brand + '.';
         else lead.textContent = hubLead;
@@ -553,7 +553,28 @@
       if (emptyNote) emptyNote.hidden = visible > 0;
     };
 
-    // Wire live brand filtering, vehicle segment tabs (e.g. ABS Coches | Motos), and "Ver todas las marcas" once.
+    const applyHubSegment = (hub, segment) => {
+      const marquees = [...hub.querySelectorAll('[data-hub-marquee]')];
+      if (marquees.length) {
+        marquees.forEach(m => { m.hidden = Boolean(segment && m.dataset.hubMarquee !== segment); });
+      }
+      const brandSelect = hub.querySelector('[data-hub-brand-select]');
+      if (brandSelect && segment) {
+        let count = 0;
+        [...brandSelect.options].forEach((opt, idx) => {
+          if (idx === 0) return;
+          const seg = opt.dataset?.brandVehicle || '';
+          const visible = !seg || seg === segment;
+          opt.hidden = !visible;
+          opt.disabled = !visible;
+          if (visible) count += 1;
+        });
+        if (brandSelect.options[0]) brandSelect.options[0].textContent = 'Selecciona tu marca (' + count + ')…';
+        brandSelect.value = '';
+      }
+    };
+
+    // Wire live brand filtering, vehicle segment tabs (e.g. ABS Coches | Motos), brand select dropdowns, and expand button once.
     hubs.forEach(hub => {
       const filterInput = hub.querySelector('[data-hub-brand-filter]');
       if (filterInput) {
@@ -571,6 +592,8 @@
       }
       const segmentTabs = [...hub.querySelectorAll('[data-hub-segment]')];
       if (segmentTabs.length) {
+        const activeTab = segmentTabs.find(t => t.getAttribute('aria-selected') === 'true');
+        if (activeTab) applyHubSegment(hub, activeTab.dataset.hubSegment);
         segmentTabs.forEach(tab => {
           tab.addEventListener('click', () => {
             segmentTabs.forEach(other => {
@@ -583,8 +606,16 @@
               expandBtn.setAttribute('aria-expanded', 'false');
               expandBtn.textContent = expandBtn.dataset.expandLabel || ('Ver todas las marcas (' + (expandBtn.dataset.totalBrands || '') + ')');
             }
-            applyBrandFilter(hub, '');
+            applyHubSegment(hub, tab.dataset.hubSegment);
+            if (!hub.querySelector('[data-hub-marquee]')) applyBrandFilter(hub, '');
           });
+        });
+      }
+      const directSelect = hub.querySelector('[data-hub-brand-select][data-hub-direct="1"]');
+      if (directSelect) {
+        directSelect.addEventListener('change', () => {
+          const target = directSelect.value;
+          if (target && /^\/[a-z0-9/_-]+$/i.test(target)) location.href = target;
         });
       }
     });
@@ -676,9 +707,42 @@
       load();
       return;
     }
-    // Pre-catalogue clicks: specialty hubs open in 0 ms; brand logos inside a hub trigger loading.
+    // Pre-catalogue clicks & hub dropdown selects: specialty hubs open in 0 ms; brand logos/selects trigger loading.
+    document.addEventListener('change', event => {
+      if (all.length) return;
+      const hubSelect = event.target?.closest?.('[data-hub-brand-select]');
+      if (!hubSelect || hubSelect.dataset.hubDirect === '1' || !hubSelect.value) return;
+      const comp = hubSelect.dataset.hubBrandSelect;
+      const picked = hubSelect.value;
+      hubSelect.value = '';
+      const qInput = document.getElementById('catalog-query');
+      if (qInput) qInput.value = '';
+      const nextParams = new URLSearchParams();
+      if (comp) nextParams.set('pieza', comp);
+      nextParams.set('marca', picked);
+      history.pushState(null, '', location.pathname + '?' + nextParams.toString());
+      pending = null;
+      pendingScroll = false;
+      showLoading(false);
+      window.scrollTo?.({ top: 0, behavior: 'instant' });
+      load();
+    });
     document.addEventListener('click', event => {
       if (all.length) return;
+      const carouselBrand = event.target.closest('a[data-carousel-brand]');
+      if (carouselBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        const qInput = document.getElementById('catalog-query');
+        if (qInput) qInput.value = '';
+        const nextParams = new URLSearchParams();
+        nextParams.set('marca', carouselBrand.dataset.carouselBrand);
+        history.pushState(null, '', location.pathname + '?' + nextParams.toString() + '#resultados');
+        pending = null;
+        pendingScroll = true;
+        showLoading(true);
+        load();
+        return;
+      }
       const hubBrand = event.target.closest('a[data-hub-brand]');
       if (hubBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
@@ -1013,7 +1077,28 @@
       commit();
     });
     editSelection?.addEventListener('click', () => { filtersExpanded = true; renderFilterSummary(); brand.focus(); });
+    document.addEventListener('change', event => {
+      const hubSelect = event.target?.closest?.('[data-hub-brand-select]');
+      if (!hubSelect || hubSelect.dataset.hubDirect === '1' || !hubSelect.value) return;
+      const comp = validFamily(hubSelect.dataset.hubBrandSelect) || state.component;
+      const picked = findBrand(hubSelect.value) || hubSelect.value;
+      hubSelect.value = '';
+      filtersExpanded = false;
+      state = { q: '', brand: picked, model: '', component: comp, page: 1 };
+      populate(); updateUrl(); render();
+      window.scrollTo?.({ top: 0, behavior: 'instant' });
+    });
     document.addEventListener('click', event => {
+      const carouselBrand = event.target.closest('a[data-carousel-brand]');
+      if (carouselBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        filtersExpanded = false;
+        const picked = findBrand(carouselBrand.dataset.carouselBrand) || carouselBrand.dataset.carouselBrand;
+        state = { q: '', brand: picked, model: '', component: '', page: 1 };
+        populate(); updateUrl(); render();
+        document.getElementById('resultados')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        return;
+      }
       const widen = event.target.closest('[data-search-without-filters]');
       if (widen) { filtersExpanded = true; state = {...state, brand:'', model:'', component:'', page:1}; populate(); updateUrl(); render(); resultCount.focus(); return; }
       const reset = event.target.closest('[data-reset-filters]');

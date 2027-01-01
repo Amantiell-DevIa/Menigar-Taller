@@ -92,22 +92,57 @@ code{overflow-wrap:anywhere}
 .menu-toggle{display:none;align-items:center;gap:10px;background:#fff;color:var(--p-ink);border:1px solid var(--p-line-strong);border-radius:var(--r-pill);padding:9px 12px;min-height:44px;font-size:var(--fs-small);letter-spacing:var(--ls-small);font-weight:600}
 .menu-toggle svg{width:19px;height:19px}
 
-/* Pie de página unificado. */
-.site-footer{background:var(--p-night-1);color:var(--p-on-dark-2);border-top:1px solid var(--p-line-dark);padding-top:52px}
-.footer-grid{display:grid;grid-template-columns:1.1fr 1fr 1.2fr 1fr;gap:42px;padding-bottom:42px}
+/* Pie de página unificado + banda visual de redes + teléfonos con +34. */
+.site-footer{background:var(--p-night-1);color:var(--p-on-dark-2);border-top:1px solid var(--p-line-dark);padding-top:36px}
+.footer-social-band{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px 28px;padding-bottom:30px;margin-bottom:36px;border-bottom:1px solid var(--p-line-dark)}
+.footer-social-copy{max-width:460px}
+.footer-social-kicker{font-size:var(--fs-caption);letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--p-accent-dark);margin:0 0 4px}
+.footer-social-lead{font-size:var(--fs-small);letter-spacing:var(--ls-small);color:var(--p-on-dark-2);margin:0}
+.footer-social-list{display:flex;flex-wrap:wrap;align-items:center;gap:10px;list-style:none;margin:0;padding:0}
+.social-pill{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 16px;border:1px solid rgba(255,255,255,.18);border-radius:var(--r-pill);background:rgba(255,255,255,.06);color:#fff;font-size:var(--fs-small);font-weight:600;text-decoration:none;transition:background .18s,border-color .18s,transform .18s var(--p-ease)}
+.social-pill:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.42);color:#fff;text-decoration:none;transform:translateY(-1px)}
+.social-pill:focus-visible{outline:3px solid var(--p-accent-dark);outline-offset:2px}
+.social-pill-icon{display:grid;place-items:center;width:22px;height:22px;flex:none}
+.social-pill-icon svg{width:18px;height:18px;fill:currentColor;stroke:none}
+.social-pill--fb:hover{border-color:#5b9bff;background:rgba(24,119,242,.22)}
+.social-pill--tt:hover{border-color:#69e9e3;background:rgba(255,255,255,.16)}
+.social-pill--yt:hover{border-color:#ff6b6b;background:rgba(255,0,0,.22)}
+.social-pill--ig:hover{border-color:#f472b6;background:rgba(225,48,108,.22)}
+.footer-grid{display:grid;grid-template-columns:1.25fr 1fr 1.15fr 1fr;gap:40px;padding-bottom:42px}
 .site-footer .brand--placa{display:inline-flex;padding:10px 14px;background:#fff;border-radius:var(--r-control)}
 .site-footer .brand--placa .brand-logo{height:30px}
 .site-footer h2{font-size:var(--fs-small);font-weight:700;letter-spacing:var(--ls-small);color:#fff;margin-bottom:16px}
 .site-footer p,.site-footer .footer-grid>div>a:not(.brand){font-size:var(--fs-small);letter-spacing:var(--ls-small);line-height:1.75;color:var(--p-on-dark-2)}
 .site-footer .footer-grid>div>a:not(.brand){display:block;margin-bottom:8px}
 .site-footer .footer-grid>div>a:not(.brand):hover{color:#fff}
-.site-footer .footer-grid>div:first-child p{margin-top:18px;margin-bottom:14px}
-.site-footer .footer-grid>div:first-child .footer-phone{color:var(--action-on-dark);font-size:var(--fs-body);letter-spacing:var(--ls-body);font-weight:650}
+.site-footer .footer-grid>div:first-child p{margin-top:16px;margin-bottom:14px}
+.footer-phones{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.footer-phone-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.site-footer .footer-phone{display:inline-flex;align-items:center;gap:8px;color:var(--action-on-dark);font-size:var(--fs-body);letter-spacing:var(--ls-body);font-weight:650;line-height:1.3;text-decoration:none;white-space:nowrap}
+.site-footer .footer-phone:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+.site-footer .footer-phone--secondary{font-size:var(--fs-small);color:var(--p-on-dark-2);font-weight:600}
+.contact-ico{width:17px;height:17px;flex:none}
+.contact-ico--wa{fill:currentColor;stroke:none}
+.footer-wa-pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:4px 11px;border-radius:var(--r-pill);background:#189e4b;color:#fff;font-size:.78rem;font-weight:700;line-height:1;text-decoration:none;transition:background .16s,transform .16s}
+.footer-wa-pill:hover{background:#13853e;color:#fff;text-decoration:none;transform:translateY(-1px)}
+.footer-wa-pill .contact-ico--wa{width:14px;height:14px}
+.contact-phone-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.contact-phone-line+.contact-phone-line{margin-top:8px}
+.contact-phone-link{display:inline-flex;align-items:center;gap:6px;font-weight:650;white-space:nowrap}
+.contact-wa-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--r-pill);background:#189e4b;color:#fff;font-size:.78rem;font-weight:700;line-height:1.1;text-decoration:none}
+.contact-wa-badge:hover{background:#13853e;color:#fff;text-decoration:none}
+.contact-wa-badge .contact-ico--wa{width:14px;height:14px}
 .footer-grid p+a,.footer-grid p+p{margin-top:12px}
-.footer-bottom{border-top:1px solid var(--p-line-dark);display:flex;justify-content:space-between;gap:20px;padding-block:20px;color:var(--p-on-dark-3);font-size:var(--fs-caption);letter-spacing:var(--ls-caption)}
+.footer-bottom{border-top:1px solid var(--p-line-dark);display:flex;justify-content:space-between;gap:20px;padding-block:20px;padding-right:160px;color:var(--p-on-dark-3);font-size:var(--fs-caption);letter-spacing:var(--ls-caption)}
 .footer-bottom>div{display:flex;gap:20px}
 .footer-bottom a{color:var(--p-on-dark-2)}
 .footer-bottom a:hover{color:#fff}
+
+/* Burbuja flotante de WhatsApp (+34 91 662 27 81). */
+.wa-float{position:fixed;right:20px;bottom:max(20px,env(safe-area-inset-bottom));z-index:55;display:inline-flex;align-items:center;gap:9px;min-width:56px;min-height:56px;padding:0 18px 0 15px;border-radius:var(--r-pill);background:#189e4b;color:#fff;font-size:var(--fs-small);font-weight:700;text-decoration:none;box-shadow:0 14px 30px -10px rgba(4,22,55,.45),0 0 0 1px rgba(255,255,255,.22) inset;transition:transform .2s var(--p-ease),background .18s,box-shadow .2s}
+.wa-float:hover{background:#13853e;color:#fff;text-decoration:none;transform:translateY(-2px);box-shadow:0 18px 34px -10px rgba(4,22,55,.55)}
+.wa-float:focus-visible{outline:3px solid var(--action);outline-offset:3px}
+.wa-float svg{width:26px;height:26px;flex:none;fill:currentColor;stroke:none}
 
 /* Banda de título y migas de pan. */
 .page-intro{padding-block:clamp(24px,3.2vw,40px) clamp(36px,4.5vw,56px);border-bottom:1px solid var(--p-line);color:var(--p-ink);background:var(--p-band)}
@@ -289,7 +324,7 @@ textarea{min-height:120px;resize:vertical}
  .form-grid{gap:16px}
  .site-footer{padding-top:38px}
  .footer-grid{gap:30px 22px;padding-bottom:32px}
- .footer-bottom{flex-wrap:wrap;gap:14px}
+ .footer-bottom{flex-wrap:wrap;gap:14px;padding-right:0}
  .footer-bottom>span:last-child{display:none}
  .catalog-selection:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--p-card);border:1px solid var(--p-line);border-radius:var(--r-control);padding:11px 14px;margin-bottom:16px}
  .catalog-selection-label{display:block;color:var(--p-ink-3);font-size:var(--fs-caption);font-weight:700;letter-spacing:var(--ls-caption)}
@@ -309,12 +344,15 @@ textarea{min-height:120px;resize:vertical}
  .result-image{height:118px}
  .result-variant-media img{height:140px}
  .footer-grid{grid-template-columns:1fr 1fr;gap:26px 16px}
+ .footer-social-band{padding-bottom:24px;margin-bottom:26px}
  .footer-bottom{flex-direction:column;gap:12px}
  .footer-bottom>div{flex-wrap:wrap;gap:15px}
+ .wa-float{right:14px;bottom:max(14px,env(safe-area-inset-bottom));width:54px;height:54px;min-width:54px;min-height:54px;padding:0;justify-content:center}
+ .wa-float-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{
- .site-header,.site-footer,.menu-toggle,.local-preview-note,.form-actions,.button{display:none!important}
+ .site-header,.site-footer,.wa-float,.menu-toggle,.local-preview-note,.form-actions,.button{display:none!important}
  body,.page-intro,.catalog-section{font-size:11pt;color:#000;background:#fff}
  .container{width:100%;max-width:none}
  .section,.page-intro{padding:12px 0;background:#fff}

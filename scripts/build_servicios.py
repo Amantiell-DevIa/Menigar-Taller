@@ -257,6 +257,58 @@ def prose_name(name):
     return ' '.join(word if word.isupper() else word.lower() for word in name.split())
 
 
+def brand_marquee_html(items, key, segment='', direct_brand_links=False, abs_brand_paths=None, carousel_general=False):
+    """Build a continuous official-logo carousel track (with an aria-hidden duplicate for seamless looping).
+
+    SEO & Accessibility: all primary links live in the first <ul class="s-brands-grid"> using
+    class="s-brand-card" so static HTML crawlers reach every brand page cleanly; the visual loop
+    clone uses s-brand-card-clone + tabindex="-1" + aria-hidden="true".
+    """
+    abs_brand_paths = abs_brand_paths or {}
+    primary_lis = []
+    clone_lis = []
+    for brand in items:
+        if carousel_general:
+            href = f'/servicios/?{urlencode({"marca": brand})}#resultados'
+            attrs = f' data-carousel-brand="{escape(brand)}"'
+        elif direct_brand_links:
+            href = abs_brand_paths.get(brand) or f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            attrs = ''
+        else:
+            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            attrs = f' data-hub-brand="{escape(brand)}" data-hub-component="{key}"'
+        logo = brand_logo(brand)
+        seg_attr = f' data-brand-vehicle="{segment}"' if segment else ''
+        primary_lis.append(
+            f'<li data-brand-item{seg_attr} data-brand-search="{escape(norm_search(brand))}">'
+            f'<a class="s-brand-card" href="{escape(href)}"{attrs}>'
+            f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
+            f'<span class="s-brand-name">{escape(brand)}</span>'
+            f'</a></li>'
+        )
+        clone_lis.append(
+            f'<li aria-hidden="true">'
+            f'<a class="s-brand-card s-brand-card--clone" href="{escape(href)}"{attrs} tabindex="-1">'
+            f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
+            f'<span class="s-brand-name">{escape(brand)}</span>'
+            f'</a></li>'
+        )
+
+    is_static = len(items) < 6
+    speed_cls = ' s-brand-marquee--static' if is_static else (' s-brand-marquee--fast' if len(items) <= 18 else (' s-brand-marquee--slow' if len(items) >= 35 else ''))
+    seg_data = f' data-hub-marquee="{segment}"' if segment else ''
+    hidden_attr = ' hidden' if segment == 'moto' else ''
+    ul_id = f' id="hub-brands-{key}"' if (not segment or segment == 'coche') and not carousel_general else ''
+    clone_html = '' if is_static else f'<ul class="s-brands-grid s-brands-grid--clone" aria-hidden="true">{"".join(clone_lis)}</ul>'
+    return (
+        f'<div class="s-brand-marquee{speed_cls}"{seg_data}{hidden_attr}>'
+        f'<div class="s-brand-marquee-inner">'
+        f'<ul class="s-brands-grid"{ul_id}>{"".join(primary_lis)}</ul>'
+        f'{clone_html}'
+        f'</div></div>'
+    )
+
+
 def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
     lead, placeholder = HUB_INTRO[key]
     fam_brands = ordered_brands_for_hub(services, key)
@@ -266,6 +318,63 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
         for r in services
         if r['componentKey'] == 'abs' and r.get('brand') and r['localPath'].startswith('/reparacion-abs/') and r['localPath'].count('/') == 3
     } if (direct_brand_links and key == 'abs') else {}
+
+    has_segments = key == 'abs'
+    car_brands = [b for b in fam_brands if b not in MOTO_BRANDS] if has_segments else fam_brands
+    moto_brands = [b for b in fam_brands if b in MOTO_BRANDS] if has_segments else []
+
+    def brand_select_options(brand_list, seg=''):
+        seg_attr = f' data-brand-vehicle="{seg}"' if seg else ''
+        opts = []
+        for b in sorted(brand_list, key=brand_sort_key):
+            val = (abs_brand_paths.get(b) or b) if direct_brand_links else b
+            opts.append(f'<option value="{escape(val)}"{seg_attr}>{escape(b)}</option>')
+        return ''.join(opts)
+
+    if has_segments and moto_brands:
+        select_options = brand_select_options(car_brands, 'coche') + brand_select_options(moto_brands, 'moto')
+        marquee_html = (
+            brand_marquee_html(car_brands, key, segment='coche', direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
+            + brand_marquee_html(moto_brands, key, segment='moto', direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
+        )
+        tabs_html = (
+            f'<div class="s-vehicle-tabs" role="tablist" aria-label="Tipo de vehículo en {escape(name)}">'
+            f'<button type="button" class="s-vehicle-tab is-active" role="tab" aria-selected="true" '
+            f'aria-controls="hub-brands-{key}" data-hub-segment="coche">'
+            f'Coches <span class="s-vehicle-tab-count">({len(car_brands)})</span></button>'
+            f'<button type="button" class="s-vehicle-tab" role="tab" aria-selected="false" '
+            f'aria-controls="hub-brands-{key}" data-hub-segment="moto">'
+            f'Motos <span class="s-vehicle-tab-count">({len(moto_brands)})</span></button>'
+            f'</div>'
+        )
+    else:
+        select_options = brand_select_options(fam_brands)
+        marquee_html = brand_marquee_html(fam_brands, key, direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
+        tabs_html = ''
+
+    direct_attr = ' data-hub-direct="1"' if direct_brand_links else ''
+    select_html = (
+        f'<div class="s-hub-select-wrap">'
+        f'<label for="hub-select-{key}">Elige tu marca en el desplegable</label>'
+        f'<select id="hub-select-{key}" class="s-hub-select" data-hub-brand-select="{key}"{direct_attr}>'
+        f'<option value="">Selecciona tu marca ({len(car_brands if has_segments else fam_brands)})…</option>'
+        f'{select_options}'
+        f'</select></div>'
+    )
+
+    brands_heading = 'Selecciona tu marca de vehículo' if has_segments else 'Selecciona tu marca de coche'
+    abs_page_note = ' <a class="text-link" href="/reparacion-abs/">Ver página dedicada de ABS →</a>' if (key == 'abs' and not direct_brand_links) else ''
+    hint_html = '<p class="s-marquee-hint">Pasa el ratón para pausar el carrusel y haz clic en tu marca.</p>' if len(fam_brands) >= 6 else ''
+    brands_html = (
+        f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
+        f'<div class="s-brands-head">'
+        f'<div class="s-head"><p class="eyebrow">Paso 1 · Tu marca</p>'
+        f'<h2>{brands_heading}</h2>'
+        f'<p>Usa el desplegable o elige tu marca en el carrusel para ver solo tus modelos de {escape(prose_name(name))}.{abs_page_note}</p></div>'
+        f'<div class="s-hub-controls">{tabs_html}{select_html}</div></div>'
+        f'{marquee_html}{hint_html}'
+        f'</div></div>'
+    )
 
     video_html = ''
     if key in HUB_VIDEOS:
@@ -279,7 +388,7 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
             f'<h2>{escape(v["heading"])}</h2>'
             f'<p>{escape(v["body"])}</p>'
             f'<div class="s-hub-video-foot">'
-            f'<a class="s-hub-jump" href="#hub-marcas-{key}">Ir a elegir tu marca <span aria-hidden="true">↓</span></a>'
+            f'<a class="s-hub-jump" href="#hub-marcas-{key}">Elegir mi marca arriba <span aria-hidden="true">↑</span></a>'
             f'<p class="s-hub-ai-note">Vídeo realizado con inteligencia artificial. Refleja el proceso real de MENIGAR.</p>'
             f'</div></div>'
             f'<div class="s-hub-video-frame" data-embed="video" data-embed-src="{escape(v["src"])}" data-embed-title="{escape(v["embed_title"])}">'
@@ -311,104 +420,24 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
         f'</div></div>'
     )
 
-    has_segments = key == 'abs'
-    car_brands = [b for b in fam_brands if b not in MOTO_BRANDS] if has_segments else fam_brands
-    moto_brands = [b for b in fam_brands if b in MOTO_BRANDS] if has_segments else []
-
-    brand_items = []
-    if has_segments:
-        for idx, brand in enumerate(car_brands):
-            extra = ' class="s-brand-extra" hidden' if idx >= HUB_BRAND_LIMIT else ''
-            href = abs_brand_paths.get(brand) if direct_brand_links else f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
-            hub_attrs = '' if direct_brand_links else f' data-hub-brand="{escape(brand)}" data-hub-component="{key}"'
-            logo = brand_logo(brand)
-            brand_items.append(
-                f'<li data-brand-item data-brand-vehicle="coche" data-brand-search="{escape(norm_search(brand))}"{extra}>'
-                f'<a class="s-brand-card" href="{escape(href)}"{hub_attrs}>'
-                f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
-                f'<span class="s-brand-name">{escape(brand)}</span>'
-                f'</a></li>'
-            )
-        for brand in moto_brands:
-            href = abs_brand_paths.get(brand) if direct_brand_links else f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
-            hub_attrs = '' if direct_brand_links else f' data-hub-brand="{escape(brand)}" data-hub-component="{key}"'
-            logo = brand_logo(brand)
-            brand_items.append(
-                f'<li data-brand-item data-brand-vehicle="moto" data-brand-search="{escape(norm_search(brand))}" class="s-brand-moto" hidden>'
-                f'<a class="s-brand-card" href="{escape(href)}"{hub_attrs}>'
-                f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
-                f'<span class="s-brand-name">{escape(brand)}</span>'
-                f'</a></li>'
-            )
-    else:
-        for idx, brand in enumerate(fam_brands):
-            extra = ' class="s-brand-extra" hidden' if idx >= HUB_BRAND_LIMIT else ''
-            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
-            logo = brand_logo(brand)
-            brand_items.append(
-                f'<li data-brand-item data-brand-search="{escape(norm_search(brand))}"{extra}>'
-                f'<a class="s-brand-card" href="{escape(href)}" data-hub-brand="{escape(brand)}" data-hub-component="{key}">'
-                f'<span class="s-brand-logo"><img src="{escape(logo)}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>'
-                f'<span class="s-brand-name">{escape(brand)}</span>'
-                f'</a></li>'
-            )
-
-    tabs_html = ''
-    if has_segments and moto_brands:
-        tabs_html = (
-            f'<div class="s-vehicle-tabs" role="tablist" aria-label="Tipo de vehículo en {escape(name)}">'
-            f'<button type="button" class="s-vehicle-tab is-active" role="tab" aria-selected="true" '
-            f'aria-controls="hub-brands-{key}" data-hub-segment="coche">'
-            f'Coches <span class="s-vehicle-tab-count">({len(car_brands)})</span></button>'
-            f'<button type="button" class="s-vehicle-tab" role="tab" aria-selected="false" '
-            f'aria-controls="hub-brands-{key}" data-hub-segment="moto">'
-            f'Motos <span class="s-vehicle-tab-count">({len(moto_brands)})</span></button>'
-            f'</div>'
-        )
-
-    filter_html = ''
-    if len(fam_brands) > 12:
-        filter_html = (
-            f'<div class="s-brand-tools">'
-            f'<label class="p-visually-hidden" for="hub-filter-{key}">Filtrar marca en {escape(name)}</label>'
-            f'<svg class="s-brand-filter-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>'
-            f'<input type="search" id="hub-filter-{key}" class="s-brand-filter" data-hub-brand-filter="{key}" placeholder="Filtrar marca…" autocomplete="off">'
-            f'</div>'
-        )
-
-    expand_total = len(car_brands) if has_segments else len(fam_brands)
-    expand_label = f'Ver todas las marcas de coche ({expand_total})' if has_segments else f'Ver todas las marcas ({expand_total})'
-    expand_html = ''
-    if expand_total > HUB_BRAND_LIMIT:
-        expand_html = (
-            f'<div class="s-brands-more">'
-            f'<button type="button" class="button button-secondary" data-hub-expand="{key}" '
-            f'data-total-brands="{expand_total}" data-expand-label="{escape(expand_label)}" aria-expanded="false" aria-controls="hub-brands-{key}">'
-            f'{expand_label}</button></div>'
-        )
-
-    brands_heading = 'Elige la marca de tu vehículo' if has_segments else 'Elige la marca de tu coche'
-    abs_page_note = ' <a class="text-link" href="/reparacion-abs/">Ver página dedicada de ABS →</a>' if (key == 'abs' and not direct_brand_links) else ''
-    brands_html = (
-        f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
-        f'<div class="s-brands-head">'
-        f'<div class="s-head"><p class="eyebrow">Busca tu vehículo</p>'
-        f'<h2>{brands_heading}</h2>'
-        f'<p>Te mostraremos solo los modelos y averías de {escape(prose_name(name))} para tu marca.{abs_page_note}</p></div>'
-        f'{filter_html}</div>'
-        f'{tabs_html}'
-        f'<ul class="s-brands-grid" id="hub-brands-{key}">{"".join(brand_items)}</ul>'
-        f'<p class="s-brands-empty" data-hub-empty="{key}" hidden>No encontramos esa marca en esta especialidad. '
-        f'<a href="/solicitud.html?tipo=consulta&amp;familia={key}">Consúltanos con una foto →</a></p>'
-        f'{expand_html}</div></div>'
-    )
-
     hidden_attr = '' if direct_brand_links else ' hidden'
     return (
         f'<section class="s-hub" id="hub-{key}" data-hub="{key}" '
         f'data-hub-title="{escape(name)}" data-hub-meta="{escape(meta)}" '
         f'data-hub-lead="{escape(lead)}" data-hub-placeholder="{escape(placeholder)}"{hidden_attr}>'
-        f'{video_html}{recurring_html}{brands_html}</section>'
+        f'{brands_html}{video_html}{recurring_html}</section>'
+    )
+
+
+def build_services_carousel(services):
+    """Top continuous official-logo carousel shown under the Marca/Modelo/Pieza dropdowns on /servicios/."""
+    available = {r['brand'] for r in services if r.get('brand') and not GENERIC_BRAND.match(r['brand'])}
+    ordered = [b for b in POPULAR_BRANDS if b in available]
+    rest = sorted(available - set(ordered), key=brand_sort_key)
+    all_ordered = ordered + rest
+    return (
+        '<p class="s-services-carousel-label">Marcas con las que trabajamos · haz clic para filtrar</p>'
+        + brand_marquee_html(all_ordered, 'servicios', carousel_general=True)
     )
 
 
@@ -454,6 +483,7 @@ def build():
     family_options = ''.join(f'<option value="{family["key"]}">{escape(family["name"])}</option>' for family in families if counts[family['key']])
     total = len(services)
     return {'especialidades': specialties, 'hubs': '\n'.join(hubs), 'destacados': featured,
+            'carrusel-marcas': build_services_carousel(services),
             'opciones-marca': brand_options, 'opciones-pieza': family_options,
             'total': f'<strong>{number(total)}</strong> fichas de reparación'}
 

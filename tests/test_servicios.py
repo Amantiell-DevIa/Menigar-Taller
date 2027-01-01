@@ -70,28 +70,25 @@ class ServicesPageTests(unittest.TestCase):
                 self.assertGreaterEqual(len(recurring), 3)
                 for path in recurring:
                     self.assertTrue((ROOT / path.strip('/') / 'index.html').is_file(), path)
-                logos = re.findall(r'<span class="s-brand-logo"><img src="(/assets/logos/[^"]+\.webp)"', section)
+                logos = re.findall(r'<a class="s-brand-card"[^>]*><span class="s-brand-logo"><img src="(/assets/logos/[^"]+\.webp)"', section)
                 self.assertGreater(len(logos), 0)
                 for logo in logos:
                     logo_file = ROOT / logo.lstrip('/')
                     self.assertTrue(logo_file.is_file(), logo)
                     self.assertLess(logo_file.stat().st_size, 15_000, logo)
-                extras = re.findall(r'class="s-brand-extra" hidden', section)
-                motos = re.findall(r'class="s-brand-moto" hidden', section)
+                # Brand dropdown + carousel appear first inside every specialty hub.
+                self.assertIn(f'data-hub-brand-select="{key}"', section)
+                self.assertIn('class="s-brand-marquee', section)
+                self.assertLess(section.index(f'id="hub-marcas-{key}"'), section.index('s-hub-recurring'))
                 if key == 'abs':
                     self.assertIn('class="s-vehicle-tabs"', section)
                     self.assertIn('data-hub-segment="coche"', section)
                     self.assertIn('data-hub-segment="moto"', section)
-                    self.assertEqual(len(motos), 15)
-                else:
-                    self.assertEqual(len(motos), 0)
-                visible_initial = len(logos) - len(extras) - len(motos)
-                if len(logos) - len(motos) > build_servicios.HUB_BRAND_LIMIT:
-                    self.assertEqual(visible_initial, build_servicios.HUB_BRAND_LIMIT)
-                    self.assertIn(f'data-hub-expand="{key}"', section)
-                else:
-                    self.assertEqual(len(extras), 0)
-                    self.assertNotIn(f'data-hub-expand="{key}"', section)
+                    self.assertIn('data-hub-marquee="coche"', section)
+                    self.assertIn('data-hub-marquee="moto"', section)
+                    self.assertEqual(len(logos), 58)
+        self.assertIn('id="services-brand-carousel"', self.page)
+        self.assertLess(self.page.index('id="catalogo"'), self.page.index('id="catalog-showcase"'))
         self.assertIn('class="s-trust-bar"', self.page)
         self.assertIn('href="/solicitud.html?cliente=empresa&amp;intencion=envio"', self.page)
         self.assertIn('id="catalog-model-step"', self.page)
