@@ -34,6 +34,7 @@
     const shipping = data.intent === 'repair';
     const unitsCount = Array.isArray(data.units) ? data.units.length : 0;
     const logoSrc = (apiBase || '') + '/assets/marca/menigar-logo-1x.webp';
+    const logoSrc2x = (apiBase || '') + '/assets/marca/menigar-logo-2x.webp';
 
     // Top bar (screen only, never printed in customer PDF)
     let html = '<div class="receipt-tools no-print">'
@@ -52,7 +53,7 @@
     html += '<article class="doc-sheet">'
       + '<header class="doc-header">'
       + '<div class="doc-brand-col">'
-      + '<img class="doc-logo" src="' + escape(logoSrc) + '" width="220" height="33" alt="MENIGAR">'
+      + '<img class="doc-logo" src="' + escape(logoSrc) + '" srcset="' + escape(logoSrc2x) + ' 2x" width="198" height="56" alt="MENIGAR">'
       + '<p class="doc-company"><strong>Desarrollos Digitales Menigar, S.L.</strong> · Laboratorio de Electrónica del Automóvil<br>'
       + 'C/ José Echegaray 16, Edificio A1 · Planta 2.ª · Nave 4 · 28100 Alcobendas (Madrid)<br>'
       + 'Tel.: <strong>91 662 27 81</strong> · informacion@menigar.com · www.menigar.com</p>'
