@@ -23,7 +23,7 @@ PAGE = ROOT / 'servicios' / 'index.html'
 # match). «contain» keeps a product shot or a cut-out whole; «cover» fills the frame with a scene.
 SPECIALTIES = [
     ('cuadro', '/assets/media/46/46a3bcf3b664035c-cuadros-analogicos-cuadros.webp', 'contain',
-     'Cuadro de instrumentos abierto, con su placa electrónica a la vista', 'Turismos, furgonetas, motos y camiones.'),
+     'Cuadro de instrumentos abierto, con su placa electrónica a la vista', 'Turismos, furgonetas y camiones.'),
     ('abs', '/assets/home/abs-modulo-497.webp', 'contain',
      'Módulo ABS con su grupo hidráulico, su motor y su centralita', 'Módulos hidráulicos y electrónicos.'),
     ('multimedia', '/assets/home/pantalla-medianav-recorte-652.webp', 'contain',
@@ -48,25 +48,15 @@ FEATURED = [
 # Specialty hub metadata: focused intro copy, AI process videos (from Cómo funciona), and curated
 # recurring services shown before the visual brand selector (avoiding full-catalogue dumps).
 HUB_BRAND_LIMIT = 16
-MOTO_BRANDS = {
-    'Aprilia', 'BMW Motorrad', 'Benelli', 'Ducati', 'Harley-Davidson',
-    'Honda Moto', 'KTM', 'Kawasaki', 'Kymco', 'Moto Guzzi', 'Piaggio',
-    'Suzuki Moto', 'Triumph', 'Vespa', 'Yamaha',
-}
-POPULAR_MOTO_BRANDS = [
-    'BMW Motorrad', 'Yamaha', 'Piaggio', 'Suzuki Moto', 'Vespa', 'Ducati',
-    'Honda Moto', 'Kawasaki', 'KTM', 'Aprilia', 'Triumph', 'Harley-Davidson',
-    'Kymco', 'Benelli', 'Moto Guzzi',
-]
 POPULAR_BRANDS = [
     'Volkswagen', 'Audi', 'Seat', 'BMW', 'Mercedes-Benz', 'Renault', 'Peugeot', 'Citroën',
     'Ford', 'Opel', 'Fiat', 'Hyundai', 'Kia', 'Toyota', 'Nissan', 'Škoda',
     'Volvo', 'Mazda', 'Honda', 'Dacia', 'Mini', 'Alfa Romeo', 'Land Rover', 'Jeep',
-    'Porsche', 'Suzuki', 'BMW Motorrad', 'Iveco', 'Mitsubishi', 'Chevrolet',
+    'Porsche', 'Suzuki', 'Iveco', 'Mitsubishi', 'Chevrolet',
 ]
 HUB_INTRO = {
     'cuadro': (
-        'Turismos, furgonetas, motos y camiones. Elige tu marca o busca por referencia o avería.',
+        'Turismos, furgonetas y camiones. Elige tu marca o busca por referencia o avería.',
         'Referencia, código o modelo',
     ),
     'abs': (
@@ -226,24 +216,12 @@ def image(src, fit, alt, sizes, prefix='s'):
 
 def ordered_brands_for_hub(services, key):
     """Order brands for a specialty hub: the top 16 most common brands in Spain that exist in this
-    specialty first, followed by the rest in alphabetical order. For ABS, car brands come first
-    (43) and motorcycle brands follow (15) in their own popularity order."""
+    specialty first, followed by the rest in alphabetical order."""
     counts = Counter(
         r['brand'] for r in services
         if r['componentKey'] == key and r.get('brand') and not GENERIC_BRAND.match(r['brand'])
     )
     available = set(counts)
-    if key == 'abs':
-        car_available = available - MOTO_BRANDS
-        moto_available = available & MOTO_BRANDS
-        popular_cars = [b for b in POPULAR_BRANDS if b in car_available][:HUB_BRAND_LIMIT]
-        if len(popular_cars) < HUB_BRAND_LIMIT:
-            remaining_cars = sorted(car_available - set(popular_cars), key=lambda b: (-counts[b], brand_sort_key(b)))
-            popular_cars.extend(remaining_cars[:HUB_BRAND_LIMIT - len(popular_cars)])
-        rest_cars = sorted(car_available - set(popular_cars), key=brand_sort_key)
-        ordered_motos = [b for b in POPULAR_MOTO_BRANDS if b in moto_available]
-        ordered_motos.extend(sorted(moto_available - set(ordered_motos), key=brand_sort_key))
-        return popular_cars + rest_cars + ordered_motos
     popular = [b for b in POPULAR_BRANDS if b in available][:HUB_BRAND_LIMIT]
     if len(popular) < HUB_BRAND_LIMIT:
         remaining_by_count = sorted(available - set(popular), key=lambda b: (-counts[b], brand_sort_key(b)))
@@ -296,12 +274,10 @@ def brand_marquee_html(items, key, segment='', direct_brand_links=False, abs_bra
 
     is_static = len(items) < 6
     speed_cls = ' s-brand-marquee--static' if is_static else (' s-brand-marquee--fast' if len(items) <= 18 else (' s-brand-marquee--slow' if len(items) >= 35 else ''))
-    seg_data = f' data-hub-marquee="{segment}"' if segment else ''
-    hidden_attr = ' hidden' if segment == 'moto' else ''
-    ul_id = f' id="hub-brands-{key}"' if (not segment or segment == 'coche') and not carousel_general else ''
+    ul_id = f' id="hub-brands-{key}"' if not carousel_general else ''
     clone_html = '' if is_static else f'<ul class="s-brands-grid s-brands-grid--clone" aria-hidden="true">{"".join(clone_lis)}</ul>'
     return (
-        f'<div class="s-brand-marquee{speed_cls}"{seg_data}{hidden_attr}>'
+        f'<div class="s-brand-marquee{speed_cls}">'
         f'<div class="s-brand-marquee-inner">'
         f'<ul class="s-brands-grid"{ul_id}>{"".join(primary_lis)}</ul>'
         f'{clone_html}'
@@ -319,50 +295,27 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
         if r['componentKey'] == 'abs' and r.get('brand') and r['localPath'].startswith('/reparacion-abs/') and r['localPath'].count('/') == 3
     } if (direct_brand_links and key == 'abs') else {}
 
-    has_segments = key == 'abs'
-    car_brands = [b for b in fam_brands if b not in MOTO_BRANDS] if has_segments else fam_brands
-    moto_brands = [b for b in fam_brands if b in MOTO_BRANDS] if has_segments else []
-
-    def brand_select_options(brand_list, seg=''):
-        seg_attr = f' data-brand-vehicle="{seg}"' if seg else ''
+    def brand_select_options(brand_list):
         opts = []
         for b in sorted(brand_list, key=brand_sort_key):
             val = (abs_brand_paths.get(b) or b) if direct_brand_links else b
-            opts.append(f'<option value="{escape(val)}"{seg_attr}>{escape(b)}</option>')
+            opts.append(f'<option value="{escape(val)}">{escape(b)}</option>')
         return ''.join(opts)
 
-    if has_segments and moto_brands:
-        select_options = brand_select_options(car_brands, 'coche') + brand_select_options(moto_brands, 'moto')
-        marquee_html = (
-            brand_marquee_html(car_brands, key, segment='coche', direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
-            + brand_marquee_html(moto_brands, key, segment='moto', direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
-        )
-        tabs_html = (
-            f'<div class="s-vehicle-tabs" role="tablist" aria-label="Tipo de vehículo en {escape(name)}">'
-            f'<button type="button" class="s-vehicle-tab is-active" role="tab" aria-selected="true" '
-            f'aria-controls="hub-brands-{key}" data-hub-segment="coche">'
-            f'Coches <span class="s-vehicle-tab-count">({len(car_brands)})</span></button>'
-            f'<button type="button" class="s-vehicle-tab" role="tab" aria-selected="false" '
-            f'aria-controls="hub-brands-{key}" data-hub-segment="moto">'
-            f'Motos <span class="s-vehicle-tab-count">({len(moto_brands)})</span></button>'
-            f'</div>'
-        )
-    else:
-        select_options = brand_select_options(fam_brands)
-        marquee_html = brand_marquee_html(fam_brands, key, direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
-        tabs_html = ''
+    select_options = brand_select_options(fam_brands)
+    marquee_html = brand_marquee_html(fam_brands, key, direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
 
     direct_attr = ' data-hub-direct="1"' if direct_brand_links else ''
     select_html = (
         f'<div class="s-hub-select-wrap">'
         f'<label for="hub-select-{key}">Elige tu marca en el desplegable</label>'
         f'<select id="hub-select-{key}" class="s-hub-select" data-hub-brand-select="{key}"{direct_attr}>'
-        f'<option value="">Selecciona tu marca ({len(car_brands if has_segments else fam_brands)})…</option>'
+        f'<option value="">Selecciona tu marca ({len(fam_brands)})…</option>'
         f'{select_options}'
         f'</select></div>'
     )
 
-    brands_heading = 'Selecciona tu marca de vehículo' if has_segments else 'Selecciona tu marca de coche'
+    brands_heading = 'Selecciona tu marca de vehículo'
     abs_page_note = ' <a class="text-link" href="/reparacion-abs/">Ver página dedicada de ABS →</a>' if (key == 'abs' and not direct_brand_links) else ''
     hint_html = '<p class="s-marquee-hint">Pasa el ratón para pausar el carrusel y haz clic en tu marca.</p>' if len(fam_brands) >= 6 else ''
     brands_html = (
@@ -371,7 +324,7 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
         f'<div class="s-head"><p class="eyebrow">Paso 1 · Tu marca</p>'
         f'<h2>{brands_heading}</h2>'
         f'<p>Usa el desplegable o elige tu marca en el carrusel para ver solo tus modelos de {escape(prose_name(name))}.{abs_page_note}</p></div>'
-        f'<div class="s-hub-controls">{tabs_html}{select_html}</div></div>'
+        f'<div class="s-hub-controls">{select_html}</div></div>'
         f'{marquee_html}{hint_html}'
         f'</div></div>'
     )

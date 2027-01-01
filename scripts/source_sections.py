@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit, urlencode
 from public_copy import public_text, photo_caption, REVIEWED_INDEX_GROUPS, YOUTUBE_VIDEOS, fix_fault_codes
-from site_paths import ABS_RESULTS, CONTACT, PAGE
+from site_paths import ABS_RESULTS, CONTACT, MOTO_BRANDS, PAGE
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = '2026-10-13-publico'
@@ -73,11 +73,12 @@ def is_section_heading(block):
     return True
 
 
-def enrich_sources(catalogue, root, merged=()):
+def enrich_sources(catalogue, root, merged=(), discontinued=()):
     prepared = root / 'data/wordpress_exports' / RUN / 'prepared'
     media = json.loads((root / 'data/media-local-manifest.json').read_text())
     local_media = media['urlIndex']
     omitted_images = {(x['sourceUid'], x['sourceOrder']) for x in media['omitted']}
+    discontinued_paths = {url_path(entry['url']) for entry in discontinued}
     known_models = {}
     for row in catalogue:
         if row.get('brand') and row.get('model') and row['componentKey'] in {'cuadro', 'abs'}:
@@ -168,13 +169,19 @@ def enrich_sources(catalogue, root, merged=()):
                     exclusions.append({'order': block['order'], 'reason': reason, 'url': block['src']})
                     continue
                 block['originalSrc'], block['src'] = block['src'], local
-                block['alt'] = block.get('attributes', {}).get('alt') or ('Imagen de ' + (current['title'] or record['title']))
+                alt_text = block.get('attributes', {}).get('alt') or ('Imagen de ' + (current['title'] or record['title']))
+                if 'daewoo' in local.lower() and 'yamaha' in alt_text.lower():
+                    alt_text = 'reparacion daewoo'
+                block['alt'] = alt_text
                 block.pop('attributes', None)
                 block.pop('urls', None)
             elif block['kind'] == 'link':
                 parsed = urlsplit(block['href'])
                 if parsed.hostname in {'www.menigar.com', 'menigar.com'}:
                     path = url_path(block['href'])
+                    if path in discontinued_paths:
+                        exclusions.append({'order': block['order'], 'reason': 'Discontinued motorcycle link omitted', 'url': block['href']})
+                        continue
                     target = by_path.get(path) or aliases.get(path)
                     block['originalHref'] = block['href']
                     if target:
@@ -197,7 +204,7 @@ def enrich_sources(catalogue, root, merged=()):
                         block['unresolvedLegacyLink'] = True
             if block['kind'] in {'text', 'heading', 'table', 'image', 'link', 'embed'}:
                 current['blocks'].append(block)
-        sections = [s for s in sections if s['title'] or s['blocks']]
+        sections = [s for s in sections if (s['title'] or s['blocks']) and s['title'].strip() not in MOTO_BRANDS]
         # Existing Hyundai/BMW pilots retain their reviewed specialist view.
         # Every remaining page uses this shared source-preserving representation.
         if not record.get('contentPilot') and not record.get('contentExpansion'):

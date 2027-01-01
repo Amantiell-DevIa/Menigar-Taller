@@ -60,7 +60,7 @@ class WarrantyPageTests(unittest.TestCase):
                 # The labels stay; the addresses are those of WordPress.
                 self.assertEqual(labels, [('servicios/', 'Servicios'), ('envios/', 'Cómo funciona'), ('garantias/', 'Garantía'),
                                           ('sobre-nosotros/', 'Sobre nosotros'), ('preguntas-frecuentes/', 'Ayuda')])
-        ficha = (ROOT / 'reparacion-abs/bmw-motorrad/f-650-gs/index.html').read_text()
+        ficha = (ROOT / 'reparacion-abs/bmw/index.html').read_text()
         self.assertIn('<a href="/garantias/">Qué cubre la garantía y cómo reclamarla</a>', ficha)
         self.assertIn('<a href="/garantias/">Garantía de la reparación</a>', ficha)
         self.assertIn('<a href="/garantias/">', (ROOT / 'avisos-legales/index.html').read_text())

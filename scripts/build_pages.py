@@ -464,24 +464,25 @@ def ancestor_pages(record, records_by_path):
 def write_abs_landing_page():
     """Dedicated static indexable landing page at /reparacion-abs/ (1:1 parity with legacy WordPress ABS home).
 
-    Preserves the full SEO equity of /reparacion-abs/ and links statically to all 58 ABS brand pages
-    (/reparacion-abs/<brand>/) so all 585+ ABS fichas remain directly crawlable from / without JavaScript.
+    Preserves the full SEO equity of /reparacion-abs/ and links statically to all ABS car brand pages
+    (/reparacion-abs/<brand>/) so all ABS fichas remain directly crawlable from / without JavaScript.
     """
-    from build_servicios import build_hub, catalogue as servicios_catalogue
+    from build_servicios import build_hub, catalogue as servicios_catalogue, ordered_brands_for_hub
     records, families, public = servicios_catalogue()
     names = {f['key']: f['name'] for f in families}
     services = [r for r in records if not r.get('isInstruction')]
     by_uid = {r['uid']: r for r in services}
+    abs_brand_count = len(ordered_brands_for_hub(services, 'abs'))
     abs_hub_html = build_hub('abs', names['abs'], services, by_uid, public, direct_brand_links=True)
     meta = yoast_meta().get('special', {}).get('/reparacion-abs/', {})
-    seo_title = meta.get('title') or 'Reparación módulos ABS para coches y motos en 24–48 h | Menigar'
-    seo_desc = meta.get('description') or 'Reparación de módulos, bloques hidráulicos y centralitas ABS/ESP para coches y motos en Alcobendas, Madrid. Garantía limitada de 2 años.'
+    seo_title = meta.get('title') or 'Reparación módulos ABS en 24–48 h | Menigar'
+    seo_desc = meta.get('description') or 'Reparación de módulos, bloques hidráulicos y centralitas ABS/ESP en Alcobendas, Madrid. Garantía limitada de 2 años.'
     path = PAGE['reparacion-abs']
     intro = f'''<section class="page-intro catalog-intro s-intro" id="catalog-intro"><div class="container">
     <nav class="breadcrumbs" aria-label="Ruta de navegación"><a href="/">Inicio</a><span aria-hidden="true">/</span><a href="/servicios/">Servicios</a><span aria-hidden="true">/</span><span>ABS y ESP</span></nav>
-    <p class="eyebrow">Especialidad · <strong>58</strong> marcas de coche y moto</p>
+    <p class="eyebrow">Especialidad · <strong>{abs_brand_count}</strong> marcas</p>
     <h1>Reparación de módulos y centralitas ABS y ESP</h1>
-    <p class="s-lead">Módulos hidráulicos, bombas y centralitas ABS/ESP para coches y motos. Elige tu marca abajo o busca por código de avería.</p>
+    <p class="s-lead">Módulos hidráulicos, bombas y centralitas ABS/ESP. Elige tu marca abajo o busca por código de avería.</p>
     <form class="s-search" action="/servicios/" method="get" role="search">
       <input type="hidden" name="pieza" value="abs">
       <label class="p-visually-hidden" for="abs-query">Código de avería, referencia o modelo ABS</label>
@@ -489,7 +490,7 @@ def write_abs_landing_page():
       <input type="search" name="q" id="abs-query" maxlength="180" placeholder="Código (01130) o modelo" autocomplete="off" enterkeyhint="search" required>
       <button class="button button-primary s-search-btn" type="submit"><span>Buscar</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     </form>
-    <p class="s-intro-links"><a href="#hub-marcas-abs">Elegir marca de coche o moto</a><a href="/solicitud.html?tipo=consulta&amp;familia=abs">No sé qué módulo llevo: consultar con una foto</a></p>
+    <p class="s-intro-links"><a href="#hub-marcas-abs">Elegir marca de vehículo</a><a href="/solicitud.html?tipo=consulta&amp;familia=abs">No sé qué módulo llevo: consultar con una foto</a></p>
     <ul class="s-trust-bar" aria-label="Garantías del laboratorio">
       <li><a href="/garantias/"><strong>Garantía limitada de 2 años</strong></a></li>
       <li>Plazo habitual 24–48 h tras recepción</li>

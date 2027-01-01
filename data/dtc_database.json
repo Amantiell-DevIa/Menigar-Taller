@@ -853,8 +853,7 @@
     "componentKey": "abs",
     "brands": [
       "Land Rover",
-      "BMW",
-      "BMW Motorrad"
+      "BMW"
     ],
     "desc": "BMW - Motor de la bomba hidráulica de DSC bloqueado o circuito de alimentación abierto.",
     "url": "https://www.menigar.com/",
@@ -868,8 +867,7 @@
     "component": "Módulo o Bomba de ABS / ESP",
     "componentKey": "abs",
     "brands": [
-      "BMW",
-      "BMW Motorrad"
+      "BMW"
     ],
     "desc": "BMW - Suministro de tensión de motor de bomba ABS/DSC fuera de rango.",
     "url": "https://www.menigar.com/",
@@ -3722,24 +3720,6 @@
     "pages": [
       "Polo 2009-2017 Bosch 8.0",
       "Polo 2001-2009 Bosch 8.0"
-    ]
-  },
-  "5DF4": {
-    "code": "5DF4",
-    "title": "Avería ABS / ESP - Código 5DF4",
-    "component": "Módulo o Bomba de ABS / ESP",
-    "componentKey": "abs",
-    "brands": [
-      "BMW Motorrad"
-    ],
-    "desc": "DTC 5DF4 DSC: Suministro eléctrico, voltaje inferior a 9 voltios.",
-    "url": "https://www.menigar.com/reparacion-abs/",
-    "pages": [
-      "R1200R",
-      "R1200ST",
-      "R1200RT",
-      "R1200GS",
-      "K1600GT"
     ]
   },
   "5E24": {

@@ -15,7 +15,7 @@ import re
 from urllib.parse import urlsplit
 
 from site_paths import (GENERAL_PAGES, OLDER_PROTOTYPE_PAGES, WORDPRESS_DROPPED, WORDPRESS_OTHER,
-                        WORDPRESS_PAGES, prototype_path)
+                        WORDPRESS_PAGES, discontinued_moto_target, prototype_path)
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
@@ -32,6 +32,7 @@ def wordpress_redirects(catalogue, excluded, aliases):
     served = set(by_path) | {page['path'] for page in GENERAL_PAGES} | {'/', '/sitemap.xml', '/solicitud.html'}
     kept = {page['wordpress'] for page in GENERAL_PAGES if page['wordpress']} | {'/'}
     merged_into = {entry['uid']: by_uid[entry['mergedInto']] for entry in excluded if entry.get('mergedInto')}
+    discontinued_uids = {entry['uid']: entry for entry in excluded if entry.get('discontinuedMoto') and entry.get('uid')}
     entries = []
 
     def add(url, to, kind, reason, **extra):
@@ -45,6 +46,9 @@ def wordpress_redirects(catalogue, excluded, aliases):
         if entry.get('mergedInto'):
             add(entry['url'], merged_into[entry['uid']]['localPath'], 'merged-copy',
                 'Copia de otra página: se une a su ficha más completa.', mergedFrom=entry['uid'])
+        elif entry.get('discontinuedMoto'):
+            add(entry['url'], discontinued_moto_target(path), 'discontinued-moto',
+                'Servicio de motocicletas retirado: Menigar no trabaja con motos; consolida en la especialidad general.')
         elif path in WORDPRESS_PAGES:
             add(entry['url'], *WORDPRESS_PAGES[path])
             used.add(path)
@@ -56,10 +60,14 @@ def wordpress_redirects(catalogue, excluded, aliases):
         add(ORIGIN + path, to, kind, reason)
     # Old addresses that WordPress itself sends to a page today, found in the links of its own content.
     for alias in aliases:
-        target = by_uid.get(alias.get('resolvedUid')) or merged_into.get(alias.get('resolvedUid'))
+        resolved_uid = alias.get('resolvedUid')
+        target = by_uid.get(resolved_uid) or merged_into.get(resolved_uid)
         if alias.get('resolution') == 'restored-wordpress-page-id' and target:
             add(alias['originalUrl'], target['localPath'], 'wordpress-redirect',
                 'Dirección antigua que WordPress ya redirige a esta página; se mantiene la 301.')
+        elif alias.get('resolution') == 'restored-wordpress-page-id' and resolved_uid in discontinued_uids:
+            add(alias['originalUrl'], discontinued_moto_target(urlsplit(alias['originalUrl']).path), 'discontinued-moto',
+                'Dirección antigua de motocicletas retirada: Menigar no trabaja con motos; consolida en la especialidad general.')
     entries.sort(key=lambda entry: entry['fromPath'])
     sources = [entry['fromPath'] for entry in entries]
     if len(sources) != len(set(sources)):

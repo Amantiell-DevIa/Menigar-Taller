@@ -35,6 +35,8 @@ CORE_301 = [
     ('/home/', '/'),
     ('/reparacion-abs/home-abs-coches/', '/reparacion-abs/'),
     ('/reparacion-abs/home-abs-motos/', '/reparacion-abs/'),
+    ('/reparacion-abs/bmw-motorrad/', '/reparacion-abs/'),
+    ('/reparacion-cuadro-instrumentos/ducati/', '/reparacion-cuadro-instrumentos/'),
     ('/reparacion-pantalla-multimedia/', '/reparacion-pantalla-tactil-multimedia/'),
     ('/sitemap_index.xml', '/sitemap.xml'),
     ('/hrf_faq/puedo-enviarles-una-pieza-reparacion/', '/preguntas-frecuentes/'),

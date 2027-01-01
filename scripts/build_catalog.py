@@ -19,7 +19,7 @@ from urllib.parse import urlparse
 
 from build_redirects import write_redirects
 from public_copy import public_text, fix_fault_codes, SPLIT_CODES, CODE_FIXES
-from site_paths import FICHA_PATH, PAGE
+from site_paths import FICHA_PATH, MOTO_BRANDS, PAGE
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
@@ -53,7 +53,6 @@ EXCLUDED = {
 MERGED_COPIES = {
     'main-8607': 'main-8394',   # /cambio-iluminacion-del-cuadro-de-instrumentos/: the scratches page word for word
     'main-8241': 'main-8236',   # Fiat Qubo, qubo-2: one fault line and one photo fewer
-    'abs-2475': 'abs-1936',     # BMW F 650 GS «Bosch 5.3»: four fault lines and one photo fewer, no Bosch 5.3 in its text
     'main-13359': 'main-8674',  # /reparacion-pantalla-multimedia/: six brands and one fault fewer
     'main-14038': 'main-8674',  # /reparacion-pantalla-navegador/: two brands fewer
     'main-9052': 'main-14508',  # Seat Full Link: the same page without its Alhambra section
@@ -342,6 +341,13 @@ def build():
         if not component:
             excluded.append({'source': source, 'sourceId': page['id'], 'url': url, 'reason': 'Sin familia de servicio identificable en la URL de origen.'})
             continue
+        if brand in MOTO_BRANDS:
+            excluded.append({
+                'source': source, 'sourceId': page['id'], 'url': url, 'uid': f'{source}-{page["id"]}',
+                'brand': brand, 'discontinuedMoto': True,
+                'reason': 'Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo.',
+            })
+            continue
         raw = fix_fault_codes(main_html(page.get('content', {}).get('rendered', '')))
         lines = clean_lines(raw)
         if not lines:
@@ -410,10 +416,11 @@ def build():
     bmw_report = enrich_bmw(catalogue, ROOT)
     from source_sections import enrich_sources
     merged = [entry for entry in excluded if entry.get('mergedInto')]
+    discontinued = [entry for entry in excluded if entry.get('discontinuedMoto')]
     by_uid = {r['uid']: r for r in catalogue}
     assert sorted(entry['uid'] for entry in merged) == sorted(MERGED_COPIES), 'A merged copy is missing from the captures'
     assert all(entry['mergedInto'] in by_uid and entry['mergedInto'] not in MERGED_COPIES for entry in merged), 'A copy must merge into a ficha'
-    sections_report = enrich_sources(catalogue, ROOT, merged)
+    sections_report = enrich_sources(catalogue, ROOT, merged, discontinued)
     # Link MK61 shipping context without treating its tables as universal compatibility.
     instruction_uid = next((r['uid'] for r in catalogue if r['isInstruction']), None)
     if instruction_uid:

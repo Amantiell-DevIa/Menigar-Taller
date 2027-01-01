@@ -86,7 +86,7 @@ class PublicDecisionContentTests(unittest.TestCase):
     def test_copies_merge_into_their_most_complete_ficha(self):
         # The same old page published two or three times becomes one ficha (26 Oct 2026):
         # its old addresses redirect there, and links to a copy open that ficha.
-        merged = {'main-8607': 'main-8394', 'main-8241': 'main-8236', 'abs-2475': 'abs-1936',
+        merged = {'main-8607': 'main-8394', 'main-8241': 'main-8236',
                   'main-13359': 'main-8674', 'main-14038': 'main-8674', 'main-9052': 'main-14508'}
         report = json.loads((ROOT / 'data/catalogo-report.json').read_text())
         copies = {entry['uid']: entry for entry in report['excluded'] if entry.get('mergedInto')}

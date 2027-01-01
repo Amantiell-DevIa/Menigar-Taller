@@ -11,9 +11,9 @@
       "main-2321"
     ],
     "sharedSourceSections": {
-      "sharedPages": 1639,
-      "imageOccurrences": 8295,
-      "tableOccurrences": 1497
+      "sharedPages": 1560,
+      "imageOccurrences": 7871,
+      "tableOccurrences": 1433
     }
   },
   "browserProjectionOmissions": [
@@ -29,32 +29,32 @@
     "main": 831,
     "abs": 840
   },
-  "recordCount": 1642,
+  "recordCount": 1563,
   "bySource": {
-    "abs": 829,
-    "main": 813
+    "abs": 752,
+    "main": 811
   },
   "byFamily": {
-    "abs": 833,
+    "abs": 756,
     "bluetooth": 1,
     "bsi": 1,
     "cambio": 48,
     "clima": 1,
-    "cuadro": 619,
-    "display": 59,
+    "cuadro": 618,
+    "display": 58,
     "ecu": 3,
     "inmo": 1,
     "multimedia": 63,
     "palanca": 13
   },
-  "brandCount": 70,
-  "modelRecords": 1300,
-  "referenceCount": 59899,
-  "dtcCodeCount": 234,
+  "brandCount": 55,
+  "modelRecords": 1239,
+  "referenceCount": 58779,
+  "dtcCodeCount": 231,
   "instructionRecords": [
     "abs-2444"
   ],
-  "relatedInstructionRecords": 24,
+  "relatedInstructionRecords": 23,
   "excluded": [
     {
       "source": "main",
@@ -130,6 +130,24 @@
     },
     {
       "source": "main",
+      "sourceId": 13273,
+      "url": "https://www.menigar.com/reparacion-displays/reparacion-display-ducati/",
+      "uid": "main-13273",
+      "brand": "Ducati",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "main",
+      "sourceId": 13271,
+      "url": "https://www.menigar.com/reparacion-cuadro-instrumentos/ducati/",
+      "uid": "main-13271",
+      "brand": "Ducati",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "main",
       "sourceId": 9052,
       "url": "https://www.menigar.com/reparacion-pantalla-tactil-multimedia/seat-full-link/",
       "uid": "main-9052",
@@ -181,9 +199,273 @@
     },
     {
       "source": "abs",
+      "sourceId": 5157,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/g-310-gs/",
+      "uid": "abs-5157",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 5112,
+      "url": "https://www.menigar.com/reparacion-abs/vespa/vespa-notte/",
+      "uid": "abs-5112",
+      "brand": "Vespa",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 4606,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-bandit-1250s/",
+      "uid": "abs-4606",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 4406,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-gladius-650/",
+      "uid": "abs-4406",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 4398,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-gsf-650-bandit/",
+      "uid": "abs-4398",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 4099,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/mp3/",
+      "uid": "abs-4099",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3813,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/tricity-2016-2022/",
+      "uid": "abs-3813",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3806,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/c-600-sport/",
+      "uid": "abs-3806",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3670,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/medley/",
+      "uid": "abs-3670",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3661,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/c-650-gt/",
+      "uid": "abs-3661",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3656,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/c-650-sport/",
+      "uid": "abs-3656",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3522,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/xmax-2006-2022/",
+      "uid": "abs-3522",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3402,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/liberty/",
+      "uid": "abs-3402",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
       "sourceId": 3295,
       "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/xj6-2009-2016/",
-      "reason": "Sin contenido de servicio en la captura."
+      "uid": "abs-3295",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3294,
+      "url": "https://www.menigar.com/reparacion-abs/vespa/vespa-gts-super/",
+      "uid": "abs-3294",
+      "brand": "Vespa",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3287,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/vespa-gts-super/",
+      "uid": "abs-3287",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3122,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/x9/",
+      "uid": "abs-3122",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 3079,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-dl650/",
+      "uid": "abs-3079",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2981,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/nmax-2015-2022/",
+      "uid": "abs-2981",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2924,
+      "url": "https://www.menigar.com/reparacion-abs/aprilia/",
+      "uid": "abs-2924",
+      "brand": "Aprilia",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2886,
+      "url": "https://www.menigar.com/reparacion-abs/vespa/vespa-946/",
+      "uid": "abs-2886",
+      "brand": "Vespa",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2885,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/vespa-946/",
+      "uid": "abs-2885",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2855,
+      "url": "https://www.menigar.com/reparacion-abs/moto-guzzi/",
+      "uid": "abs-2855",
+      "brand": "Moto Guzzi",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2801,
+      "url": "https://www.menigar.com/reparacion-abs/vespa/vespa-gts/",
+      "uid": "abs-2801",
+      "brand": "Vespa",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2800,
+      "url": "https://www.menigar.com/reparacion-abs/vespa/",
+      "uid": "abs-2800",
+      "brand": "Vespa",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2744,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/vespa-gts/",
+      "uid": "abs-2744",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2719,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-v-strom-650/",
+      "uid": "abs-2719",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2710,
+      "url": "https://www.menigar.com/reparacion-abs/benelli/",
+      "uid": "abs-2710",
+      "brand": "Benelli",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2697,
+      "url": "https://www.menigar.com/reparacion-abs/kymco/ak-550/",
+      "uid": "abs-2697",
+      "brand": "Kymco",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2695,
+      "url": "https://www.menigar.com/reparacion-abs/kymco/",
+      "uid": "abs-2695",
+      "brand": "Kymco",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
     },
     {
       "source": "abs",
@@ -193,12 +475,120 @@
     },
     {
       "source": "abs",
+      "sourceId": 2605,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/x10/",
+      "uid": "abs-2605",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2529,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-gsx-650/",
+      "uid": "abs-2529",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2521,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/s1000rr/",
+      "uid": "abs-2521",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2502,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/ate-mk61/",
+      "uid": "abs-2502",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2495,
+      "url": "https://www.menigar.com/reparacion-abs/ktm/",
+      "uid": "abs-2495",
+      "brand": "KTM",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
       "sourceId": 2475,
       "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-650-gs-bosch-5-3/",
       "uid": "abs-2475",
-      "reason": "Copia de otra página: se une a su ficha más completa.",
-      "mergedInto": "abs-1936",
-      "formerLocalPath": "/reparaciones/abs-2475-f-650-gs-bosch-5-3/"
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2448,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/xt-1200z-super-tenere-2010-2021/",
+      "uid": "abs-2448",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2409,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k75-k100/",
+      "uid": "abs-2409",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2329,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/beverly/",
+      "uid": "abs-2329",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2325,
+      "url": "https://www.menigar.com/reparacion-abs/piaggio/",
+      "uid": "abs-2325",
+      "brand": "Piaggio",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2298,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/tmax-2001-2022/",
+      "uid": "abs-2298",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2235,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-burgman-an650/",
+      "uid": "abs-2235",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2233,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/suzuki-motocicletas/",
+      "uid": "abs-2233",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
     },
     {
       "source": "abs",
@@ -214,6 +604,60 @@
     },
     {
       "source": "abs",
+      "sourceId": 2003,
+      "url": "https://www.menigar.com/reparacion-abs/triumph/",
+      "uid": "abs-2003",
+      "brand": "Triumph",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 2000,
+      "url": "https://www.menigar.com/reparacion-abs/motos-suzuki/",
+      "uid": "abs-2000",
+      "brand": "Suzuki Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1997,
+      "url": "https://www.menigar.com/reparacion-abs/kawasaki/",
+      "uid": "abs-1997",
+      "brand": "Kawasaki",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1994,
+      "url": "https://www.menigar.com/reparacion-abs/motos-honda/",
+      "uid": "abs-1994",
+      "brand": "Honda Moto",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1991,
+      "url": "https://www.menigar.com/reparacion-abs/harley-davidson/",
+      "uid": "abs-1991",
+      "brand": "Harley-Davidson",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1987,
+      "url": "https://www.menigar.com/reparacion-abs/ducati/",
+      "uid": "abs-1987",
+      "brand": "Ducati",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
       "sourceId": 1983,
       "url": "https://www.menigar.com/reparacion-abs/home-abs-motos/",
       "reason": "Página institucional, navegación o legal; no es ficha de reparación."
@@ -226,9 +670,279 @@
     },
     {
       "source": "abs",
+      "sourceId": 1952,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-850-gs/",
+      "uid": "abs-1952",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1950,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-800-st/",
+      "uid": "abs-1950",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1948,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-800-s/",
+      "uid": "abs-1948",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1946,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-800-r/",
+      "uid": "abs-1946",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1944,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-800-gt/",
+      "uid": "abs-1944",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1942,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-800-gs/",
+      "uid": "abs-1942",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1940,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-750-gs/",
+      "uid": "abs-1940",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1938,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-700-gs/",
+      "uid": "abs-1938",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1936,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/f-650-gs/",
+      "uid": "abs-1936",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1934,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/g-650-gs/",
+      "uid": "abs-1934",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1932,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/g-650-x/",
+      "uid": "abs-1932",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1858,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/tdm-2002-2010/",
+      "uid": "abs-1858",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1856,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/fz6-r-2004-2006/",
+      "uid": "abs-1856",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1854,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/fjr-2003-2005/",
+      "uid": "abs-1854",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1847,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/fz1-2007-2012/",
+      "uid": "abs-1847",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1845,
+      "url": "https://www.menigar.com/reparacion-abs/yamaha-moto/",
+      "uid": "abs-1845",
+      "brand": "Yamaha",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
       "sourceId": 1247,
       "url": "https://www.menigar.com/reparacion-abs/politica-de-privacidad/",
       "reason": "Página institucional, navegación o legal; no es ficha de reparación."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1020,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/r1200r/",
+      "uid": "abs-1020",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1016,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/r1200st/",
+      "uid": "abs-1016",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1013,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/r1200rt/",
+      "uid": "abs-1013",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1011,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/r1200gs/",
+      "uid": "abs-1011",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1009,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1600gt/",
+      "uid": "abs-1009",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1007,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1600gle/",
+      "uid": "abs-1007",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1005,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1300s/",
+      "uid": "abs-1005",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1003,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1300r/",
+      "uid": "abs-1003",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 1001,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1300gt/",
+      "uid": "abs-1001",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 999,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1200s/",
+      "uid": "abs-999",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 997,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1200r-sport/",
+      "uid": "abs-997",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 995,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1200r/",
+      "uid": "abs-995",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 993,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/k1200gt/",
+      "uid": "abs-993",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
+    },
+    {
+      "source": "abs",
+      "sourceId": 991,
+      "url": "https://www.menigar.com/reparacion-abs/bmw-motorrad/",
+      "uid": "abs-991",
+      "brand": "BMW Motorrad",
+      "discontinuedMoto": true,
+      "reason": "Servicio de motocicletas retirado: Menigar no trabaja con motos de ningún tipo."
     },
     {
       "source": "abs",

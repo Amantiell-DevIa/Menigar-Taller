@@ -45,6 +45,23 @@ CONTACT = PAGE['ayuda'] + '#contacto'
 ABS_RESULTS = PAGE['reparacion-abs']
 EMPTY_PAGE = 'Página publicada sin contenido: lleva a la ficha de su marca, la página superior en WordPress.'
 
+# Menigar does not service motorcycles of any kind; historical moto pages are excluded from the
+# catalogue and consolidated via 301 into their parent specialty landing page.
+MOTO_BRANDS = frozenset({
+    'Aprilia', 'BMW Motorrad', 'Benelli', 'Ducati', 'Harley-Davidson',
+    'Honda Moto', 'KTM', 'Kawasaki', 'Kymco', 'Moto Guzzi', 'Piaggio',
+    'Suzuki Moto', 'Triumph', 'Vespa', 'Yamaha',
+})
+
+
+def discontinued_moto_target(path):
+    """301 destination for historical motorcycle URLs so domain/backlink equity is preserved cleanly."""
+    if path.startswith('/reparacion-cuadro-instrumentos/'):
+        return '/reparacion-cuadro-instrumentos/'
+    if path.startswith('/reparacion-displays/'):
+        return '/reparacion-displays/'
+    return ABS_RESULTS
+
 # WordPress pages that are neither a ficha nor one of the general pages: (destination, kind, reason).
 # The six copies merged into a ficha come from MERGED_COPIES in build_catalog.py, and the old addresses
 # that WordPress itself redirects, from data/legacy-link-resolution.json.
@@ -56,13 +73,12 @@ WORDPRESS_PAGES = {
     '/ofertas-de-empleo/': (PAGE['sobre-nosotros'], 'no-equivalent', 'Ofertas de empleo antiguas (noindex en WordPress) sin '
                             'página en la nueva web; Sobre nosotros presenta la empresa. Pendiente de confirmar con el dueño.'),
     '/reparacion-abs/home-abs-coches/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para coches; consolida en la portada estática de ABS.'),
-    '/reparacion-abs/home-abs-motos/': (ABS_RESULTS, 'no-equivalent', 'Portada de ABS para motos; consolida en la portada estática de ABS.'),
+    '/reparacion-abs/home-abs-motos/': (ABS_RESULTS, 'discontinued-moto', 'Servicio de motocicletas retirado: Menigar no trabaja con motos; consolida en la portada estática de ABS.'),
     '/reparacion-abs/404-2/': (ABS_RESULTS, 'no-equivalent', 'Página de error de la web de ABS, publicada como indexable y en su mapa del sitio.'),
     '/reparacion-abs/contacto/': ('/solicitud.html', 'merged-page', 'Contacto de la web de ABS (490 clics de pago + 105 orgánicos); redirige directo al formulario de consulta.'),
     '/reparacion-abs/politica-de-privacidad/': (PAGE['privacidad'], 'merged-page', 'Copia de la política de privacidad en la web de ABS; la nueva web tiene una sola.'),
     '/reparacion-abs/politica-de-cookies/': (PAGE['cookies'], 'merged-page', 'Copia de la política de cookies en la web de ABS; la nueva web tiene una sola.'),
     '/reparacion-abs/avisos-legales/': (PAGE['condiciones'], 'merged-page', 'Copia del aviso legal en la web de ABS; la nueva web tiene uno solo.'),
-    '/reparacion-abs/yamaha-moto/xj6-2009-2016/': ('/reparacion-abs/yamaha-moto/', 'empty-page', EMPTY_PAGE),
     '/reparacion-abs/land-rover/freelander-1997-2006-ate-mk25/': ('/reparacion-abs/land-rover/', 'empty-page', EMPTY_PAGE),
 }
 # WordPress pages that disappear without a redirect.

@@ -57,8 +57,8 @@ class UrlParityTests(unittest.TestCase):
                     self.assertIn(path, WORDPRESS_DROPPED)
                     outcome['dropped'] += 1
         # The fichas, the home and eight general pages (including /reparacion-abs/) keep their address;
-        # the six merged copies and thirteen pages without an equivalent redirect; only /error-404/ disappears.
-        self.assertEqual(outcome, {'kept': len(self.rows) + 9, 'redirected': 19, 'dropped': 1})
+        # the five merged copies, discontinued motorcycle pages and pages without an equivalent redirect; only /error-404/ disappears.
+        self.assertEqual(outcome, {'kept': len(self.rows) + 9, 'redirected': 98, 'dropped': 1})
 
     def test_each_redirect_leads_to_a_page_in_one_step(self):
         sources = {entry['fromPath'] for entry in self.redirects}
@@ -122,8 +122,8 @@ class UrlParityTests(unittest.TestCase):
             with self.subTest(path=row['localPath']):
                 self.assertEqual(re.findall(r'href="([^"]+)"', crumb), ['/', '/servicios/', *above])
             linked += bool(above)
-        # 1,549 of the 1,642 fichas have a WordPress page above them.
-        self.assertEqual(linked, 1549)
+        # 1,485 of the 1,563 fichas have a WordPress page above them.
+        self.assertEqual(linked, 1485)
 
     def test_sitemap_and_canonicals_use_the_wordpress_addresses(self):
         locs = re.findall(r'<loc>([^<]+)</loc>', (ROOT / 'sitemap.xml').read_text())

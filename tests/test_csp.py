@@ -47,7 +47,7 @@ class ContentSecurityPolicyTests(unittest.TestCase):
         pages = [row['localPath'] for row in rows] + [page['path'] for page in GENERAL_PAGES] + ['/']
         files = [ROOT / path.lstrip('/') / 'index.html' for path in pages]
         files += [ROOT / name for name in sorted(server_module.STATIC_ROOT_FILES) if name.endswith('.html')]
-        self.assertGreater(len(files), 1650)
+        self.assertGreater(len(files), 1570)
         for file in files:
             html = file.read_text()
             with self.subTest(page=file.relative_to(ROOT).as_posix()):

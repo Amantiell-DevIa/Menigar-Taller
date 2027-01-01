@@ -82,12 +82,17 @@ def build() -> dict:
 
     special = {}
     if 39 in abs_t or 39 in abs_d:
-        abs_title = abs_t.get(39, 'Reparación módulos ABS para coches y motos en 24-48h | Menigar')
+        abs_title = abs_t.get(39, 'Reparación módulos ABS en 24-48h - Madrid | Menigar')
+        abs_title = re.sub(r'\s*para\s+(?:autos|coches)\s*(?:/|y)\s*motos\b', ' para coches', abs_title, flags=re.I)
+        abs_title = re.sub(r'\s*(?:/|y)\s*motos\b', '', abs_title, flags=re.I)
         if 'menigar' not in abs_title.casefold():
             abs_title = f'{abs_title} | Menigar'
+        abs_desc = abs_d.get(39, 'Reparación de módulos, bloques hidráulicos y centralitas ABS/ESP en Alcobendas, Madrid. Garantía limitada de 2 años.')
+        abs_desc = re.sub(r'\b(autos|coches|vehículos)\s*(?:/|y)\s*motos\b', r'\1', abs_desc, flags=re.I)
+        abs_desc = re.sub(r',\s*motos\b|\s+y\s+motos\b', '', abs_desc, flags=re.I)
         special['/reparacion-abs/'] = {
-            'title': abs_title,
-            'description': abs_d.get(39, 'Reparación de módulos, bloques hidráulicos y centralitas ABS/ESP en Alcobendas, Madrid. Garantía limitada de 2 años.')[:320],
+            'title': re.sub(r'\s+', ' ', abs_title).strip(),
+            'description': re.sub(r'\s+', ' ', abs_desc).strip()[:320],
         }
 
     payload = {

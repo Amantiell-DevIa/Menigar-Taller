@@ -533,7 +533,6 @@
       let segmentHasExtra = false;
       items.forEach(item => {
         if (term) {
-          // Cross-segment search: typing "ducati" or "motorrad" on the Coches tab still finds it immediately.
           const match = (item.dataset.brandSearch || '').includes(term);
           item.hidden = !match;
           if (match) visible += 1;
@@ -574,7 +573,7 @@
       }
     };
 
-    // Wire live brand filtering, vehicle segment tabs (e.g. ABS Coches | Motos), brand select dropdowns, and expand button once.
+    // Wire live brand filtering, optional vehicle segment tabs, brand select dropdowns, and expand button once.
     hubs.forEach(hub => {
       const filterInput = hub.querySelector('[data-hub-brand-filter]');
       if (filterInput) {

@@ -2,53 +2,17 @@
   "schemaVersion": 1,
   "source": "respaldo-web-2026-10-14 (sm02u0177_wordpress_4 + sm02u0177_wp464)",
   "counts": {
-    "uids": 1642,
-    "titles": 1641,
-    "descriptions": 1642
+    "uids": 1563,
+    "titles": 1562,
+    "descriptions": 1563
   },
   "special": {
     "/reparacion-abs/": {
-      "title": "Reparación módulos ABS para autos/motos ➨ en 24-48h - Madrid | Menigar",
+      "title": "Reparación módulos ABS para coches ➨ en 24-48h - Madrid | Menigar",
       "description": "Reparación profesional y de calidad de módulos ABS con 2 años de garantía. Reparamos módulos, bloques, hidráulica y centralitas de ABS para todas las marcas.【En 24-48 horas】"
     }
   },
   "byUid": {
-    "abs-1001": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1300GT - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad K1300GT 【en 24 horas】ABS BMW Motorrad K1200GT: 34.51-7711978, 10.0214-5008.4, 10.0961-0859.3, 10.0613-3581.4"
-    },
-    "abs-1003": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1300R - Menigar",
-      "description": "Realizamos reparación módulos ABS BMW Motorrad K1300R 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0961-0859.3, 10.0214-5008.4, 10.0961-0863.3, 10.0214-5002.4"
-    },
-    "abs-1005": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1300S - Menigar",
-      "description": "Realizamos reparación de ABS BMW Motorrad K1300S 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0214-5009.4, 10.0613-3697.1, 34.51-7704436, 10.0214-5008.4"
-    },
-    "abs-1007": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1600GLE - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad K1600GLE【en 24 horas】ABS BMW Motorrad K1200GT: 34.51-7707617, 10.0214-5003.4, 10.0613-3581.1, 10.0961-0863.3"
-    },
-    "abs-1009": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1600GT - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad K1600GT 【en 24 horas】ABS BMW Motorrad K1200GT: 34.51-7682002, 10.0961-0859.3, 34.51-7715107, 34.51-7682002"
-    },
-    "abs-1011": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad R1200GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad R1200GS 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0961-0859.3, 34.51-7711978, 10.0613-3697.1, 34.51-7705387"
-    },
-    "abs-1013": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad R1200RT - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad R1200RT 【en 24 horas】ABS BMW Motorrad K1200GT: 34.51-7707617, 34.51-7715107, 10.0961-0859.3, 10.0961-0847.3"
-    },
-    "abs-1016": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad R1200ST - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad R1200ST 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0961-0847.3, 34.51-7707617, 10.0961-0833.3, 10.0214-5002.4"
-    },
-    "abs-1020": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad R1200R - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad R1200R 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0214-5002.4, 10.0613-3697.1, 34.51-7711978, 10.0613-3581.4"
-    },
     "abs-1023": {
       "title": "Reparación de centralitas o módulos de ABS Toyota Auris - Menigar",
       "description": "Realizamos reparación de módulos ABS Toyota Auris 2006-2012【en 24 horas】Códigos de error ABS Toyota Yaris: 0 265 950 512, 0 265 235 065, 0 265 235 165"
@@ -933,26 +897,6 @@
       "title": "Reparación de centralitas o módulos de ABS Mini ATE MK70 - Menigar",
       "description": "Realizamos reparación de módulos ABS Mini 2006-2014 ATE【en 24 horas】Códigos de error ABS Mini: 10.0970-0850.3, 6 762 093, 10.0970-0852.3, 6 765 325"
     },
-    "abs-1845": {
-      "title": "Reparación de módulo ABS Yamaha motos - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Yamaha motos【en 24 horas】En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Yamaha que necesites arreglar"
-    },
-    "abs-1847": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha FZ1 2007-2012 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha FZ1 2007-2012 【en 24 horas】ABS Yamaha FZ1: 5VS-85930-00, 5DO-85930-09, 5D0-85930-09-00"
-    },
-    "abs-1854": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha FJR 2003-2005 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha FJR 2003-2005 【en 24 horas】ABS Yamaha FJR: 5VS-85930-00, 5DO-85930-09, 5D0-85930-09-00"
-    },
-    "abs-1856": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha FZ6 R 2004-2006 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha FZ6 R 2004-2006 【en 24 horas】ABS Yamaha FZ6:R 5VS-85930-00, 5DO-85930-09, 5D0-85930-09-00"
-    },
-    "abs-1858": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha TDM 2002-2010 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha TDM 2002-2010 【en 24 horas】ABS Yamaha TDM: 5VS-85930-00, 5DO-85930-09, 5D0-85930-09-00"
-    },
     "abs-1868": {
       "title": "Reparación de centralitas o módulos de ABS Volkswagen Jetta - Menigar",
       "description": "Realizamos reparación de módulos ABS VW Jetta 2008【en 24 horas】Códigos de error ABS VW Jetta: 1K0614517BD, 1K0907379AD, 1K0907379AE, 1K0614517BE, 1K0614517BJ, 1K0907375AN"
@@ -1009,50 +953,6 @@
       "title": "Reparación de centralitas o módulos de ABS Volvo V40 - Menigar",
       "description": "Realizamos reparación de módulos ABS Volvo V40 2010-2014 en 24 horas】Códigos de error ABS Volvo V40: C00201C Bomba hidráulica fuera de tolerancia"
     },
-    "abs-1932": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad G 650 X - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad G 650 X 【en 24 horas】ABS BMW Motorrad G 650 X: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1934": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad G 650 GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad G 650 GS【en 24 horas】ABS BMW Motorrad G 650 GS: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1936": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 650 GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 650 GS【en 24 horas】ABS BMW Motorrad F 650 GS: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1938": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 700 GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 700 GS【en 24 horas】ABS BMW Motorrad F 700 GS: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1940": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 750 GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 750 GS【en 24 horas】ABS BMW Motorrad F 750 GS: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1942": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 800 GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 800 GS【en 24 horas】ABS BMW Motorrad F 800 GS: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1944": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 800 GT - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 800 GT【en 24 horas】ABS BMW Motorrad F 800 GT: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1946": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 800 R - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 800 R【en 24 horas】ABS BMW Motorrad F 800 R: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1948": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 800 S - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 800 S【en 24 horas】ABS BMW Motorrad F 800 S: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1950": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 800 ST - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 800 ST【en 24 horas】ABS BMW Motorrad F ST 800: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
-    "abs-1952": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad F 850 GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad F 850 GS【en 24 horas】ABS BMW Motorrad F 850 GS: 7711209, 7699065, 7694402, 79826, 7711210, 0265800497"
-    },
     "abs-1955": {
       "title": "Reparación de centralitas o módulos de ABS Mercedes Clase E - Menigar",
       "description": "Realizamos reparación de módulos ABS Mercedes Clase E W210 1995-2002【en 24 horas】Códigos de error para la reparación del módulo ABS Mercedes Clase E W210: 0 130 108 096, 0 265 202 493, A 004 431 1412"
@@ -1080,30 +980,6 @@
     "abs-1978": {
       "title": "Reparación de centralitas o módulos de ABS Volkswagen Bora - Menigar",
       "description": "Realizamos reparación de módulos ABS VW Bora 2004-2007【en 24 horas】Códigos de error ABS VW EOS: 1K0698517B, 1K0614517AE, 1K0907379AC"
-    },
-    "abs-1987": {
-      "title": "Reparación de módulo ABS Ducati - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Ducati【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Ducati que necesites arreglar"
-    },
-    "abs-1991": {
-      "title": "Reparación de módulo ABS Harley Davidson - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Harley Davidson【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Harley Davidson que necesites arreglar"
-    },
-    "abs-1994": {
-      "title": "Reparación de módulo ABS motos Honda - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS motos Honda【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Honda que necesites arreglar"
-    },
-    "abs-1997": {
-      "title": "Reparación de módulo ABS Kawasaki - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Kawasaki【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Kawasaki que necesites arreglar"
-    },
-    "abs-2000": {
-      "title": "Reparación de módulo ABS Suzuki motos - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS motos Suzuki en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
-    },
-    "abs-2003": {
-      "title": "Reparación de módulo ABS Triumph - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Triumph【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Triumph que necesites arreglar"
     },
     "abs-2014": {
       "title": "Reparación de centralitas o módulos de ABS Renault Clio - Menigar",
@@ -1265,14 +1141,6 @@
       "title": "Reparación de centralitas o módulos de ABS Hyundai Coupe - Menigar",
       "description": "Realizamos reparación de módulos ABS Hyundai Coupe 1996-2002【en 24 horas】Códigos de error reparación módulo del sistema ABS Hyundai Coupe"
     },
-    "abs-2233": {
-      "title": "Reparación de módulo ABS Suzuki motos - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS motocicletas Suzuki en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
-    },
-    "abs-2235": {
-      "title": "Reparación de módulo ABS Suzuki Burgman AN650 - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Suzuki Burgman AN650 en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
-    },
     "abs-2243": {
       "title": "Reparación de centralitas o módulos de ABS Opel Adam - Menigar",
       "description": "Realizamos reparación de módulos ABS Opel Adam 2012-2019【en 24 horas】Códigos de error ABS Opel Adam: 39002551 - 0 265 242 279 - 0 265 956 292"
@@ -1337,10 +1205,6 @@
       "title": "Reparación de centralitas o módulos de ABS Peugeot 807 - Menigar",
       "description": "Realizamos reparación de módulos ABS Peugeot 807 2002-2014【en 24 horas】Códigos de error en sistemas ABS Peugeot 807: 0 265 800 011, 0 265 950 319, 0 265 230 774"
     },
-    "abs-2298": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha TMax 2001-2022 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha TMax 2001-2022【en 24 horas】ABS Yamaha TMax: 59C-85930-00, 113040-32080"
-    },
     "abs-2306": {
       "title": "Reparación de centralitas o módulos de ABS Peugeot 407 Bosch 8.0 - Menigar",
       "description": "Realizamos reparación de módulos ABS Peugeot 407 2004-2011 Bosch 8.0【en 24 horas】Códigos de error ABS Peugeot 407: 0 265 950 658, 0 265 951 299, 9663887380"
@@ -1360,14 +1224,6 @@
     "abs-2318": {
       "title": "Reparación de centralitas o módulos de ABS Honda Accord - Menigar",
       "description": "Realizamos reparación de módulos ABS Honda Accord 1998-2003【en 24 horas】Códigos de error ABS Honda Accord: 0 273 004 356, 0 265 216 649"
-    },
-    "abs-2325": {
-      "title": "Reparación de módulo ABS Piaggio motos - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Piaggio motos【en 24 horas】En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Yamaha que necesites arreglar"
-    },
-    "abs-2329": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio Beverly - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio Beverly【en 24 horas】ABS Piaggio Beverly: 1C001330 - 1C002746 - 1C002747"
     },
     "abs-2339": {
       "title": "Reparación de centralitas o módulos de ABS Mercedes Clase C - Menigar",
@@ -1429,10 +1285,6 @@
       "title": "Reparación centralita o módulo de ABS Ssangyong Rexton 2001-2017 ATE MK25 - Menigar",
       "description": "Realizamos reparación de módulos ABS Ssangyong Rexton 2001-2017 ATE MK25【en 24 horas】Códigos de error ABS Ssangyong Rexton: 06.2102-0053.4, 06.2109-0334.3"
     },
-    "abs-2409": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K75 / K100 - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad K75 / K100【en 24 horas】ABS BMW Motorrad AB01.5 / AB02.5: 1459699, 1459924, 5SD00558300,"
-    },
     "abs-2414": {
       "title": "Reparación de centralitas o módulos de ABS Nissan Primera - Menigar",
       "description": "Realizamos reparación de módulos ABS Nissan Primera 1996-2002【en 24 horas】Códigos de error ABS Nissan Primera: 0 265 215 586, 0 273 004 316, 47660-9F600"
@@ -1464,10 +1316,6 @@
     "abs-2444": {
       "title": "Información ABS ATE ESP MK61 - Menigar Desarrollos Digitales",
       "description": "Información importante sobre el envío para la reparación del ABS ATE ESP MK61. Para evitar daños en el envío, envíe sólo las piezas necesarias para la reparación"
-    },
-    "abs-2448": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha XT 1200Z Super Tenere 2010-2021 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha XT 1200Z Super Tenere 2010-2021【en 24 horas】ABS Yamaha XT 1200Z Super Tenere: 23P-8593-00, 10.0961-7901.3"
     },
     "abs-2450": {
       "title": "Reparación de centralitas o módulos de ABS Mercedes Clase CLS - Menigar",
@@ -1509,17 +1357,9 @@
       "title": "Reparación de centralitas o módulos de ABS Opel Astra K 2015-2021 - Menigar",
       "description": "Realizamos reparación de módulos ABS Opel Astra K 2015-2021【en 24 horas】Códigos de error ABS Opel Astra: 39002551 - 0 265 242 279 - 0 265 956 292"
     },
-    "abs-2495": {
-      "title": "Reparación de módulo ABS KTM - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS KTM【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de KTM que necesites arreglar"
-    },
     "abs-2499": {
       "title": "Reparación de centralitas o módulos de ABS Seat Toledo - Menigar",
       "description": "Realizamos reparación de módulos ABS Seat Toledo 2004-2009 ATE MK61【en 24 horas】Códigos de error ABS Seat Toledo: 1K0614517BD, 1K0907379AD, 1K0907379AE, 1K0614517BE, 1K0614517BJ, 1K0907375AN"
-    },
-    "abs-2502": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad ATE MK61 - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad ATE MK61【en 24 horas】ABS BMW Motorrad ATE MK61: 7682002, 7705387, 10.0214-5002.4, 34.5177-1510.9"
     },
     "abs-2505": {
       "title": "Reparación de centralitas o módulos de ABS Volkswagen Caddy - Menigar",
@@ -1537,17 +1377,9 @@
       "title": "Reparación de centralitas o módulos de ABS Ford B MAX - Menigar",
       "description": "Realizamos reparación de módulos ABS Ford B MAX 2012-2017 ATE MK61【en 24 horas】ABS Ford B MAX 2012-2017: 10.0212-0921.4, 10.0961-0192.3, CV21-2C405-AE"
     },
-    "abs-2521": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad S1000R - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad S1000RR【en 24 horas】ABS BMW Motorrad S1000RR Bosch 9: 7726145"
-    },
     "abs-2525": {
       "title": "Reparación de centralitas o módulos de ABS Toyota Auris VVT-i HSD - Menigar",
       "description": "Realizamos reparación de módulos ABS Toyota Auris VVT-i HSD 2015-2019【en 24 horas】Códigos de error ABS Toyota Land Cruiser: 47050-12050, 47210-12180, 47270-47030"
-    },
-    "abs-2529": {
-      "title": "Reparación de módulo ABS Suzuki GSX 650F - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Suzuki Burgman GSX 650F【en 24 horas】En Menigar reparamos el módulo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
     },
     "abs-2534": {
       "title": "Reparación de centralitas o módulos de ABS Hyundai Tucson - Menigar",
@@ -1592,10 +1424,6 @@
     "abs-2595": {
       "title": "Reparación de centralitas o módulos de ABS Kia Cerato - Menigar",
       "description": "Realizamos reparación de módulos ABS Kia Cerato 2004-2008【en 24 horas】Códigos de error reparación módulo del sistema ABS Kia Carnival: 58920-2F100"
-    },
-    "abs-2605": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio X10 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio X10【en 24 horas】ABS Piaggio X10: 1C001330 - 1C002746 - 1C002747"
     },
     "abs-2608": {
       "title": "Reparación de módulos ABS Subaru - Menigar Desarrollos Digitales",
@@ -1701,14 +1529,6 @@
       "title": "Reparación de centralitas o módulos de ABS Hyundai i30 2017-2020 - Menigar",
       "description": "Realizamos reparación de módulos ABS Hyundai i30 2017-2020【en 24 horas】Códigos de error reparación módulo del sistema ABS Hyundai i30: 58920-G4400, G4589-22700"
     },
-    "abs-2695": {
-      "title": "Reparación de módulo ABS Kymco motos - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Kymco motos【en 24 horas】En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Yamaha que necesites arreglar"
-    },
-    "abs-2697": {
-      "title": "Reparación de centralita o módulos de ABS Kymco AK 550 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Kymco AK 550【en 24 horas】ABS Kymco AK 550: A-MG 209-8"
-    },
     "abs-2704": {
       "title": "Reparación de centralitas o módulos de ABS Kia Carens 2013-2019 - Menigar",
       "description": "Realizamos reparación de módulos ABS Kia Carens 2013-2019【en 24 horas】Códigos de error reparación módulo del sistema ABS Kia Carens: 58920-ID300, 58920-ID350"
@@ -1717,17 +1537,9 @@
       "title": "Reparación de centralitas o módulos de ABS Bosch 5.3 Mercedes Vito 1997-2003 - Menigar",
       "description": "Realizamos reparación de módulos ABS Bosch 5.3 Mercedes Vito 1997-2003【en 24 horas】Códigos de error para la reparación del módulo ABS Mercedes Vito: 0 265 220 490, 0 273 004 310, A 000 446 10 89"
     },
-    "abs-2710": {
-      "title": "Reparación de módulo ABS Benelli - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Benelli【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Benelli que necesites arreglar"
-    },
     "abs-2716": {
       "title": "Reparación de centralitas o módulos de ABS Ford Edge - Menigar",
       "description": "Realizamos reparación de módulos ABS Ford Edge 2015-2022 ATE MK100【en 24 horas】ABS Ford Edge: DT4Z-2C405-F, E1GC-2C405-BJ, F2GC-2C219-BJ"
-    },
-    "abs-2719": {
-      "title": "Reparación de módulo ABS Suzuki V-Strom 650 - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Suzuki V-Strom 650【en 24 horas】En Menigar reparamos el módulo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
     },
     "abs-2721": {
       "title": "Reparación de centralitas o módulos de ABS Opel Frontera - Menigar",
@@ -1756,10 +1568,6 @@
     "abs-2742": {
       "title": "Reparación de centralitas o módulos de ABS Mazda 2 - Menigar",
       "description": "Realizamos reparación de módulos ABS ATE MK70 Mazda 2 2007-2014【en 24 horas】Códigos de error reparación sistema módulo de ABS Mazda 2"
-    },
-    "abs-2744": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio Vespa GTS - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio Vespa GTS【en 24 horas】ABS Piaggio Vespa GTS: 1C001330 - 1C002746 - 1C002747"
     },
     "abs-2746": {
       "title": "Reparación de centralitas o módulos de ABS Suzuki Baleno - Menigar",
@@ -1889,14 +1697,6 @@
       "title": "Reparación de centralitas o módulos de ABS Mercedes Clase SLK 1996-2004 - Menigar",
       "description": "Realizamos reparación de módulos ABS Mercedes Clase SLK 1996-2004【en 24 horas】Reparación error C1401 defecto de la bomba. Códigos de error ABS Mercedes Clase SLK: A 170 5450 132, A 003 4317 012, 10.0947-1511.3"
     },
-    "abs-2800": {
-      "title": "Reparación de módulo ABS motos Vespa - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS motos Vespa【en 24 horas】En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Yamaha que necesites arreglar"
-    },
-    "abs-2801": {
-      "title": "Reparación de centralita o módulos de ABS moto Vespa GTS - Menigar",
-      "description": "Realizamos reparación de módulos ABS moto Vespa GTS【en 24 horas】ABS Piaggio Vespa GTS: 1C001330 - 1C002746 - 1C002747"
-    },
     "abs-2803": {
       "title": "Reparación centralita o módulos de ABS Opel Mokka 2012-2016 - Menigar",
       "description": "Realizamos reparación de módulos ABS Opel Mokka 2012-2016【en 24 horas】Códigos de error ABS Opel Mokka: 94786559, 688250455, 2216427"
@@ -1953,10 +1753,6 @@
       "title": "Reparación de centralitas o módulos de ABS Kia Rio - Menigar",
       "description": "Realizamos reparación de módulos ABS Kia Rio 2011-2017【en 24 horas】Códigos de error reparación módulo del sistema ABS Kia Rio: 58920-1G000"
     },
-    "abs-2855": {
-      "title": "Reparación de módulo ABS Moto Guzzi - Menigar",
-      "description": "Reparación de módulos ABS Moto Guzzi【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Moto Guzzi que necesites arreglar"
-    },
     "abs-2873": {
       "title": "Reparación de centralitas o módulos de ABS Mazda MX-5 - Menigar",
       "description": "Realizamos reparación de módulos ABS Mazda MX-5 1998-2005 Bosch 8.0【en 24 horas】Códigos de error para reparar el módulo del sistema ABS Mazda MX-5:"
@@ -1968,14 +1764,6 @@
     "abs-2877": {
       "title": "Reparación de centralitas o módulos de ABS Nissan Juke - Menigar",
       "description": "Realizamos reparación de módulos ABS Nissan Juke 2010-2019【en 24 horas】Códigos de error en sistemas ABS Nissan Juke: TD8405, 0 265 234 370, 0 273 004 568, N068437A0"
-    },
-    "abs-2885": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio Vespa 946 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio Vespa 946【en 24 horas】ABS Piaggio Vespa 946: 1C001330 - 1C002746 - 1C002747"
-    },
-    "abs-2886": {
-      "title": "Reparación de centralita o módulos de ABS moto Vespa 946 - Menigar",
-      "description": "Realizamos reparación de módulos ABS moto Vespa 946【en 24 horas】ABS Piaggio Vespa 946: 1C001330 - 1C002746 - 1C002747"
     },
     "abs-2888": {
       "title": "Reparación de centralitas o módulos de ABS Renault Koleos - Menigar",
@@ -2037,10 +1825,6 @@
       "title": "Reparación de centralitas o módulos de ABS Seat Córdoba 1993-2002 Bosch 5.7 - Menigar",
       "description": "Realizamos reparación de módulos ABS Seat Córdoba 1993-2002 Bosch 5.7【en 24 horas】Referencias ABS Seat Córdoba: 6Q0 614 117 E, 0 265 800 003, 6Q0 907 379 G"
     },
-    "abs-2924": {
-      "title": "Reparación de módulo ABS Aprilia - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Aprilia【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Aprilia que necesites arreglar"
-    },
     "abs-2926": {
       "title": "Reparación de centralitas o módulos de ABS Mitsubishi Colt 2002-2013 - Menigar",
       "description": "Realizamos reparación de módulos ABS Mitsubishi Colt 2002-2013【en 24 horas】Códigos de error ABS Mitsubishi Colt: 0 265 231 502, A 454 420 09 75, MN116162"
@@ -2068,10 +1852,6 @@
     "abs-2978": {
       "title": "Reparación de centralitas o módulos de ABS Hyundai H1 - Menigar",
       "description": "Realizamos reparación de módulos ABS Hyundai H1 2008-2022【en 24 horas】Códigos de error reparación módulo del sistema ABS Hyundai Tucson"
-    },
-    "abs-2981": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha NMax 2015-2022 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha NMax 2015-2022【en 24 horas】ABS Yamaha NMax: 2DP-85930-00, 113040-39140"
     },
     "abs-2989": {
       "title": "Reparación de centralitas o módulos de ABS Seat Arona 2017-2022 Bosch 9.0 - Menigar",
@@ -2133,10 +1913,6 @@
       "title": "Reparación módulo de ABS Subaru Forester 2002-2008 Bosch 8.0- Menigar",
       "description": "Realizamos reparación de módulos ABS Subaru Forester 2002-2008 Bosch 8.0【en 24 horas】Códigos de error ABS Subaru Forester: 0 265 231 520, 0 265 800 414, 27534SA080"
     },
-    "abs-3079": {
-      "title": "Reparación de módulo ABS moto Suzuki DL650 - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS motocicletas Suzuki DL650 en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
-    },
     "abs-3099": {
       "title": "Reparación de centralitas o módulos de ABS Nissan Micra - Menigar",
       "description": "Realizamos reparación de módulos ABS Nissan Micra 1992-2003【en 24 horas】ABS Nissan Micra: 0 273 004 539, 0 273 004 540"
@@ -2148,10 +1924,6 @@
     "abs-3102": {
       "title": "Reparación de centralitas o módulos de ABS Nissan Micra - Menigar",
       "description": "Realizamos reparación de módulos ABS Nissan Micra 2010-2022【en 24 horas】Códigos de error en sistemas ABS Nissan Micra: 0 265 106 452, 0 265 242 223, 47660-1HB0C"
-    },
-    "abs-3122": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio X9 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio X9【en 24 horas】ABS Piaggio X9: 1C001330 - 1C002746 - 1C002747"
     },
     "abs-3132": {
       "title": "Reparación de centralitas o módulos de ABS Ford Fusion 2002-2012 - Menigar",
@@ -2229,14 +2001,6 @@
       "title": "Reparación de centralitas o módulos de ABS Mercedes Clase GLC - Menigar",
       "description": "Realizamos reparación de módulos ABS Mercedes Clase GLC W253 2015-2022【en 24 horas】Códigos de error para la reparación del módulo ABS Mercedes Clase GLC W253: A 253 431 02 00, 10.0220-0951.4, 10.0625-3338.1"
     },
-    "abs-3287": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio Vespa GTS Super - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio Vespa GTS Super【en 24 horas】ABS Piaggio Vespa GTS: 10.0624-3417.1, 10.0920-6619.3, 28.5012-8602.3"
-    },
-    "abs-3294": {
-      "title": "Reparación de centralita o módulos de ABS moto Vespa GTS Super - Menigar",
-      "description": "Realizamos reparación de módulos ABS moto Vespa GTS Super【en 24 horas】ABS Piaggio Vespa GTS: 10.0624-3417.1, 10.0920-6619.3, 28.5012-8602.3"
-    },
     "abs-3334": {
       "title": "Reparación de centralitas o módulos de ABS Chevrolet Epica MANDO - Menigar",
       "description": "Realizamos reparación de módulos ABS Chevrolet Epica 2006-2011 MANDO【en 24 horas】Con una garantía de reparación de 2 años. 96414760, 96414763, 5WY7411A"
@@ -2252,10 +2016,6 @@
     "abs-3370": {
       "title": "Reparación de centralitas o módulos de ABS Chevrolet Tracker - Menigar",
       "description": "Realizamos reparación de módulos ABS Chevrolet Tracker 2019-2023 MANDO【en 24 horas】Con una garantía de reparación de 2 años. 953673359"
-    },
-    "abs-3402": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio Liberty - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio Liberty【en 24 horas】ABS Piaggio Liberty: 1C001330 - 1C002746 - 1C002747"
     },
     "abs-3417": {
       "title": "Reparación de centralitas o módulos de ABS Peugeot 2008 - Menigar",
@@ -2280,10 +2040,6 @@
     "abs-351": {
       "title": "Reparación de módulo ABS BMW - Menigar Desarrollos Digitales",
       "description": "Reparación de módulos ABS BMW【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu coche, sea cual sea el modelo de BMW que necesites arreglar"
-    },
-    "abs-3522": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha XMax 2006-2022 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha XMax 2006-2022【en 24 horas】ABS Yamaha XMax: 59C-85930-00, 113040-32080"
     },
     "abs-3531": {
       "title": "Reparación de centralitas o módulos de ABS Hyundai Sonata - Menigar",
@@ -2321,18 +2077,6 @@
       "title": "Reparación de centralitas o módulos de ABS Serie B - Menigar",
       "description": "Realizamos reparación de módulos ABS Mazda Serie B 1998-2006【en 24 horas】Códigos de error para reparar el módulo del sistema ABS Mazda Serie B:"
     },
-    "abs-3656": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad C 650 Sport - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad C 650 Sport【en 24 horas】ABS BMW Motorrad C 650 Sport: 34 51 8 556 939, 8563482, 8556939"
-    },
-    "abs-3661": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad C 650 GT - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad C 650 GT【en 24 horas】ABS BMW Motorrad C 650 Sport: 34 51 8 556 939, 8563482, 8556939"
-    },
-    "abs-3670": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio Medley - Menigar",
-      "description": "Realizamos reparación de módulos ABS Piaggio Medley【en 24 horas】ABS Piaggio Liberty: 1C001329 - 1C001330 - 1C002746 - 1C002747"
-    },
     "abs-3690": {
       "title": "Reparación de centralitas o módulos de ABS Peugeot 307 - Menigar",
       "description": "Realizamos reparación de módulos ABS Bosch 8.0 Peugeot 307 2001-2009【en 24 horas】Códigos de error en sistemas ABS Peugeot 307: 0 265 231 302, 0 265 800 395, 9659457180"
@@ -2356,14 +2100,6 @@
     "abs-3796": {
       "title": "Reparación módulos ABS Bosch 8.0 Citroen DS4 2011-2018 - Menigar",
       "description": "Realizamos reparación de módulos ABS Bosch 8.0 Citroen DS4 2011-2018【en 24 horas】Códigos de error en sistemas ABS Citroen DS5: 0 265 251 570, 0 265 951 612"
-    },
-    "abs-3806": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad C 600 Sport - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad C 600 Sport【en 24 horas】ABS BMW Motorrad C 650 Sport: 34 51 8 523 473, 34518523473"
-    },
-    "abs-3813": {
-      "title": "Reparación de centralita o módulos de ABS Yamaha Tricity 2016-2022 - Menigar",
-      "description": "Realizamos reparación de módulos ABS Yamaha Tricity 2016-2022【en 24 horas】ABS Yamaha Tricity: 2DP-85930-00, 113040-39140"
     },
     "abs-3898": {
       "title": "Reparación de centralitas o módulos de ABS Hyundai Santa Fe 2012-2018 - Menigar",
@@ -2389,10 +2125,6 @@
       "title": "Reparación de centralitas o módulos de ABS BMW Serie 6 - Menigar",
       "description": "Realizamos reparación de módulos ABS BMW Serie 6 2005-2010【en 24 horas】Códigos de error ABS BMW Serie 6: 34507838391, 10.0212-0.608.4, 10.0212-0.037.4"
     },
-    "abs-4099": {
-      "title": "Reparación de centralita o módulos de ABS Piaggio MP3 - Menigar",
-      "description": "Realizamos reparación de módulos【en 24 horas】ABS Piaggio X10: 1C001330 - 1C002746 - 1C002747"
-    },
     "abs-4185": {
       "title": "Reparación de centralitas o módulos de ABS Renault Captur - Menigar",
       "description": "Realizamos reparación de módulos ABS Renault Captur 2013-2019 ATE MK100【en 24 horas】ABS Renault Captur: 478559078R, 476605919R, 10.0625-3170.1"
@@ -2417,10 +2149,6 @@
       "title": "Reparación de centralitas o módulos de ABS Citroen Berlingo - Menigar",
       "description": "Realizamos reparación de módulos ABS Citroen Berlingo 2008-2018【en 24 horas】Códigos de error en sistemas ABS Citroen Berlingo:0 265 209 025, 0 265 801 179, 96 601 071 80"
     },
-    "abs-4398": {
-      "title": "Reparación de módulo ABS Suzuki GSF 650 Bandit - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Suzuki GSF 650 Bandit【en 24 horas】En Menigar reparamos el módulo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
-    },
     "abs-4400": {
       "title": "Reparación de centralitas o módulos de ABS Daewoo Kalos - Menigar",
       "description": "Realizamos reparación de módulos ABS Daewoo Kalos 2003-2011【en 24 horas】Códigos de error ABS Daewoo Kalos: 06.2109-5067.3, 06.2109-5600.3, 10.2102-1352.4"
@@ -2428,10 +2156,6 @@
     "abs-4404": {
       "title": "Reparación de centralitas o módulos de ABS Opel Combo 2018-2024 Bosch 9.0 - Menigar",
       "description": "Realizamos reparación de módulos ABS Opel Combo 2018-2024 Bosch 9.0【en 24 horas】Referencias ABS Opel Combo: 0 265 243 532, 1631851880, 9826051380"
-    },
-    "abs-4406": {
-      "title": "Reparación de módulo ABS Suzuki Gladius 650 - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Suzuki Gladius 650【en 24 horas】En Menigar reparamos el módulo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
     },
     "abs-4420": {
       "title": "Reparación de centralitas o módulos de ABS Bosch 8.0 Renault Mascott 2004-2010 - Menigar",
@@ -2472,10 +2196,6 @@
     "abs-460": {
       "title": "Reparación de centralitas o módulos de ABS Renault Megane 3 2008-2013 - Menigar",
       "description": "Realizamos reparación de módulos ABS Renault Megane 3 2008-2013【en 24 horas】Código de error: DTC402012. Referencias ABS Renault Megane 3 2008-2013: 95CT2AAY2 - 95CTAAY1 - 476607984R - 10.0212-0460.4 - 4766D6264R - 476601563R - 476608102R - 476600055R - 248103503R - 476604065R"
-    },
-    "abs-4606": {
-      "title": "Reparación de módulo ABS Suzuki Bandit 1250S - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS Suzuki Bandit 1250S【en 24 horas】En Menigar reparamos el módulo de ABS de tu moto, sea cual sea el modelo de Suzuki que necesites arreglar"
     },
     "abs-4613": {
       "title": "Reparación de centralitas o módulos de ABS Kia Sorento - Menigar",
@@ -2629,10 +2349,6 @@
       "title": "Reparación centralita o módulos de ABS Ford Focus ATE MK70 2004-2010 - Menigar",
       "description": "Realizamos reparación de módulos ABS Ford Focus ATE MK70 2004-2010【en 24 horas】Códigos de error ABS Ford Focus: 10.0207-0005.4, 10.0970-0105.3, 3M51-2M110-JA"
     },
-    "abs-5112": {
-      "title": "Reparación de centralita o módulos de ABS moto Vespa Notte - Menigar",
-      "description": "Realizamos reparación de módulos ABS moto Vespa Notte【en 24 horas】ABS Piaggio Vespa Notte: 1C001330 - 1C002746 - 1C002747"
-    },
     "abs-5116": {
       "title": "Reparación de centralitas o módulos de ABS Peugeot 5008 - Menigar",
       "description": "Realizamos reparación de módulos ABS Peugeot 5008 2009-2016【en 24 horas】Códigos de error en sistemas ABS Peugeot 5008: 9677031780, 0 265 252 826, 0 265 952 126"
@@ -2668,10 +2384,6 @@
     "abs-5147": {
       "title": "Reparación de centralitas o módulos de ABS Mitsubishi Eclipse 2005-2012 - Menigar",
       "description": "Realizamos reparación de módulos ABS Mitsubishi Eclipse 2005-2012【en 24 horas】Códigos de error ABS Mitsubishi Eclipse: 06.2102-0378.4, 06.2109-0301.3, MN116368"
-    },
-    "abs-5157": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad G 310 GS - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad G 310 GS【en 24 horas】ABS BMW Motorrad G 310 GS: 34511542798, 1601713-01"
     },
     "abs-516": {
       "title": "Reparación de centralitas o módulos de ABS Ford Fiesta 2009-2013 - Menigar",
@@ -3309,26 +3021,6 @@
       "title": "Reparación de centralitas o módulos de ABS Suzuki Swift bomba ATE mk60 - Menigar",
       "description": "Realizamos reparación de módulos ABS Suzuki Swift bomba ATE MK60 2004-2010【en 24 horas】Códigos de error ABS Suzuki Swift: 06.2102-0.982.4, 06.2109-5.191.3"
     },
-    "abs-991": {
-      "title": "Reparación de módulo ABS BMW Motorrad - Menigar Desarrollos Digitales",
-      "description": "Reparación de módulos ABS BMW Motorrad 【en 24 horas】 En Menigar reparamos el núcleo de ABS de tu moto, sea cual sea el modelo de BMW que necesites arreglar"
-    },
-    "abs-993": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1200GT - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad K1200GT 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0214-5009.4, 10.0613-3697.1, 34.51-7704436, 34.51-7705387"
-    },
-    "abs-995": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1200R - Menigar",
-      "description": "Realizamos reparación de módulos ABS BMW Motorrad K1200R 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0214-5002.4 - 10.0613-3697.1 - 34.51-7711978 - 10.0613-3581.4"
-    },
-    "abs-997": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1200R Sport - Menigar",
-      "description": "Realizamos reparación de ABS BMW Motorrad K1200R Sport 【en 24 horas】ABS BMW Motorrad K1200GT: 10.0214-5002.4, 10.0961-0833.3, 34.51-7707617, 10.0961-0847.3"
-    },
-    "abs-999": {
-      "title": "Reparación de centralitas o módulos de ABS BMW Motorrad K1200S - Menigar",
-      "description": "Realizamos reparación de ABS BMW Motorrad K1200S 【en 24 horas】ABS BMW Motorrad K1200GT: 34.51-7711978 - 10.0214-5009.4 - 10.0613-3581.4 - 10.0961-0847.3"
-    },
     "main-1003": {
       "title": "Reparación cuadro Saab - Menigar",
       "description": "Desde Menigar reparamos cuadros de instrumentos Saab, consulte los modelos, las posibilidades y precios de cuadros de instrumentación"
@@ -3804,14 +3496,6 @@
     "main-13259": {
       "title": "Reparación cuadro de instrumentos Toyota NV300 - Menigar",
       "description": "Reparación cuadro de instrumentos Toyota NV300 con Menigar. Personalizaciones de cuadros de instrumentos con un presupuesto específico para cada caso y con las condiciones de garantía aplicables al servicio."
-    },
-    "main-13271": {
-      "title": "Reparación cuadro Ducati - Menigar",
-      "description": "Reparación cuadro de instrumentos Ducati. Consulta las posibilidades y precios de las reparaciones disponibles para los cuadros de instrumentación Ducati"
-    },
-    "main-13273": {
-      "title": "Reparación display Ducati - Menigar repara el display pantalla de Ducati",
-      "description": "Reparación display Ducati. En Menigar reparamos los fallos y averías de los displays pantalla LCD de los cuadros de instrumentos Ducati, consulte su modelo"
     },
     "main-13276": {
       "title": "Reparación pantalla táctil multimedia Nissan - Menigar repara su pantalla",

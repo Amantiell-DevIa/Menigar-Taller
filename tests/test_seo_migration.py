@@ -22,7 +22,7 @@ class SeoMigrationTests(unittest.TestCase):
         cls.general_paths = {'/'} | {p['path'] for p in GENERAL_PAGES}
 
     def test_100_percent_static_html_reachability_from_homepage(self):
-        """Every single one of the 1,642 fichas must be reachable from / via static HTML <a href>."""
+        """Every single one of the 1,563 fichas must be reachable from / via static HTML <a href>."""
         def file_for(path):
             return ROOT / 'index.html' if path == '/' else ROOT / path.lstrip('/') / 'index.html'
 
@@ -41,24 +41,25 @@ class SeoMigrationTests(unittest.TestCase):
         unreachable = sorted(self.all_fichas - visited)
         self.assertEqual(unreachable, [], f'{len(unreachable)} fichas desconectadas de / en HTML estático')
 
-    def test_reparacion_abs_static_landing_page_and_all_58_brands(self):
+    def test_reparacion_abs_static_landing_page_and_all_43_car_brands(self):
         abs_page = (ROOT / 'reparacion-abs/index.html').read_text(encoding='utf-8')
         self.assertIn('<link rel="canonical" href="https://www.menigar.com/reparacion-abs/">', abs_page)
         self.assertIn('data-hub="abs"', abs_page)
-        self.assertIn('data-hub-segment="coche"', abs_page)
-        self.assertIn('data-hub-segment="moto"', abs_page)
+        self.assertNotIn('data-hub-segment="moto"', abs_page)
+        self.assertNotRegex(abs_page, r'(?i)\b(motos?|motorrad|ducati|yamaha|vespa|harley|kawasaki)\b')
         self.assertIn('data-embed="video"', abs_page)
         self.assertIn('"@type": "Service"', abs_page)
         self.assertIn('property="og:title"', abs_page)
         brand_links = re.findall(r'<a class="s-brand-card" href="(/reparacion-abs/[a-z0-9_-]+/)"', abs_page)
-        self.assertEqual(len(brand_links), 58)
+        self.assertEqual(len(brand_links), 43)
         for link in brand_links:
             self.assertTrue((ROOT / link.lstrip('/') / 'index.html').is_file(), link)
 
     def test_yoast_metadata_open_graph_and_custom_404(self):
         yoast = json.loads((ROOT / 'data/yoast-seo-meta.json').read_text(encoding='utf-8'))
-        self.assertGreaterEqual(yoast['counts']['titles'], 1640)
+        self.assertGreaterEqual(yoast['counts']['titles'], 1560)
         self.assertEqual(yoast['counts']['descriptions'], len(self.rows))
+        self.assertNotRegex(json.dumps(yoast, ensure_ascii=False), r'(?i)\b(motos?|motorrad|ducati)\b')
         sample = (ROOT / 'reparacion-bsi/index.html').read_text(encoding='utf-8')
         self.assertIn('Peugeot, Citroen, Renault', sample)
         self.assertIn('property="og:title"', sample)
@@ -74,6 +75,13 @@ class SeoMigrationTests(unittest.TestCase):
         self.assertEqual(redirects['/reparacion-abs/contacto/'], '/solicitud.html')
         self.assertEqual(redirects['/sitemap_index.xml'], '/sitemap.xml')
         self.assertEqual(redirects['/reparacion-abs/home-abs-coches/'], '/reparacion-abs/')
+        self.assertEqual(redirects['/reparacion-abs/home-abs-motos/'], '/reparacion-abs/')
+        self.assertEqual(redirects['/reparacion-abs/bmw-motorrad/'], '/reparacion-abs/')
+        self.assertEqual(redirects['/reparacion-abs/bmw-motorrad/r1200gs/'], '/reparacion-abs/')
+        self.assertEqual(redirects['/reparacion-abs/yamaha-moto/xj6-2009-2016/'], '/reparacion-abs/')
+        self.assertEqual(redirects['/reparacion-abs/suzuki-motocicletas/'], '/reparacion-abs/')
+        self.assertEqual(redirects['/reparacion-cuadro-instrumentos/ducati/'], '/reparacion-cuadro-instrumentos/')
+        self.assertEqual(redirects['/reparacion-displays/reparacion-display-ducati/'], '/reparacion-displays/')
         self.assertEqual(redirects['/reparacion-abs/peugeot/207-2004-2009-2/'], '/reparacion-abs/peugeot/207-2004-2009/')
         self.assertEqual(redirects['/reparacion-abs/citroen/c4-cactus/'], '/reparacion-abs/citroen/')
         for slug in WORDPRESS_HRF_FAQS:
@@ -88,7 +96,7 @@ class SeoMigrationTests(unittest.TestCase):
             out = Path(tmp) / 'menigar-prod'
             summary = build_production_package.build(out, with_tracking=True, legal_approved=False, legacy_httpdocs=None)
             public = out / 'public'
-            self.assertGreater(summary['publicFileCount'], 1650)
+            self.assertGreater(summary['publicFileCount'], 1570)
             # Public indexable pages must NEVER have noindex, and must include tracking + verification
             home = (public / 'index.html').read_text(encoding='utf-8')
             self.assertNotIn('noindex', home)

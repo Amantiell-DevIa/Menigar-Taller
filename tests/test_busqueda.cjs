@@ -903,90 +903,15 @@ async function testAsync(name, run) {
     assert.equal(new URLSearchParams(address.search).has('modelo'), false);
   });
 
-  test('El hub de ABS separa Coches y Motos por pestañas y permite búsqueda cruzada entre ambos.', () => {
-    class SegEl {
-      constructor(id = '', dataset = {}, classes = []) {
-        this.id = id; this.dataset = { ...dataset }; this.hidden = false; this.value = '';
-        this.textContent = ''; this.innerHTML = ''; this.attrs = {}; this.events = {};
-        this.classes = new Set(classes);
-        this.classList = {
-          add: c => this.classes.add(c),
-          remove: c => this.classes.delete(c),
-          toggle: (c, f) => { if (f === undefined ? !this.classes.has(c) : f) this.classes.add(c); else this.classes.delete(c); },
-          contains: c => this.classes.has(c),
-        };
-      }
-      setAttribute(k, v) { this.attrs[k] = String(v); }
-      getAttribute(k) { return this.attrs[k] ?? null; }
-      removeAttribute(k) { delete this.attrs[k]; }
-      addEventListener(t, cb) { (this.events[t] ||= []).push(cb); }
-      emit(t, ev = {}) { for (const cb of this.events[t] || []) cb(ev); }
-      querySelector() { return null; }
-      querySelectorAll() { return []; }
+  test('El catálogo y el buscador excluyen por completo marcas y fichas de motocicletas.', () => {
+    const motoBrands = ['BMW Motorrad', 'Ducati', 'Yamaha', 'Vespa', 'Piaggio', 'Harley-Davidson', 'Kawasaki', 'KTM', 'Aprilia', 'Triumph', 'Kymco', 'Benelli', 'Moto Guzzi', 'Honda Moto', 'Suzuki Moto'];
+    for (const brand of motoBrands) {
+      assert.equal(catalog.some(item => item.brand === brand), false, `No debe existir la marca de moto ${brand} en el catálogo.`);
     }
-    const carTop = new SegEl('', { brandVehicle: 'coche', brandSearch: 'bmw' });
-    const carExtra = new SegEl('', { brandVehicle: 'coche', brandSearch: 'volvo' }, ['s-brand-extra']);
-    carExtra.hidden = true;
-    const motoItem = new SegEl('', { brandVehicle: 'moto', brandSearch: 'ducati' }, ['s-brand-moto']);
-    motoItem.hidden = true;
-    const tabCoche = new SegEl('', { hubSegment: 'coche' }, ['is-active']);
-    tabCoche.setAttribute('aria-selected', 'true');
-    const tabMoto = new SegEl('', { hubSegment: 'moto' });
-    tabMoto.setAttribute('aria-selected', 'false');
-    const filterInput = new SegEl('hub-filter-abs', { hubBrandFilter: 'abs' });
-    const moreWrap = new SegEl();
-    const expandBtn = new SegEl('', { hubExpand: 'abs', totalBrands: '43', expandLabel: 'Ver todas las marcas de coche (43)' });
-    expandBtn.setAttribute('aria-expanded', 'false');
-    expandBtn.parentElement = moreWrap;
-    const emptyNote = new SegEl('', { hubEmpty: 'abs' });
-    emptyNote.hidden = true;
-    const hub = new SegEl('hub-abs', { hub: 'abs', hubTitle: 'ABS y ESP', hubMeta: '58 marcas', hubLead: 'Elige marca.', hubPlaceholder: 'Código' });
-    hub.hidden = true;
-    hub.querySelector = sel => {
-      if (sel === '[data-hub-brand-filter]') return filterInput;
-      if (sel === '[data-hub-expand]') return expandBtn;
-      if (sel === '[data-hub-empty]') return emptyNote;
-      if (sel === '[data-hub-segment][aria-selected="true"]') return tabCoche.getAttribute('aria-selected') === 'true' ? tabCoche : tabMoto;
-      return null;
-    };
-    hub.querySelectorAll = sel => sel === '[data-brand-item]' ? [carTop, carExtra, motoItem] : sel === '[data-hub-segment]' ? [tabCoche, tabMoto] : [];
-    const form = new SegEl('catalog-filter-form', { catalogSrc: '/data/catalogo-v2.js' });
-    const ctx = {
-      window: { addEventListener() {}, scrollTo() {} },
-      document: {
-        title: 'Servicios | MENIGAR',
-        getElementById: id => id === 'catalog-filter-form' ? form : null,
-        querySelector: () => null,
-        querySelectorAll: sel => sel === '.s-hub[data-hub]' ? [hub] : [],
-        addEventListener() {},
-        createElement: () => ({}),
-        head: { appendChild() {} },
-      },
-      location: { pathname: '/servicios/', search: '?pieza=abs', hash: '', hostname: 'tests.example' },
-      history: { replaceState() {}, pushState() {} },
-      matchMedia: () => ({ matches: false }),
-      console, Intl, URLSearchParams, Map, Set, Date,
-    };
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
-    // Switching to Motos hides cars & expand button and reveals Ducati.
-    tabMoto.emit('click');
-    assert.equal(tabMoto.getAttribute('aria-selected'), 'true');
-    assert.equal(carTop.hidden, true);
-    assert.equal(motoItem.hidden, false);
-    assert.equal(moreWrap.hidden, true, 'En Motos (15 marcas) no se muestra el botón de expandir coches.');
-    // Switching back to Coches restores top cars & expand button and hides Motos.
-    tabCoche.emit('click');
-    assert.equal(carTop.hidden, false);
-    assert.equal(carExtra.hidden, true);
-    assert.equal(motoItem.hidden, true);
-    assert.equal(moreWrap.hidden, false);
-    // Searching "ducati" while on Coches still finds Ducati immediately!
-    filterInput.value = 'ducati';
-    filterInput.emit('input');
-    assert.equal(motoItem.hidden, false, 'La búsqueda de marca encuentra motos aunque esté activa la pestaña Coches.');
-    assert.equal(carTop.hidden, true);
-    assert.equal(moreWrap.hidden, true);
+    for (const term of ['ducati', 'motorrad', 'yamaha', 'vespa', 'harley', 'kawasaki', 'r1200gs', 'tmax']) {
+      const results = engine.search({ query: term, brand: '', model: '', component: '' });
+      assert.equal(results.length, 0, `La búsqueda "${term}" no debe devolver resultados de motos.`);
+    }
   });
 
   test('El filtro de referencias en tablas largas de fichas filtra códigos ignorando guiones y conserva la cabecera.', () => {
