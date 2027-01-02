@@ -81,7 +81,7 @@ code{overflow-wrap:anywhere}
 .header-inner{min-height:76px;padding-block:8px;display:flex;align-items:center;justify-content:space-between;gap:28px}
 .brand{display:inline-flex;flex-shrink:0;flex-direction:column;color:var(--p-ink);line-height:1.1}
 .brand:hover{text-decoration:none}
-.brand-logo{display:block;width:auto;height:58px;border-radius:6px;box-shadow:none}
+.brand-logo{display:block;width:auto;height:64px;border-radius:0;box-shadow:none}
 .site-header nav{display:flex;align-items:center;gap:28px}
 .nav-list{list-style:none;display:flex;align-items:center;gap:24px;padding:0}
 .nav-list a{color:var(--p-ink-2);font-size:var(--fs-small);letter-spacing:var(--ls-small);font-weight:500;display:inline-block;padding-block:14px;white-space:nowrap}
@@ -295,7 +295,7 @@ textarea{min-height:120px;resize:vertical}
  .footer-grid{gap:26px}
 }
 @media(max-width:1050px){
- .brand-logo{height:48px}
+ .brand-logo{height:50px}
 }
 @media(max-width:920px){
  .site-header nav{gap:14px}
@@ -316,7 +316,7 @@ textarea{min-height:120px;resize:vertical}
 @media(max-width:760px){
  .container{width:calc(100% - 40px)}
  .header-inner{min-height:64px;gap:14px}
- .brand-logo{height:46px;border-radius:8px}
+ .brand-logo{height:48px;border-radius:0}
  .page-intro{padding-block:20px 30px}
  .breadcrumbs,.breadcrumb{margin-bottom:18px}
  .subpage-grid{grid-template-columns:1fr;gap:26px}
