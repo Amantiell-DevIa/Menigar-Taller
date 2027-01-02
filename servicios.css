@@ -148,14 +148,18 @@
 .s-brands-empty{margin:14px 0 0;padding:14px 18px;border:1px solid var(--p-line);border-radius:var(--r-card);background:#fff;color:var(--p-ink-2);font-size:var(--fs-small)}
 .s-brands-empty a{color:var(--action);font-weight:600}
 
-/* Top guided dropdown + brand carousel block directly beneath the search bar on /servicios/. */
-.s-browse--top{padding-block:16px 18px;background:#f5faff;border-bottom:1px solid var(--p-line)}
-.s-guided-head{margin-bottom:10px}
-.s-guided-prompt{margin:0;font-size:var(--fs-body);font-weight:700;color:var(--p-ink)}
-.s-guided-sub{margin:2px 0 0;font-size:var(--fs-small);color:var(--p-ink-2)}
-.s-services-carousel{margin-top:12px;padding-top:10px;border-top:1px solid var(--p-line)}
+/* Top guided single-brand selector + logo carousel directly beneath the search bar on /servicios/. */
+.s-brand-picker-bar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-bottom:14px}
+.s-guided-head{max-width:600px}
+.s-guided-head h2{margin:4px 0 4px;font-size:clamp(1.25rem,1.02rem + .75vw,1.55rem);line-height:1.18;letter-spacing:-.02em;font-weight:700;color:var(--p-ink)}
+.s-guided-sub{margin:0;font-size:var(--fs-small);color:var(--p-ink-2)}
+.s-services-carousel{margin-top:4px}
 .s-services-carousel[hidden]{display:none}
-.s-services-carousel-label{margin:0 0 6px;font-size:var(--fs-caption);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--p-ink-3)}
+
+/* Step 1.5 — Brand child view (Brand locked -> ONLY available specialties for that brand; zero catalog dump). */
+.s-brand-step{padding-block:clamp(28px,4vw,48px) clamp(40px,5vw,68px);background:var(--p-ivory)}
+.s-brand-step[hidden]{display:none}
+.s-brand-minor{margin-top:24px}
 
 /* Step 2 — Exclusive model picker (Specialty + Brand locked; zero service cards shown yet). */
 .s-model-step{padding-block:clamp(28px,4vw,48px) clamp(40px,5vw,68px);background:var(--p-ivory)}
@@ -177,10 +181,20 @@
 .s-models-empty{margin:16px 0 0;padding:16px 20px;border:1px solid var(--p-line);border-radius:var(--r-card);background:#fff;color:var(--p-ink-2);font-size:var(--fs-small)}
 .s-models-empty a{color:var(--action);font-weight:600}
 
-/* Step by step: the selector in one row; the results take the whole width. */
+/* Step by step: on /servicios/ landing show ONLY the single Brand selector + logo carousel;
+   the multi-field refinement bar appears only when filtering a free keyword search. */
 #catalogo,#paso-a-paso,#resultados,#results-title{scroll-margin-top:88px}
 .s-browse{padding-top:clamp(44px,5.5vw,72px)}
-.s-browse.is-filtering{padding-top:clamp(20px,3vw,36px);background:var(--p-ivory);border-bottom:0}
+.s-browse.s-browse--top{padding-block:clamp(18px,2.4vw,28px) clamp(14px,2vw,22px);background:#f5faff;border-bottom:1px solid var(--p-line)}
+.s-browse--top:not(.is-filtering) .s-filters{flex:0 1 290px;min-width:230px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.s-browse--top:not(.is-filtering) .s-filters form{display:block}
+.s-browse--top:not(.is-filtering) .s-field-brand label{margin-bottom:5px;font-size:var(--fs-caption);font-weight:700;color:var(--p-ink-2)}
+.s-browse--top:not(.is-filtering) .s-field-brand select{min-height:46px;padding:8px 14px;border:1px solid var(--p-line-strong);border-radius:var(--r-control);background:#fff;color:var(--p-ink);font-size:var(--fs-small);font-weight:600}
+.s-browse--top:not(.is-filtering) .s-field-model,
+.s-browse--top:not(.is-filtering) .s-field-component,
+.s-browse--top:not(.is-filtering) .s-filters-actions{display:none}
+.s-browse.is-filtering{padding-block:clamp(20px,3vw,36px) clamp(32px,4vw,56px);background:var(--p-ivory);border-bottom:0}
+.s-browse.is-filtering .s-brand-picker-bar{display:block;margin-bottom:0}
 .s-browse.is-filtering .s-guided-head,.s-browse.is-filtering .s-services-carousel{display:none}
 .s-browse.is-specialty-locked .s-field-component{display:none}
 .s-browse.is-specialty-locked .s-filters form{grid-template-columns:repeat(2,minmax(0,1fr)) auto}
@@ -238,7 +252,7 @@ body[data-page="services"] .result-card{border-top-width:1px;border-color:var(--
  .s-filters form,.s-browse.is-specialty-locked .s-filters form{grid-template-columns:minmax(0,1fr)}
  .s-filters .filter-submit{flex:1;justify-content:center}
  .s-help-card{flex-direction:column;align-items:flex-start;padding:24px 22px}
- .s-hub-select-wrap,.s-model-tools{max-width:none;flex-basis:100%}
+ .s-hub-select-wrap,.s-model-tools,.s-browse--top:not(.is-filtering) .s-filters{max-width:none;flex:1 1 100%;min-width:0;width:100%}
  .s-models-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 }
 @media(max-width:600px){

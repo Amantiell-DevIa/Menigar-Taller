@@ -84,11 +84,17 @@ class ServicesPageTests(unittest.TestCase):
                     self.assertEqual(len(logos), 43)
         self.assertNotRegex(self.page, r'(?i)\b(motos|bmw motorrad|ducati|harley-davidson|yamaha|vespa|piaggio|kawasaki|aprilia|triumph|ktm|kymco|benelli|moto guzzi)\b')
         self.assertIn('id="services-brand-carousel"', self.page)
+        self.assertIn('id="catalog-brand-picker"', self.page)
+        self.assertIn('id="catalog-brand-step"', self.page)
+        self.assertIn('<option value="">Selecciona tu marca (55)…</option>', self.page)
         self.assertLess(self.page.index('id="catalogo"'), self.page.index('id="catalog-showcase"'))
         self.assertIn('class="s-trust-bar"', self.page)
         self.assertIn('href="/solicitud.html?cliente=empresa&amp;intencion=envio"', self.page)
         self.assertIn('id="catalog-model-step"', self.page)
         self.assertIn('id="catalog-search-box"', self.page)
+        # Single-ficha brand hubs (e.g. BMW in multimedia) link straight to their ficha in 1 click.
+        multimedia_section = re.search(r'<section class="s-hub" id="hub-multimedia".*?</section>', self.page, re.S).group(0)
+        self.assertIn('href="/reparacion-pantalla-tactil-multimedia/bmw-connecteddrive/?marca=BMW&amp;familia=multimedia" data-hub-direct-ficha="1"', multimedia_section)
         # Single-ficha minor families go straight to their ficha instead of an empty list of 1.
         minor_block = re.search(r'<div class="s-minor">.*?</div>', self.page, re.S).group(0)
         for direct in ('/reparacion-modulo-bluetooth-blueme-fiat/', '/reparacion-centralitas-clima/',

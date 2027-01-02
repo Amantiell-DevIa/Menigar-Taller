@@ -20,6 +20,7 @@
   const validFamily = value => familyByKey.has(value) ? value : '';
   // A ficha keeps its WordPress address, such as /reparacion-cuadro-instrumentos/bmw/serie-3/.
   const safeLocal = value => /^\/(?:[a-z0-9_-]+\/){1,4}$/.test(value || '') ? value : '/servicios/';
+  const isSafeDirectPath = value => /^\/(?!\/)[a-z0-9/_-]+(?:\?[a-z0-9_=&%.+-]*)?$/i.test(String(value || ''));
   const icon = name => {
     const paths = {
       cuadro:'<path d="M3 17a9 9 0 1 1 18 0M5 17h14M12 12l4-4M6 9l1 1M12 5v2M18 9l-1 1"/>',
@@ -281,7 +282,20 @@
     const searchBox = document.getElementById('catalog-search-box');
     const queryInput = document.getElementById('catalog-query');
     const introLinks = document.getElementById('catalog-intro-links');
+    const brandStep = document.getElementById('catalog-brand-step');
     const modelStep = document.getElementById('catalog-model-step');
+    const specialtyMeta = new Map();
+    document.querySelectorAll('#catalog-showcase a.s-family').forEach(link => {
+      const href = link.getAttribute?.('href') || link.href || '';
+      const match = href.match(/[?&]pieza=([a-z0-9_-]+)/i);
+      if (!match) return;
+      const media = link.querySelector?.('.s-family-media');
+      const textEl = link.querySelector?.('.s-family-text');
+      specialtyMeta.set(match[1], {
+        mediaHtml: media ? media.innerHTML : '',
+        text: textEl ? textEl.textContent : ''
+      });
+    });
     const defaultTitle = typeof document.title === 'string' ? document.title : '';
     const defaults = {
       breadcrumbs: breadcrumbs ? breadcrumbs.innerHTML : '',
@@ -318,7 +332,56 @@
       const hubMeta = hub ? (hub.dataset.hubMeta || '') : '';
       const hubLead = hub ? (hub.dataset.hubLead || '') : '';
       const hubPlaceholder = hub ? (hub.dataset.hubPlaceholder || '') : '';
-      const consultHref = escape(consultUrl(state));
+      const entryFlow = opts.entryFlow === 'brand' ? 'brand' : 'piece';
+
+      if (opts.inBrandStep && state.brand) {
+        const famCount = Number(opts.familyCount) || 0;
+        if (breadcrumbs) {
+          breadcrumbs.innerHTML =
+            '<a href="/">Inicio</a><span aria-hidden="true">/</span>' +
+            '<a href="/servicios/" data-show-showcase>Servicios</a><span aria-hidden="true">/</span>' +
+            '<span>' + escape(state.brand) + '</span>';
+        }
+        if (eyebrow) {
+          eyebrow.innerHTML = famCount
+            ? 'Marca · <strong>' + famCount + (famCount === 1 ? ' especialidad' : ' especialidades') + '</strong>'
+            : 'Marca seleccionada';
+        }
+        if (heading) headingWithLogo(state.brand, state.brand);
+        if (lead) lead.textContent = 'Elige la pieza que falla en tu ' + state.brand + ' para ver solo sus modelos y servicios.';
+        if (searchBox) searchBox.hidden = true;
+        if (introLinks) {
+          introLinks.hidden = false;
+          introLinks.innerHTML = '<a href="/servicios/" data-show-showcase>← Elegir otra marca</a>';
+        }
+        if (defaultTitle) document.title = state.brand + ' · Servicios | MENIGAR';
+        return;
+      }
+
+      if (!hub && state.brand && state.component && !state.q) {
+        const famName = familyByKey.get(state.component)?.name || state.component;
+        const brandHref = '/servicios/?' + newSearchParams({ brand: state.brand }).toString();
+        if (breadcrumbs) {
+          breadcrumbs.innerHTML =
+            '<a href="/">Inicio</a><span aria-hidden="true">/</span>' +
+            '<a href="/servicios/" data-show-showcase>Servicios</a><span aria-hidden="true">/</span>' +
+            '<a href="' + escape(brandHref) + '" data-back-to-brand-step="' + escape(state.brand) + '">' + escape(state.brand) + '</a><span aria-hidden="true">/</span>' +
+            '<span>' + escape(famName) + '</span>';
+        }
+        if (eyebrow) eyebrow.textContent = state.brand + ' · ' + famName;
+        if (heading) headingWithLogo(state.brand, state.brand);
+        if (lead) lead.textContent = 'Servicios de ' + proseTitle(famName) + ' disponibles para ' + state.brand + '.';
+        if (searchBox) searchBox.hidden = true;
+        if (introLinks) {
+          introLinks.hidden = false;
+          introLinks.innerHTML =
+            '<a href="' + escape(brandHref) + '" data-back-to-brand-step="' + escape(state.brand) + '">← Cambiar pieza de ' + escape(state.brand) + '</a>' +
+            '<a href="/servicios/" data-show-showcase>Cambiar marca</a>';
+        }
+        if (defaultTitle) document.title = famName + ' ' + state.brand + ' | MENIGAR';
+        return;
+      }
+
       if (!hub) {
         if (breadcrumbs) breadcrumbs.innerHTML = defaults.breadcrumbs;
         if (eyebrow) eyebrow.innerHTML = defaults.eyebrow;
@@ -334,6 +397,7 @@
       const inModelStep = Boolean(opts.inModelStep);
       const hasModelsStep = Boolean(opts.hasModelsStep);
       const guidedClean = !state.q && (inModelStep || Boolean(state.brand));
+      const brandStepHref = state.brand ? '/servicios/?' + newSearchParams({ brand: state.brand }).toString() : '/servicios/';
 
       if (breadcrumbs) {
         let crumb =
@@ -341,6 +405,15 @@
           '<a href="/servicios/" data-show-showcase>Servicios</a><span aria-hidden="true">/</span>';
         if (inHub) {
           crumb += '<span>' + escape(hubTitle) + '</span>';
+        } else if (entryFlow === 'brand' && state.brand) {
+          crumb += '<a href="' + escape(brandStepHref) + '" data-back-to-brand-step="' + escape(state.brand) + '">' + escape(state.brand) + '</a>';
+          crumb += '<span aria-hidden="true">/</span>';
+          crumb += state.model && hasModelsStep
+            ? '<a href="/servicios/?' + escape(newSearchParams({ component: key, brand: state.brand }).toString()) + '" data-back-to-brand="' + escape(state.brand) + '">' + escape(hubTitle) + '</a>'
+            : '<span>' + escape(hubTitle) + '</span>';
+          if (state.model) {
+            crumb += '<span aria-hidden="true">/</span><span>' + escape(state.model) + '</span>';
+          }
         } else {
           crumb += '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">' + escape(hubTitle) + '</a>';
           if (state.brand) {
@@ -358,7 +431,9 @@
       if (eyebrow) {
         eyebrow.innerHTML = inHub
           ? 'Especialidad · <strong>' + escape(hubMeta) + '</strong>'
-          : 'Especialidad · ' + escape(hubTitle);
+          : entryFlow === 'brand' && state.brand
+            ? escape(state.brand) + ' · ' + escape(hubTitle)
+            : 'Especialidad · ' + escape(hubTitle);
       }
       if (heading) {
         if (inHub) heading.textContent = hubTitle;
@@ -369,12 +444,12 @@
       if (lead) {
         const hubProse = proseTitle(hubTitle);
         if (inHub) lead.textContent = hubLead;
-        else if (inModelStep) lead.textContent = 'Elige el modelo de tu ' + state.brand + ' para ver solo los servicios de tu vehículo.';
+        else if (inModelStep) lead.textContent = 'Elige el modelo de tu ' + state.brand + ' para ver solo los servicios de ' + hubProse + ' de tu vehículo.';
         else if (state.brand && state.model) lead.textContent = 'Servicios de ' + hubProse + ' para ' + state.brand + ' ' + state.model + '.';
         else if (state.brand) lead.textContent = 'Servicios de ' + hubProse + ' disponibles para ' + state.brand + '.';
         else lead.textContent = hubLead;
       }
-      // Inside Step 2 (only model choice allowed) and Step 3 (exact vehicle results), hide the generic
+      // Inside Step 2/3 (guided brand/model choice and exact vehicle results), hide the generic
       // catalog search bar so there are no competing inputs or off-vehicle searches.
       if (searchBox) searchBox.hidden = guidedClean;
       if (queryInput) {
@@ -388,14 +463,25 @@
           introLinks.hidden = true;
         } else if (state.model && hasModelsStep && !state.q) {
           introLinks.hidden = false;
+          const secondLink = entryFlow === 'brand'
+            ? '<a href="' + escape(brandStepHref) + '" data-back-to-brand-step="' + escape(state.brand) + '">Cambiar pieza de ' + escape(state.brand) + '</a>'
+            : '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">Cambiar marca</a>';
           introLinks.innerHTML =
             '<a href="/servicios/?' + escape(newSearchParams({ component: key, brand: state.brand }).toString()) + '" data-back-to-brand="' + escape(state.brand) + '">← Elegir otro modelo de ' + escape(state.brand) + '</a>' +
+            secondLink;
+        } else if (entryFlow === 'brand' && state.brand) {
+          introLinks.hidden = false;
+          introLinks.innerHTML =
+            '<a href="' + escape(brandStepHref) + '" data-back-to-brand-step="' + escape(state.brand) + '">← Cambiar pieza de ' + escape(state.brand) + '</a>' +
             '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">Cambiar marca</a>';
         } else {
           introLinks.hidden = false;
+          const secondLink = state.brand
+            ? '<a href="' + escape(brandStepHref) + '" data-back-to-brand-step="' + escape(state.brand) + '">Otras piezas de ' + escape(state.brand) + '</a>'
+            : '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>';
           introLinks.innerHTML =
             '<a href="/servicios/?pieza=' + escape(key) + '" data-back-to-hub="' + escape(key) + '">← Elegir otra marca</a>' +
-            '<a href="/servicios/" data-show-showcase>Cambiar especialidad</a>';
+            secondLink;
         }
       }
       if (defaultTitle) {
@@ -419,6 +505,7 @@
       const helpBand = document.querySelector('.s-help');
       const compSelect = document.getElementById('catalog-component');
       if (showcase) showcase.hidden = true;
+      if (brandStep) brandStep.hidden = true;
       if (modelStep) modelStep.hidden = true;
       if (catalogo) {
         catalogo.hidden = true;
@@ -438,12 +525,94 @@
     const hideAll = () => {
       pauseVideos('');
       hubs.forEach(node => { node.hidden = true; });
+      if (brandStep) brandStep.hidden = true;
       if (modelStep) modelStep.hidden = true;
       const catalogo = document.getElementById('catalogo');
       if (catalogo) catalogo.hidden = false;
     };
 
-    const showModelStep = (state, models) => {
+    const showBrandStep = (state, brandFamilies) => {
+      if (!brandStep || !state.brand) return false;
+      pauseVideos('');
+      hubs.forEach(node => { node.hidden = true; });
+      const showcase = document.getElementById('catalog-showcase');
+      const catalogo = document.getElementById('catalogo');
+      const area = document.getElementById('resultados');
+      const helpBand = document.querySelector('.s-help');
+      if (showcase) showcase.hidden = true;
+      if (modelStep) modelStep.hidden = true;
+      if (catalogo) {
+        catalogo.hidden = true;
+        catalogo.classList?.toggle('is-filtering', false);
+        catalogo.classList?.toggle('is-specialty-locked', false);
+        catalogo.classList?.toggle('is-guided-results', false);
+      }
+      if (area) area.hidden = true;
+      if (helpBand) helpBand.hidden = false;
+
+      const mainFams = brandFamilies.filter(fam => fam.isMain);
+      const minorFams = brandFamilies.filter(fam => !fam.isMain);
+      const baseConsult = consultUrl({ brand: state.brand });
+
+      if (!brandFamilies.length) {
+        brandStep.innerHTML =
+          '<div class="container"><div class="empty-results">' +
+            '<span class="empty-icon">' + icon('ecu') + '</span>' +
+            '<h3>No tenemos fichas publicadas para ' + escape(state.brand) + '.</h3>' +
+            '<p>Que no aparezca en el catálogo no significa que no podamos repararla. Envíanos una foto y dinos qué ocurre.</p>' +
+            '<a class="button button-primary" href="' + escape(baseConsult) + '">Consultar mi pieza ↗</a><br>' +
+            '<a class="text-link" href="/servicios/" data-show-showcase>← Ver todas las marcas</a>' +
+          '</div></div>';
+      } else {
+        const cardsHtml = mainFams.map(fam => {
+          const meta = specialtyMeta.get(fam.key) || { mediaHtml: '', text: '' };
+          const mediaHtml = meta.mediaHtml || ('<span class="empty-icon">' + icon(fam.key) + '</span>');
+          const metaLabel = fam.directHref
+            ? 'Acceso directo a la ficha'
+            : fam.modelCount >= 2
+              ? (fam.modelCount + ' modelos')
+              : (fam.fichaCount === 1 ? '1 servicio' : fam.fichaCount + ' opciones');
+          const href = fam.directHref || ('/servicios/?' + newSearchParams({ brand: state.brand, component: fam.key }).toString());
+          const actionAttr = fam.directHref ? ' data-brand-step-direct="1"' : ' data-brand-step-pick="' + escape(fam.key) + '"';
+          return (
+            '<li><a class="s-family" href="' + escape(href) + '"' + actionAttr + '>' +
+              '<span class="s-family-media">' + mediaHtml + '</span>' +
+              '<span class="s-family-body">' +
+                '<span class="s-family-name">' + escape(fam.name) + '</span>' +
+                (meta.text ? '<span class="s-family-text">' + escape(meta.text) + '</span>' : '') +
+                '<span class="s-family-meta">' + escape(metaLabel) + '</span>' +
+              '</span>' +
+              '<span class="s-family-go" aria-hidden="true">→</span>' +
+            '</a></li>'
+          );
+        }).join('');
+        const minorHtml = minorFams.length
+          ? '<div class="s-minor s-brand-minor"><p>Otras piezas para ' + escape(state.brand) + '</p><ul>' +
+              minorFams.map(fam => {
+                const href = fam.directHref || ('/servicios/?' + newSearchParams({ brand: state.brand, component: fam.key }).toString());
+                const actionAttr = fam.directHref ? ' data-brand-step-direct="1"' : ' data-brand-step-pick="' + escape(fam.key) + '"';
+                return '<li><a href="' + escape(href) + '"' + actionAttr + '>' + escape(fam.name) + ' <span aria-hidden="true">→</span></a></li>';
+              }).join('') +
+            '</ul></div>'
+          : '';
+        brandStep.innerHTML =
+          '<div class="container">' +
+            '<div class="s-head">' +
+              '<p class="eyebrow">Paso 2 · Tu pieza</p>' +
+              '<h2 id="brand-step-title">¿Qué pieza falla en tu ' + escape(state.brand) + '?</h2>' +
+              '<p>Solo mostramos las especialidades disponibles para ' + escape(state.brand) + '.</p>' +
+            '</div>' +
+            (cardsHtml ? '<ul class="s-families s-brand-families">' + cardsHtml + '</ul>' : '') +
+            minorHtml +
+          '</div>';
+      }
+      brandStep.hidden = false;
+      syncIntro(state, { inBrandStep: true, familyCount: brandFamilies.length });
+      document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = baseConsult; });
+      return true;
+    };
+
+    const showModelStep = (state, models, opts = {}) => {
       const hub = hubByKey.get(state.component);
       if (!hub || !modelStep) return false;
       pauseVideos('');
@@ -453,6 +622,7 @@
       const area = document.getElementById('resultados');
       const helpBand = document.querySelector('.s-help');
       if (showcase) showcase.hidden = true;
+      if (brandStep) brandStep.hidden = true;
       if (catalogo) {
         catalogo.hidden = true;
         catalogo.classList?.toggle('is-filtering', false);
@@ -480,11 +650,12 @@
           '</button>' +
         '</li>'
       ).join('');
+      const stepLabel = opts.entryFlow === 'brand' ? 'Paso 3 · Elige tu modelo' : 'Paso 2 · Elige tu modelo';
       modelStep.innerHTML =
         '<div class="container">' +
           '<div class="s-models-head">' +
             '<div class="s-head">' +
-              '<p class="eyebrow">Paso 2 · Elige tu modelo</p>' +
+              '<p class="eyebrow">' + stepLabel + '</p>' +
               '<h2 id="model-step-title">¿Qué modelo de ' + escape(state.brand) + ' tienes?</h2>' +
               '<p>' + models.length + ' modelos en ' + escape(hubProse) + '. Solo te mostraremos los servicios de ese modelo.</p>' +
             '</div>' +
@@ -515,7 +686,7 @@
         });
       }
 
-      syncIntro(state, { inModelStep: true, hasModelsStep: true });
+      syncIntro(state, { inModelStep: true, hasModelsStep: true, entryFlow: opts.entryFlow });
       document.querySelectorAll('[data-context-consult]').forEach(link => { link.href = consultUrl(state); });
       return true;
     };
@@ -613,12 +784,12 @@
       if (directSelect) {
         directSelect.addEventListener('change', () => {
           const target = directSelect.value;
-          if (target && /^\/[a-z0-9/_-]+$/i.test(target)) location.href = target;
+          if (isSafeDirectPath(target)) location.href = target;
         });
       }
     });
 
-    return { has: key => hubByKey.has(key), get: key => hubByKey.get(key), hasModelStep: Boolean(modelStep), showHub, showModelStep, hideAll, syncIntro };
+    return { has: key => hubByKey.has(key), get: key => hubByKey.get(key), hasBrandStep: Boolean(brandStep), hasModelStep: Boolean(modelStep), showHub, showBrandStep, showModelStep, hideAll, syncIntro };
   }
 
   // The services page opens with its specialties and featured services, which need no data. The
@@ -696,16 +867,20 @@
       document.getElementById('catalogo')?.classList?.toggle('is-specialty-locked', false);
       hubCtrl.syncIntro({});
     };
+    const isGuidedStepParams = params => Boolean(
+      (params.get('marca') || '').trim() && !params.get('q') && !params.get('modelo') && !params.get('pagina')
+    );
     const params = new URLSearchParams(location.search);
     if (isHubOnly(params)) {
       hubCtrl.showHub(params.get('pieza'));
       window.scrollTo?.({ top: 0, behavior: 'instant' });
     } else if (['q', 'marca', 'modelo', 'pieza', 'pagina'].some(key => params.get(key))) {
-      showLoading();
+      showLoading(!isGuidedStepParams(params));
       load();
       return;
     }
-    // Pre-catalogue clicks & hub dropdown selects: specialty hubs open in 0 ms; brand logos/selects trigger loading.
+    // Pre-catalogue clicks & hub dropdown selects: specialty hubs open in 0 ms; 1-ficha links navigate directly;
+    // brand logos/selects trigger loading cleanly at the top (no jump to #resultados).
     document.addEventListener('change', event => {
       if (all.length) return;
       const hubSelect = event.target?.closest?.('[data-hub-brand-select]');
@@ -713,6 +888,10 @@
       const comp = hubSelect.dataset.hubBrandSelect;
       const picked = hubSelect.value;
       hubSelect.value = '';
+      if (isSafeDirectPath(picked)) {
+        location.href = picked;
+        return;
+      }
       const qInput = document.getElementById('catalog-query');
       if (qInput) qInput.value = '';
       const nextParams = new URLSearchParams();
@@ -734,10 +913,11 @@
         if (qInput) qInput.value = '';
         const nextParams = new URLSearchParams();
         nextParams.set('marca', carouselBrand.dataset.carouselBrand);
-        history.pushState(null, '', location.pathname + '?' + nextParams.toString() + '#resultados');
+        history.pushState(null, '', location.pathname + '?' + nextParams.toString());
         pending = null;
-        pendingScroll = true;
-        showLoading(true);
+        pendingScroll = false;
+        showLoading(false);
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
         load();
         return;
       }
@@ -807,16 +987,19 @@
       if (event.type === 'submit') event.preventDefault();
       if (event.type !== 'focusin' && event.type !== 'pointerdown') {
         pending = intended();
-        pendingScroll = true;
+        pendingScroll = !isGuidedStepParams(pending);
       }
       const area = document.getElementById('resultados');
-      if (pending?.toString() && area) showLoading();
+      if (pending?.toString() && area) {
+        showLoading(pendingScroll);
+        if (!pendingScroll) window.scrollTo?.({ top: 0, behavior: 'instant' });
+      }
       load();
     };
     form.addEventListener('submit', act);
     fields.forEach(field => ['focusin', 'pointerdown', 'change'].forEach(type => field.addEventListener(type, act)));
-    // Warm up the catalogue quietly on first pointer hover/touch of a brand card so the click is instant.
-    document.querySelectorAll('[data-hub-brand]').forEach(card => card.addEventListener('pointerdown', () => { if (!all.length) load(); }, { once: true }));
+    // Warm up the catalogue quietly on first pointer touch of a brand card so the click is instant.
+    document.querySelectorAll('[data-hub-brand], [data-carousel-brand]').forEach(card => card.addEventListener('pointerdown', () => { if (!all.length) load(); }, { once: true }));
     if (/^#(catalogo|paso-a-paso|resultados)$/.test(location.hash) && !isHubOnly(params)) load();
     else if (!isHubOnly(params) && 'IntersectionObserver' in window) {
       const near = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { near.disconnect(); load(); } }, { rootMargin: '600px 0px' });
@@ -846,9 +1029,42 @@
     const resultsBack = document.getElementById('results-back');
     const pageSize = 18;
     let state;
+    let entryFlow = 'piece';
     let filtersExpanded = false;
     const mobileFilters = () => matchMedia('(max-width: 760px)').matches;
     const isSpecialtyLocked = () => Boolean(state.component && hubCtrl.has(state.component));
+    const brandFamiliesFor = brandName => {
+      const brandRecords = all.filter(record => normalize(record.brand) === normalize(brandName));
+      const mainOrder = ['cuadro', 'abs', 'multimedia', 'display', 'cambio', 'palanca'];
+      const orderRank = key => {
+        const idx = mainOrder.indexOf(key);
+        return idx >= 0 ? idx : mainOrder.length + 1;
+      };
+      const byKey = new Map();
+      brandRecords.forEach(record => {
+        const key = record.componentKey;
+        if (!key) return;
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push(record);
+      });
+      return [...byKey.entries()]
+        .map(([key, recs]) => {
+          const fam = familyByKey.get(key);
+          const scopedModels = modelsFor(brandName, key);
+          const directHref = recs.length === 1 && scopedModels.length < 2
+            ? safeLocal(recs[0].localPath) + '?' + new URLSearchParams({ marca: brandName, familia: key }).toString()
+            : '';
+          return {
+            key,
+            name: fam ? fam.name : (recs[0].componentName || key),
+            isMain: hubCtrl.has(key),
+            modelCount: scopedModels.length,
+            fichaCount: recs.length,
+            directHref
+          };
+        })
+        .sort((a, b) => orderRank(a.key) - orderRank(b.key) || collator.compare(a.name, b.name));
+    };
     const renderFilterSummary = () => {
       if (!filterPanel || !selection || !selectionText || !editSelection) return;
       // The summary already sits under the label «Tu búsqueda», so the typed words go in as they are.
@@ -875,7 +1091,9 @@
       query.value = state.q;
       if (advanced && state.q) advanced.open = true;
       const availableBrands = isSpecialtyLocked() ? brandsForComponent(state.component) : brands;
-      options(brand, selectedOptions(availableBrands, state.brand), 'Todas las marcas', state.brand);
+      const browsingLanding = !state.q && !state.brand && !state.model && !state.component;
+      const brandLabel = browsingLanding ? 'Selecciona tu marca (' + availableBrands.length + ')…' : 'Todas las marcas';
+      options(brand, selectedOptions(availableBrands, state.brand), brandLabel, state.brand);
       const scopedModels = modelsFor(state.brand, state.component);
       options(model, selectedOptions(scopedModels, state.model), 'Todos los modelos', state.model);
       const componentEntries = familiesForBrand(state.brand);
@@ -922,10 +1140,11 @@
       const browsing = !state.q && !state.brand && !state.model && !state.component;
       const locked = isSpecialtyLocked();
       const inHub = Boolean(locked && !state.brand && !state.model && !state.q);
+      const inBrandStep = Boolean(state.brand && !state.component && !state.model && !state.q && hubCtrl.hasBrandStep);
       const scopedBrandModels = locked && state.brand ? modelsFor(state.brand, state.component) : [];
       const hasModelsStep = Boolean(locked && state.brand && scopedBrandModels.length >= 2 && hubCtrl.hasModelStep);
       const inModelStep = Boolean(hasModelsStep && !state.model && !state.q);
-      const guidedResults = Boolean(locked && !state.q && !inHub && !inModelStep);
+      const guidedResults = Boolean(((locked && !inHub) || (hubCtrl.hasBrandStep && state.brand && state.component)) && !state.q && !inModelStep && !inBrandStep);
       const helpBand = document.querySelector('.s-help');
       const catalogo = document.getElementById('catalogo');
 
@@ -938,9 +1157,19 @@
         return;
       }
 
+      // Mode 1.5: Brand Child Step (Brand selected -> ONLY choose which piece fails; zero catalog dump).
+      if (inBrandStep) {
+        entryFlow = 'brand';
+        hubCtrl.showBrandStep(state, brandFamiliesFor(state.brand));
+        pagination.innerHTML = '';
+        if (familyBrands) familyBrands.hidden = true;
+        if (brandModelsEl) brandModelsEl.hidden = true;
+        return;
+      }
+
       // Mode 2: Model Step (Specialty + Brand -> ONLY choose the car model; ZERO service cards shown yet).
       if (inModelStep) {
-        hubCtrl.showModelStep(state, scopedBrandModels);
+        hubCtrl.showModelStep(state, scopedBrandModels, { entryFlow });
         pagination.innerHTML = '';
         if (familyBrands) familyBrands.hidden = true;
         if (brandModelsEl) brandModelsEl.hidden = true;
@@ -948,12 +1177,12 @@
       }
 
       hubCtrl.hideAll();
-      hubCtrl.syncIntro(state, { inModelStep: false, hasModelsStep });
+      hubCtrl.syncIntro(state, { inModelStep: false, hasModelsStep, entryFlow });
       catalogo?.classList?.toggle('is-filtering', !browsing);
       catalogo?.classList?.toggle('is-specialty-locked', !browsing && locked);
       catalogo?.classList?.toggle('is-guided-results', !browsing && guidedResults);
 
-      // Mode 3: General /servicios/ landing (6 specialties + 6 featured + step-by-step form).
+      // Mode 3: General /servicios/ landing (single Brand selector + logo carousel + 6 specialties).
       if (showcase) {
         showcase.hidden = !browsing;
         document.getElementById('resultados').hidden = browsing;
@@ -975,18 +1204,28 @@
           resultsBack.href = '/servicios/?' + newSearchParams({ component: state.component, brand: state.brand }).toString();
           resultsBack.removeAttribute('data-show-showcase');
           resultsBack.removeAttribute('data-back-to-hub');
+          resultsBack.removeAttribute('data-back-to-brand-step');
           resultsBack.setAttribute('data-back-to-brand', state.brand);
+        } else if (state.brand && state.component && !state.q && (entryFlow === 'brand' || !locked)) {
+          resultsBack.textContent = '← Cambiar pieza de ' + state.brand;
+          resultsBack.href = '/servicios/?' + newSearchParams({ brand: state.brand }).toString();
+          resultsBack.removeAttribute('data-show-showcase');
+          resultsBack.removeAttribute('data-back-to-hub');
+          resultsBack.removeAttribute('data-back-to-brand');
+          resultsBack.setAttribute('data-back-to-brand-step', state.brand);
         } else if (locked) {
           resultsBack.textContent = '← Elegir otra marca';
           resultsBack.href = '/servicios/?pieza=' + encodeURIComponent(state.component);
           resultsBack.removeAttribute('data-show-showcase');
           resultsBack.removeAttribute('data-back-to-brand');
+          resultsBack.removeAttribute('data-back-to-brand-step');
           resultsBack.setAttribute('data-back-to-hub', state.component);
         } else {
-          resultsBack.textContent = 'Ver especialidades y destacados';
+          resultsBack.textContent = 'Ver marcas y especialidades';
           resultsBack.href = '/servicios/';
           resultsBack.removeAttribute('data-back-to-hub');
           resultsBack.removeAttribute('data-back-to-brand');
+          resultsBack.removeAttribute('data-back-to-brand-step');
           resultsBack.setAttribute('data-show-showcase', '');
         }
       }
@@ -1050,7 +1289,8 @@
     };
     const commit = () => { state = { q: query.value.trim().slice(0, 180), brand: brand.value, model: model.value, component: component.value, page: 1 }; updateUrl(); render(); };
     form.addEventListener('submit', event => { event.preventDefault(); filtersExpanded = false; commit(); if (mobileFilters() && !document.getElementById('resultados')?.hidden) { resultCount.focus(); document.getElementById('resultados').scrollIntoView({block:'start', behavior:'instant'}); } });
-    // Preserve the active specialty (e.g. ABS or Cuadros) when changing brand or model.
+    // Preserve the active specialty (e.g. ABS or Cuadros) when changing brand or model;
+    // when choosing a brand from the main /servicios/ selector, open the clean Brand Child Step at the top.
     brand.addEventListener('change', () => {
       filtersExpanded = true;
       const keptComponent = component.value;
@@ -1060,7 +1300,9 @@
       const nextComponent = stillValid ? keptComponent : '';
       options(component, componentEntries, 'Todas las piezas', nextComponent);
       options(model, modelsFor(brand.value, nextComponent), 'Todos los modelos');
+      if (!query.value.trim() && !nextComponent && brand.value) entryFlow = 'brand';
       commit();
+      if (!query.value.trim() && brand.value) window.scrollTo?.({ top: 0, behavior: 'instant' });
     });
     model.addEventListener('change', () => {
       filtersExpanded = true;
@@ -1078,9 +1320,15 @@
     document.addEventListener('change', event => {
       const hubSelect = event.target?.closest?.('[data-hub-brand-select]');
       if (!hubSelect || hubSelect.dataset.hubDirect === '1' || !hubSelect.value) return;
-      const comp = validFamily(hubSelect.dataset.hubBrandSelect) || state.component;
-      const picked = findBrand(hubSelect.value) || hubSelect.value;
+      const pickedRaw = hubSelect.value;
       hubSelect.value = '';
+      if (isSafeDirectPath(pickedRaw)) {
+        location.href = pickedRaw;
+        return;
+      }
+      const comp = validFamily(hubSelect.dataset.hubBrandSelect) || state.component;
+      const picked = findBrand(pickedRaw) || pickedRaw;
+      entryFlow = 'piece';
       filtersExpanded = false;
       state = { q: '', brand: picked, model: '', component: comp, page: 1 };
       populate(); updateUrl(); render();
@@ -1090,11 +1338,34 @@
       const carouselBrand = event.target.closest('a[data-carousel-brand]');
       if (carouselBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
+        entryFlow = 'brand';
         filtersExpanded = false;
         const picked = findBrand(carouselBrand.dataset.carouselBrand) || carouselBrand.dataset.carouselBrand;
         state = { q: '', brand: picked, model: '', component: '', page: 1 };
         populate(); updateUrl(); render();
-        document.getElementById('resultados')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const brandStepPick = event.target.closest('[data-brand-step-pick]');
+      if (brandStepPick && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        entryFlow = 'brand';
+        filtersExpanded = false;
+        const pickedComp = validFamily(brandStepPick.dataset.brandStepPick);
+        state = { q: '', brand: state.brand, model: '', component: pickedComp, page: 1 };
+        populate(); updateUrl(); render();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
+        return;
+      }
+      const backBrandStep = event.target.closest('[data-back-to-brand-step]');
+      if (backBrandStep && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        event.preventDefault();
+        entryFlow = 'brand';
+        filtersExpanded = false;
+        const picked = findBrand(backBrandStep.dataset.backToBrandStep) || backBrandStep.dataset.backToBrandStep || state.brand;
+        state = { q: '', brand: picked, model: '', component: '', page: 1 };
+        populate(); updateUrl(); render();
+        window.scrollTo?.({ top: 0, behavior: 'instant' });
         return;
       }
       const widen = event.target.closest('[data-search-without-filters]');
@@ -1114,6 +1385,7 @@
       const hubBrand = event.target.closest('a[data-hub-brand]');
       if (hubBrand && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
+        entryFlow = 'piece';
         filtersExpanded = false;
         state = { q: '', brand: findBrand(hubBrand.dataset.hubBrand) || hubBrand.dataset.hubBrand, model: '', component: validFamily(hubBrand.dataset.hubComponent) || state.component, page: 1 };
         populate(); updateUrl(); render();
@@ -1125,6 +1397,7 @@
         const key = validFamily(backHub.dataset.backToHub);
         if (key && hubCtrl.has(key)) {
           event.preventDefault();
+          entryFlow = 'piece';
           filtersExpanded = false;
           state = { q: '', brand: '', model: '', component: key, page: 1 };
           populate(); updateUrl(); render();
@@ -1163,16 +1436,19 @@
       if (catalogLink && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
         const linked = new URLSearchParams(catalogLink.search);
+        entryFlow = linked.get('pieza') ? 'piece' : 'brand';
         filtersExpanded = false;
         state = {q:(linked.get('q') || '').slice(0, 180), brand:findBrand(linked.get('marca') || ''), model:'', component:validFamily(linked.get('pieza')), page:1};
         populate(); updateUrl(); render();
         if (state.component && !state.brand && !state.q && hubCtrl.has(state.component)) window.scrollTo?.({ top: 0, behavior: 'instant' });
+        else if (state.brand && !state.component && !state.q && hubCtrl.hasBrandStep) window.scrollTo?.({ top: 0, behavior: 'instant' });
         else document.getElementById('resultados').scrollIntoView({block:'start', behavior:'instant'});
         return;
       }
       const back = event.target.closest('[data-show-showcase]');
       if (back && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
         event.preventDefault();
+        entryFlow = 'piece';
         filtersExpanded = false;
         state = {q:'', brand:'', model:'', component:'', page:1};
         populate(); updateUrl(); render();
@@ -1184,7 +1460,13 @@
       const page = event.target.closest('[data-result-page]');
       if (page) { event.preventDefault(); state.page = Number(page.dataset.resultPage); updateUrl(); render(); resultCount.focus(); document.getElementById('results-title').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block:'start'}); }
     });
-    window.addEventListener('popstate', () => { filtersExpanded = false; state = parseLocation(); populate(); render(); });
+    window.addEventListener('popstate', () => {
+      filtersExpanded = false;
+      state = parseLocation();
+      if (state.brand && !state.component) entryFlow = 'brand';
+      else if (state.component && !state.brand) entryFlow = 'piece';
+      populate(); render();
+    });
     window.addEventListener('resize', renderFilterSummary);
     state = parseLocation();
     populate();

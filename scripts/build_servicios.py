@@ -235,7 +235,43 @@ def prose_name(name):
     return ' '.join(word if word.isupper() else word.lower() for word in name.split())
 
 
-def brand_marquee_html(items, key, segment='', direct_brand_links=False, abs_brand_paths=None, carousel_general=False):
+def record_model_count(record):
+    """Count distinct vehicle models on a single record (matching app.js modelsFor logic)."""
+    groups = [g for g in (record.get('modelGroups') or []) if g.get('vehicleModel') is not False]
+    combined = {
+        norm_search(g['model'])
+        for g in groups
+        if len({norm_search(a) for a in (g.get('modelAliases') or []) if a}) > 1 and g.get('model')
+    }
+    models = set()
+    raw = [record.get('model'), *(record.get('coveredModels') or [])]
+    for g in groups:
+        raw.append(g.get('model'))
+        raw.extend(g.get('modelAliases') or [])
+    for m in raw:
+        if m:
+            nm = norm_search(m)
+            if nm and nm not in combined:
+                models.add(nm)
+    return len(models)
+
+
+def single_ficha_paths(services, key):
+    """Return {brand: direct_ficha_url} when (brand, key) has exactly 1 ficha and <2 distinct models."""
+    by_brand = {}
+    for r in services:
+        b = r.get('brand') or ''
+        if r['componentKey'] != key or not b or GENERIC_BRAND.match(b):
+            continue
+        by_brand.setdefault(b, []).append(r)
+    result = {}
+    for b, recs in by_brand.items():
+        if len(recs) == 1 and record_model_count(recs[0]) < 2:
+            result[b] = f'{recs[0]["localPath"]}?{urlencode({"marca": b, "familia": key})}'
+    return result
+
+
+def brand_marquee_html(items, key, segment='', direct_brand_links=False, abs_brand_paths=None, carousel_general=False, direct_ficha_paths=None):
     """Build a continuous official-logo carousel track (with an aria-hidden duplicate for seamless looping).
 
     SEO & Accessibility: all primary links live in the first <ul class="s-brands-grid"> using
@@ -243,17 +279,21 @@ def brand_marquee_html(items, key, segment='', direct_brand_links=False, abs_bra
     clone uses s-brand-card-clone + tabindex="-1" + aria-hidden="true".
     """
     abs_brand_paths = abs_brand_paths or {}
+    direct_ficha_paths = direct_ficha_paths or {}
     primary_lis = []
     clone_lis = []
     for brand in items:
         if carousel_general:
-            href = f'/servicios/?{urlencode({"marca": brand})}#resultados'
+            href = f'/servicios/?{urlencode({"marca": brand})}'
             attrs = f' data-carousel-brand="{escape(brand)}"'
         elif direct_brand_links:
-            href = abs_brand_paths.get(brand) or f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            href = abs_brand_paths.get(brand) or f'/servicios/?{urlencode({"pieza": key, "marca": brand})}'
             attrs = ''
+        elif brand in direct_ficha_paths:
+            href = direct_ficha_paths[brand]
+            attrs = ' data-hub-direct-ficha="1"'
         else:
-            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}#resultados'
+            href = f'/servicios/?{urlencode({"pieza": key, "marca": brand})}'
             attrs = f' data-hub-brand="{escape(brand)}" data-hub-component="{key}"'
         logo = brand_logo(brand)
         seg_attr = f' data-brand-vehicle="{segment}"' if segment else ''
@@ -294,16 +334,22 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
         for r in services
         if r['componentKey'] == 'abs' and r.get('brand') and r['localPath'].startswith('/reparacion-abs/') and r['localPath'].count('/') == 3
     } if (direct_brand_links and key == 'abs') else {}
+    direct_ficha = {} if direct_brand_links else single_ficha_paths(services, key)
 
     def brand_select_options(brand_list):
         opts = []
         for b in sorted(brand_list, key=brand_sort_key):
-            val = (abs_brand_paths.get(b) or b) if direct_brand_links else b
+            if direct_brand_links:
+                val = abs_brand_paths.get(b) or b
+            elif b in direct_ficha:
+                val = direct_ficha[b]
+            else:
+                val = b
             opts.append(f'<option value="{escape(val)}">{escape(b)}</option>')
         return ''.join(opts)
 
     select_options = brand_select_options(fam_brands)
-    marquee_html = brand_marquee_html(fam_brands, key, direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths)
+    marquee_html = brand_marquee_html(fam_brands, key, direct_brand_links=direct_brand_links, abs_brand_paths=abs_brand_paths, direct_ficha_paths=direct_ficha)
 
     direct_attr = ' data-hub-direct="1"' if direct_brand_links else ''
     select_html = (
@@ -316,12 +362,17 @@ def build_hub(key, name, services, by_uid, public, direct_brand_links=False):
     )
 
     brands_heading = 'Selecciona tu marca de vehículo'
+    brands_sub = (
+        f'Usa el desplegable o elige tu marca en el carrusel para ver solo tus modelos de {escape(prose_name(name))}.'
+        if key in ('cuadro', 'abs', 'palanca')
+        else f'Usa el desplegable o elige tu marca en el carrusel para abrir solo {escape(prose_name(name))} de tu vehículo.'
+    )
     brands_html = (
         f'<div class="s-hub-band s-hub-band--brands" id="hub-marcas-{key}"><div class="container">'
         f'<div class="s-brands-head">'
         f'<div class="s-head"><p class="eyebrow">Paso 1 · Tu marca</p>'
         f'<h2>{brands_heading}</h2>'
-        f'<p>Usa el desplegable o elige tu marca en el carrusel para ver solo tus modelos de {escape(prose_name(name))}.</p></div>'
+        f'<p>{brands_sub}</p></div>'
         f'<div class="s-hub-controls">{select_html}</div></div>'
         f'{marquee_html}'
         f'</div></div>'
