@@ -263,7 +263,8 @@ SQL);
      * The contact the repair orders go to. The NIF (or, without one, the same name and email) finds the
      * customer. When this request brings another email, phone or address than the customer's card, the
      * orders go to a contact inside that customer with this request's data, so the service-sheet email
-     * and the MRW return use what the customer wrote now. The card itself is never overwritten.
+     * and the MRW return use what the customer wrote now. The card itself is never overwritten: when the email is the
+     * same too, only what it did not have yet is filled in (a consultation brings no address; the shipment after it does).
      */
     private function customerFor(array $customer, array $domain, array $values): int
     {
@@ -275,6 +276,12 @@ SQL);
         $given = array_filter(array_intersect_key($values, array_flip($fields)), static fn($value) => (string) $value !== '');
         $differs = static fn(array $record, array $keys): bool => (bool) array_filter($keys,
             fn($key) => self::comparable($key, (string) ($record[$key] ?? '')) !== self::comparable($key, (string) $given[$key]));
+        $fill = self::missing($card, $given);
+        if ($fill) {
+            $location = isset($fill['street']) ? array_filter(array_intersect_key($values, ['state_id' => 1, 'country_id' => 1])) : [];
+            $this->call('res.partner', 'write', ['ids' => [(int) $card['id']], 'vals' => $fill + $location]);
+            $card = [...$card, ...$fill];
+        }
         if (!$differs($card, array_keys($given))) return (int) $card['id'];
 
         $name = trim((string) ($customer['contact'] ?? '')) !== '' ? trim((string) $customer['contact']) : (string) $values['name'];
@@ -293,6 +300,16 @@ SQL);
             'lang' => $values['lang'] ?? null,
             'comment' => '<p>Contacto creado automáticamente desde solicitud web (datos distintos a la ficha principal): verificar identidad antes de facturar o enviar.</p>',
         ], static fn($value) => $value !== null && $value !== '')]])[0];
+    }
+
+    /** What the card of this same customer (same email) still lacks: the phone, or the address when it has none at all. */
+    private static function missing(array $card, array $given): array
+    {
+        if (!isset($given['email']) || self::comparable('email', (string) ($card['email'] ?? '')) !== self::comparable('email', (string) $given['email'])) return [];
+        $address = ['street' => 1, 'zip' => 1, 'city' => 1];
+        $fill = trim((string) ($card['phone'] ?? '')) === '' ? array_intersect_key($given, ['phone' => 1]) : [];
+        if (trim(implode('', array_map('strval', array_intersect_key($card, $address)))) === '' && isset($given['street'])) $fill += array_intersect_key($given, $address);
+        return $fill;
     }
 
     /** The same email, phone or address however it is written (case, spaces, +34). */
@@ -417,7 +434,7 @@ SQL);
             ['domain' => [['country_id.code', '=', 'ES'], ['code', '=', $code]], 'fields' => ['id'], 'limit' => 1])[0]['id'] ?? null);
     }
 
-    private static function notes(string $code, string $reference, array $payload, array $unit, string $rejectedTaxId): string
+    private static function notes(string $code, string $reference, array $payload, array $unit, string $rejectedTaxId, string $created): string
     {
         $vehicle = $payload['vehicle'] ?? [];
         $customer = $payload['customer'] ?? [];
@@ -439,6 +456,7 @@ SQL);
             'Devolución' => $repair ? (['mrw_menigar' => 'Por MRW, la gestiona MENIGAR', 'recogida_mano' => 'La recoge en mano'][$customer['returnMethod'] ?? ''] ?? '') : '',
             'Dirección de envío (distinta de la de facturación)' => $returnTo,
             'NIF no válido, sin pasar a la ficha' => $rejectedTaxId,
+            'Condiciones de envío y reparación' => Intake::acceptedTerms($payload, $created),
         ];
         foreach ($unit['answers'] ?? [] as $item) $rows[(string) ($item['question'] ?? '')] = (string) ($item['answer'] ?? '');
         $html = '';
@@ -510,7 +528,7 @@ SQL);
                 $order = (int) $this->call('repair.order', 'create', ['vals_list' => [[
                     'name' => $code, 'partner_id' => $partner, 'product_id' => $product,
                     'tag_ids' => [[6, 0, $this->orderTags($tags, $payload)]],
-                    'under_warranty' => false, 'internal_notes' => self::notes($code, $reference, $payload, $unit, $rejected),
+                    'under_warranty' => false, 'internal_notes' => self::notes($code, $reference, $payload, $unit, $rejected, (string) $row['created_at']),
                 ] + $link + $this->answerFields($unit, self::vehicleLine($payload['vehicle'] ?? [], $unit))]])[0];
             }
             $orders[$code] = $order;

@@ -161,6 +161,19 @@ let passed=0;
 async function test(name, run) { await run();passed++;console.log('✓ '+name); }
 
 (async()=>{
+  await test('Un correo con el dominio mal escrito propone el bueno, sin corregirlo solo ni parar el formulario.', async()=>{
+    const view=fixture(); await view.ready();
+    const email=view.element('customerEmail'), hint=view.element('emailHint');
+    const write=async value=>{email.value=value;await view.form.emit('change');return hint.innerHTML;};
+    for(const [wrong,right] of [['ana@gmial.com','ana@gmail.com'],['ana@gmail.con','ana@gmail.com'],['ana@gmail.es','ana@gmail.com'],['ana@hotmai.com','ana@hotmail.com'],['ana@outloo.es','ana@outlook.es']]){
+      assert.ok((await write(wrong)).includes(`<strong>${right}</strong>`),wrong);
+      assert.equal(email.value,wrong);
+    }
+    await hint.descendants.find(item=>'useEmail' in item.dataset).emit('click');
+    assert.equal(email.value,'ana@outlook.es'); assert.equal(hint.innerHTML,''); assert.equal(view.draft().values.customerEmail,'ana@outlook.es');
+    for(const good of ['ana@gmail.com','ana@hotmail.es','ana@hotmail.fr','ana@yahoo.com.mx','ana@mail.com','ana@ymail.com','ana@live.com','taller@menigar.com','ana@','ana']) assert.equal(await write(good),'',good);
+    assert.doesNotMatch(await write('<img src=x>@gmial.com'),/<img/);
+  });
   await test('Varias recargas y guardados conservan los nombres de todos los archivos pendientes.', async()=>{
     const storage=withDraft();
     for(let reload=0;reload<3;reload++) {
@@ -302,7 +315,12 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     const draft=savedDraft([]);draft.values.vehicleModelUnknown=true;
     Object.assign(draft.values,{taxId:'TEST-123',address:'Calle de prueba 1',city:'Madrid',postalCode:'28000',country:'España'});
     const view=fixture('',withDraft(draft));await view.ready();
+    view.element('conditionsRead').checked=true;
     view.form.elements.intent.value='repair';await view.form.emit('change');
+    assert.equal(view.element('conditionsRead').checked,false,'leer las condiciones de una consulta no acepta las de una reparación');
+    assert.deepEqual(['repairTerms','repairTermsLabel','consultationTermsLabel'].map(id=>view.element(id).hidden),[false,false,true]);
+    view.element('conditionsRead').checked=true;await view.form.emit('change');
+    assert.equal(view.element('conditionsRead').checked,true,'tocar otro campo no desmarca lo aceptado');
     view.element('privacyRead').checked=true;view.element('conditionsRead').checked=true;
     await view.form.emit('submit');
     assert.equal(view.posted.length,0);
@@ -401,16 +419,21 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     data.units=[{componentName:'ABS y ESP',manufacturer:'ATE',reference:'R-1',symptoms:'Testigo encendido',vehicleBrand:'',vehicleModel:'',attachments:[]}];
     const shipping=await receiptMarkup(data);
     for(const label of ['DNI / NIF','Dirección','Localidad / provincia','Código postal','Devolución'])assert.ok(shipping.includes('<dt>'+label+'</dt>'));
-    // Everything the paper «Petición de reparación» asks for is on the printed sheet.
+    // The data of the paper «Petición de reparación», but nothing to sign: the conditions were accepted in the form (1-1-2027).
     for(const text of ['PETICIÓN DE REPARACIÓN','Contacto (Sr./Sra.)','Nº de chasis (bastidor)','Marca de la pieza','Descripción de defectos',
-      'Nota legal y firma','declara estar enterado de las condiciones legales','<span>Firma</span>','informacion@menigar.com',
-      'Embalaje suficiente con daños','Embalaje insuficiente sin daños aparentes','Embalaje insuficiente y material dañado'])assert.ok(shipping.includes(text),text);
-    // The stamp box is only for workshops and companies.
-    assert.equal(shipping.includes('Sello'),false);
+      'Escribe tu referencia en la caja','no es obligatorio','ETIQUETA OPCIONAL','28100 Alcobendas (Madrid)'])assert.ok(shipping.includes(text),text);
+    assert.equal(/Sello|<span>Firma<\/span>|petición firmada|recepción de MENIGAR/.test(shipping),false);
+    // A request from before the acceptance does not claim it was given.
+    assert.equal(shipping.includes('Aceptadas en la web'),false);
+    data.createdAt='2027-01-01T23:05:00Z';data.acceptance={privacyRead:true,conditionsRead:true,version:'v-prueba',text:['Condición <uno>.','Condición dos.']};
+    const accepted=await receiptMarkup(data);
+    assert.match(accepted,/<p>Condición &lt;uno&gt;\.<\/p><p>Condición dos\.<\/p>/);
+    assert.match(accepted,/Aceptadas en la web por Prueba<\/strong> el 02\/01\/2027 a las 00:05 \(versión v-prueba\)/);
+    assert.match(accepted,/Fecha: <strong>02\/01\/2027<\/strong>/,'la fecha es la de Madrid, también de madrugada');
     assert.equal(shipping.includes('Año de matriculación'),false);
     data.customer.type='taller';data.units[0].answers=[{key:'abs_fuga',question:'¿Hay fuga de líquido hidráulico?',value:'no',answer:'No'}];
     const workshop=await receiptMarkup(data);
-    assert.ok(workshop.includes('Sello del taller o empresa'));
+    assert.equal(workshop.includes('Sello'),false);
     assert.match(workshop,/<dt>¿Hay fuga de líquido hidráulico\?<\/dt><dd>No<\/dd>/);
     assert.equal(shipping.includes('<dd class="pre">España</dd>'),false);
   });
@@ -422,7 +445,9 @@ async function test(name, run) { await run();passed++;console.log('✓ '+name); 
     await view.ready();
     assert.equal(view.element('confirmation').hidden,false);
     assert.equal(view.element('confirmation').broughtIntoView,undefined,'al recargar, la página no salta');
-    assert.match(view.element('confirmationTitle').textContent,/hoja de envío/);
+    assert.match(view.element('confirmationTitle').textContent,/Ya puedes enviarnos la pieza/);
+    assert.match(view.element('confirmationNext').textContent,/Escribe la referencia SOL-20261112-FAKE0002 por fuera de la caja/);
+    assert.equal(/imprime|firma la|hoja de envío/i.test(view.element('confirmationMessage').textContent+view.element('confirmationNext').textContent),false);
     assert.match(view.element('confirmationKicker').textContent,/^Prueba · Solicitud de envío/);
     assert.equal(view.element('confirmationUnits').innerHTML.includes('equipo'),false);
   });

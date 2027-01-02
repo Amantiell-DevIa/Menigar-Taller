@@ -76,15 +76,39 @@ class InformationPagesTests(unittest.TestCase):
                 self.assertNotRegex(title, r'^\s*(\d|Paso)', 'El número lo pone la lista, no el título.')
         self.assertRegex(html, r'<section class="pg-section" id="preparar"')
         self.assertNotIn('https://www.menigar.com/docs/', html, 'Los PDF se sirven desde /assets/documentos/.')
-        for document in ['direccion_envio.pdf', 'peticion_reparacion-2026a.pdf', 'como_embalar.pdf']:
-            with self.subTest(document=document):
-                self.assertRegex(html, rf'href="/assets/documentos/[0-9a-f]+-{re.escape(document)}"')
+        self.assertRegex(html, r'href="/assets/documentos/[0-9a-f]+-como_embalar\.pdf"')
         self.assertNotIn('Durante esta revisión de la nueva web, la solicitud digital solo sirve para pruebas', html)
         self.assertNotIn('Guía adaptada de', html)
         self.assertIn('No confundas el número del transportista', html)
         self.assertIn('El presupuesto final se confirma al revisar la unidad.', html)
         self.assertIn('vacía los restos de líquido o aceite', html)
         self.assertIn('href="/solicitud.html?cliente=empresa&amp;intencion=envio"', html)
+
+    def test_the_shipping_guide_starts_at_the_web_form_and_not_at_a_blank_pdf(self):
+        """1 Jan 2027: the form sends the request to Odoo and returns it filled in. The guide must say what the form does."""
+        html = self.pages['envios/index.html']
+        for document in ['peticion_reparacion', 'direccion_envio']:
+            with self.subTest(document=document):
+                self.assertNotIn(document, html)
+        steps = re.findall(r'<li>(.*?)</li>', re.search(r'<ol class="pg-steps">(.*?)</ol>', html, re.S).group(1), re.S)
+        self.assertIn('href="/solicitud.html?intencion=envio"', steps[0])
+        self.assertIn('aceptas ahí mismo las condiciones', steps[0])
+        self.assertIn('Escríbela por fuera de la caja', steps[1])
+        self.assertIn('No es obligatoria', steps[1])
+        self.assertIn('hoja de servicio', steps[3])
+        for name, text in [*self.pages.items(), ('esquema', (ROOT / 'assets/ayuda-embalaje.svg').read_text())]:
+            with self.subTest(page=name):
+                self.assertNotRegex(text, r'(?i)resumen (de solicitud|dentro|en la caja)|solo sirve para pruebas')
+                self.assertNotRegex(text, r'(?i)f[ií]rma(la|da)|imprímela|petición de reparación \(PDF\)')
+
+    def test_the_conditions_say_the_same_in_the_form_the_server_and_the_legal_page(self):
+        """The customer accepts them in the form; the server keeps its own copy with the request, and the legal page shows them."""
+        shown = re.search(r'<div id="repairTermsText">(.*?)</div>', (ROOT / 'solicitud.html').read_text()).group(1)
+        kept = re.search(r'const REPAIR_TERMS = \[(.*?)\];', (ROOT / 'backend/Intake.php').read_text(), re.S).group(1)
+        self.assertEqual(re.findall(r'<p>(.*?)</p>', shown), re.findall(r"'(.*?)',\n", kept))
+        legal = (ROOT / 'avisos-legales/index.html').read_text()
+        self.assertIn(shown, legal)
+        self.assertIn('id="envio-y-reparacion"', legal)
 
     def test_about_page_calls_menigar_a_laboratory_and_holds_the_moved_sections(self):
         html = self.pages['sobre-nosotros/index.html']

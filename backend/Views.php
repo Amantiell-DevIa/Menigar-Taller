@@ -357,6 +357,7 @@ final class Views
         [$inbound, $outbound] = self::logistics($c);
         if ($shipping) {
             $request = ['Qué pidió' => 'Preparar solicitud de envío', 'Llegada de la pieza' => $inbound, 'Devolución' => $outbound, 'Dirección' => $address, 'Devolver a' => $returnAddress, 'NIF/CIF' => $c['taxId']];
+            if ($accepted = Intake::acceptedTerms($p, (string) $row['created_at'])) $request['Condiciones'] = $accepted;
         } else {
             $request = ['Qué pidió' => 'Consultar mi pieza (orientación antes de enviarla)'];
             if ($address !== '') $request['Dirección'] = $address;
@@ -510,7 +511,7 @@ final class Views
                     'Accesorios declarados' => $u['x_accessories_declared'] ?: 'Solo la pieza',
                 ]) . '<p class="eq-sheet-quote"><strong>Qué le ocurre, según el cliente:</strong> ' . self::e($u['description']) . '</p></section>'
                 . '<section><h2>Recepción</h2><ul class="eq-checks">'
-                . '<li>Llega la caja</li><li>Embalaje correcto</li><li>Accesorios completos</li><li>Referencia comprobada en la etiqueta</li></ul>'
+                . '<li>Embalaje suficiente</li><li>Embalaje suficiente con daños</li><li>Embalaje insuficiente sin daños aparentes</li><li>Embalaje insuficiente y material dañado</li><li>Accesorios completos</li><li>Referencia comprobada en la etiqueta</li></ul>'
                 . '<p class="eq-sheet-line"><span>Qué llegó en el paquete</span>' . self::e($u['x_reception_notes'] ?: '') . '</p></section>'
                 . '<section><h2>Laboratorio y salida</h2>' . self::details([
                     'Estado' => OdooConnector::TECHNICAL_STATES[$u['x_technical_state']] ?? $u['x_technical_state'],

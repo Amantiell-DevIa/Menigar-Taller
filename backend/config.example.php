@@ -9,7 +9,7 @@ return [
     'baseUrl' => 'https://www.menigar.com',
     'secret' => '', // At least 32 random bytes, encoded as hex/base64; retain in backups.
     'dataDir' => __DIR__ . '/data', // Resolve this from the actual PRIVATE config location.
-    'termsVersion' => 'draft-2026-10-15',
+    'termsVersion' => 'draft-2027-01-01',
     'maxFileBytes' => 5 * 1024 * 1024,
     'maxTotalBytes' => 15 * 1024 * 1024,
     'maxFilesPerUnit' => 5,

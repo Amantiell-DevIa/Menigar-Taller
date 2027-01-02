@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import base64
 import json
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -11,7 +12,9 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.parse
+import urllib.request
 import uuid
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -65,13 +68,13 @@ class OdooSyncTests(unittest.TestCase):
     def staff(self):
         return {'Authorization': 'Basic ' + base64.b64encode(('test-staff:' + self.service.password).encode()).decode()}
 
-    def submit(self, email='taller@example.invalid', tax_id='B00000000', weight=0, answers=ABS_ANSWERS, finish=True, expected=201, **customer):
+    def submit(self, email='taller@example.invalid', tax_id='B00000000', weight=0, answers=ABS_ANSWERS, finish=True, expected=201, intent='repair', **customer):
         pdf = b'%PDF-1.4\n% isolated test\n' + (b'%' + b'0' * weight + b'\n' if weight else b'') + b'%%EOF'
         png = base.TestFormForTheTeamTests.tiny_png()
         unit = {'componentKey': 'abs', 'componentName': 'ABS y ESP', 'reference': '1K0 907 379 AD', 'manufacturer': 'ATE',
                 'symptoms': 'Testigo de ABS encendido fijo.', 'accessories': 'Sin soporte', 'dtc': '01276 C101E', 'answers': answers,
                 'attachments': [{'uploadKey': 'u0a0', 'name': 'etiqueta.pdf', 'mime': 'application/pdf', 'size': len(pdf)}]}
-        payload = {'idempotencyKey': uuid.uuid4().hex, 'intent': 'repair',
+        payload = {'idempotencyKey': uuid.uuid4().hex, 'intent': intent,
                    'customer': {'type': 'taller', 'name': 'Taller Inventado Norte S.L.', 'contact': 'Persona Inventada', 'email': email,
                                 'phone': '600 111 222', 'taxId': tax_id, 'address': 'Calle Inventada 12', 'city': 'Alcobendas',
                                 'postalCode': '28100', 'country': 'España', **customer},
@@ -152,6 +155,11 @@ class OdooSyncTests(unittest.TestCase):
         self.assertEqual(orders[0]['repair_properties']['menigar_matricula'], '0000 AAA')
         self.assertIn('<strong>Qué ocurre:</strong> Testigo de ABS', orders[0]['internal_notes'])
         self.assertIn('<strong>Referencia que indica el cliente:</strong> Sin identificar', orders[1]['internal_notes'])
+        # 1 Jan 2027: the conditions are accepted in the form; the order says when, and the request keeps the text.
+        for order in orders:
+            self.assertRegex(order['internal_notes'], r'<strong>Condiciones de envío y reparación:</strong> Aceptadas en la web el \d\d/\d\d/\d{4} \d\d:\d\d \(versión test-v1\)')
+        kept = json.loads(self.database('SELECT payload FROM requests WHERE reference=?', reference)[0][0])['acceptance']
+        self.assertEqual((kept['conditionsRead'], kept['version'], len(kept['text'])), (True, 'test-v1', 3))
         products = {p['id']: p['name'] for p in FakeOdoo.datos['product.product']}
         self.assertEqual(products[orders[1]['product_id']], 'Cuadros de instrumentos')
         attachments = FakeOdoo.datos['ir.attachment']
@@ -271,6 +279,22 @@ class OdooSyncTests(unittest.TestCase):
         self.assertEqual(self.sync_row(reference, 'sent')['state'], 'sent')
         self.assertEqual(len(FakeOdoo.datos['res.partner']), 2)
         self.assertNotIn('x_menigar_direccion_envio_id', FakeOdoo.datos['repair.order'][-1])
+
+    def test_a_consultation_followed_by_the_shipment_completes_one_card(self):
+        # A consultation asks for no NIF and no address; the shipment that follows brings them (2 Jan 2027).
+        self.submit(intent='consultation', tax_id='', address='', city='', postalCode='')
+        self.submit()
+        (card,) = FakeOdoo.datos['res.partner']
+        self.assertEqual((card['vat'], card['street'], card['zip'], card['city']), ('B00000000', 'Calle Inventada 12', '28100', 'Alcobendas'))
+        self.assertEqual({order['partner_id'] for order in FakeOdoo.datos['repair.order']}, {card['id']})
+        # What the card says is never changed, and with another email nothing is filled in: anyone may know a NIF.
+        card.update(street='Calle Antigua 1', phone=False)
+        self.submit()
+        self.assertEqual((card['street'], card['phone']), ('Calle Antigua 1', '600 111 222'))
+        card.update(street=False, zip=False, city=False, phone=False)
+        self.submit(email='otra@example.invalid')
+        self.assertEqual((card['street'], card['phone']), (False, False))
+        self.assertEqual(FakeOdoo.datos['res.partner'][-1]['parent_id'], card['id'])
 
     def test_the_nif_leads_a_card_without_nif_with_the_same_name_and_email_gets_it(self):
         # 9 Dec 2026, the team: the NIF is what finds and organises a customer. No second card for the same one.
@@ -454,6 +478,65 @@ class OdooSyncTests(unittest.TestCase):
         # The link's token is kept only until the email goes out.
         self.assertEqual(self.database('SELECT * FROM customer_copies'), [])
         self.assertEqual(self.scheduled()['emailsSent'], 0)
+
+    def team_mail(self, reference):
+        return json.loads((Path(self.service.config['dataDir']) / 'spool' / (reference + '.json')).read_text())
+
+    def where(self, path):
+        """Where a link of an email goes, for somebody who has not signed in anywhere."""
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *_): return None
+        try: answer = urllib.request.build_opener(Stay()).open(self.service.base + path)
+        except urllib.error.HTTPError as error: answer = error
+        with answer: return answer.status, answer.headers.get('Location')
+
+    def test_the_team_notice_opens_each_order_in_odoo(self):
+        self.database('DELETE FROM notifications')  # Those of other tests would go out first.
+        self.configure(notifications={'immediate': True, 'richEmail': True})
+        reference = self.submit(finish=False)
+        notice, link, panel = self.team_mail(reference), f'/equipo/orden/{reference}-P', f'/equipo/solicitudes/{reference}'
+        # The notice leaves before Odoo is asked: until then its buttons open the request's page, which asks for a login.
+        self.assertEqual(self.where(link + '1'), (302, panel))
+        self.client.finish(self.saved)
+        for number, order in enumerate(FakeOdoo.datos['repair.order'], 1):
+            self.assertIn(self.service.base + link + str(number), notice['body'])
+            self.assertIn(f'href="{self.service.base}{link}{number}"', notice['html'])
+            self.assertEqual(self.where(link + str(number)), (302, f"{self.service.config['odoo']['url']}/odoo/repairs/{order['id']}"))
+        # A reply to the notice would come back to MENIGAR: it says so, and how to answer the customer.
+        for part in (notice['body'], notice['html']):
+            self.assertIn('Enviar mensaje', part)
+            self.assertIn('No respondas a este aviso', part)
+            self.assertIn(self.service.base + panel, part)
+            self.assertNotIn('600 111 222', part)
+        self.assertEqual(self.where('/equipo/orden/SOL-20270102-ABCDEF01-P1'), (302, '/equipo/solicitudes/SOL-20270102-ABCDEF01'))
+        self.assertEqual([self.where(path)[0] for path in (panel, link + '1/datos.csv', '/equipo/orden/otra')], [401] * 3)
+
+    def test_a_team_notice_that_could_not_go_out_is_retried_by_the_scheduled_task(self):
+        self.database('DELETE FROM notifications')  # Those of other tests would go out first.
+        self.configure(notifications={'immediate': True, 'transport': 'sendmail'})
+        reference = self.submit()
+        state = lambda: self.database('SELECT state,attempts FROM notifications WHERE request_reference=?', reference)[0]
+        self.assertEqual(state(), ('retry', 1))
+        self.configure(notifications={'transport': 'spool'})
+        self.scheduled()
+        self.assertEqual(state(), ('retry', 1), 'aún no le toca')
+        self.database('UPDATE notifications SET next_attempt=0')
+        self.assertEqual(self.scheduled()['notices']['testSpooled'], 1)
+        self.assertEqual(state(), ('test_spooled', 2))
+
+    def test_the_team_notice_goes_out_even_without_the_odoo_part(self):
+        # An upload that leaves OdooSync.php behind must not silence MENIGAR's notices.
+        self.database('DELETE FROM notifications')
+        reference = self.submit()
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / 'backend'
+            shutil.copytree(ROOT / 'backend', copy, ignore=shutil.ignore_patterns('OdooSync.php'))
+            result = subprocess.run([base.PHP, str(copy / 'bin/notify.php'), '--config', str(self.service.config_path), '--public-root', str(ROOT)],
+                                    capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)['testSpooled'], 1)
+        self.assertIn(f'/equipo/solicitudes/{reference}', self.team_mail(reference)['body'])
+        self.assertNotIn('Odoo', self.team_mail(reference)['body'])
 
     def test_the_backend_runs_on_the_sqlite_of_the_hosting(self):
         # Hostytec has SQLite 3.26 (this computer, a newer one): these came later.

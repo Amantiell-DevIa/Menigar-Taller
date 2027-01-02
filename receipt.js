@@ -10,11 +10,10 @@
   const headers = {Authorization: 'Bearer ' + token, 'X-Receipt-Token': token};
   const rows = (values, cls = 'doc-dl') => '<dl class="' + cls + '">' + values.map(([label, value]) => '<dt>' + escape(label) + '</dt><dd class="pre">' + escape(value || 'No indicado') + '</dd>').join('') + '</dl>';
   const vehicleLabel = v => [v.brand, v.modelUnknown ? 'Modelo desconocido' : v.model].filter(Boolean).join(' · ');
-  const formatDate = iso => {
-    const raw = String(iso || '').slice(0, 10);
-    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    return m ? `${m[3]}/${m[2]}/${m[1]}` : (raw || 'Hoy');
-  };
+  // Madrid time: the server saves the hour in UTC, and just after midnight that is still the day before.
+  const madrid = (iso, options) => { const date = new Date(iso || ''); return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('es-ES', {timeZone:'Europe/Madrid',day:'2-digit',month:'2-digit',year:'numeric',...options}); };
+  const formatDate = iso => madrid(iso) || 'Hoy';
+  const formatTime = iso => madrid(iso, {hour:'2-digit',minute:'2-digit'}).replace(',', ' a las');
   const address = (c, prefix = '') => {
     const parts = [c[prefix ? 'returnAddress' : 'address'],c[prefix ? 'returnPostalCode' : 'postalCode'],c[prefix ? 'returnCity' : 'city'],...(!prefix ? [c.province] : [])].filter(Boolean);
     // A default country alone is not a postal or return address.
@@ -40,7 +39,7 @@
     let html = '<div class="receipt-tools no-print">'
       + '<a class="receipt-back" href="' + escape(apiBase || '/') + '">← Volver a la web</a>'
       + '<div class="receipt-tools-actions">'
-      + '<button type="button" id="printReceipt" class="btn-print-main">' + (shipping ? 'Imprimir o guardar en PDF (hoja y etiqueta)' : 'Imprimir o guardar en PDF') + '</button>'
+      + '<button type="button" id="printReceipt" class="btn-print-main">' + (shipping ? 'Guardar en PDF o imprimir la etiqueta' : 'Guardar en PDF o imprimir') + '</button>'
       + '</div>'
       + '</div>';
 
@@ -72,6 +71,16 @@
       html += '<section class="doc-banner-consult">'
         + '<strong>Consulta técnica registrada correctamente:</strong> Nuestro equipo de laboratorio revisará los síntomas y fotografías adjuntas y se pondrá en contacto contigo por correo o teléfono para confirmarte viabilidad y presupuesto orientativo antes de enviar la pieza.'
         + '</section>';
+    }
+
+    if (shipping) {
+      const codes = unitsCount > 1 ? ' Si van varias piezas, marca cada una con su código (' + escape(data.reference) + '-P1, -P2…).' : '';
+      html += '<section class="doc-next"><h2 class="doc-section-heading">Qué tienes que hacer ahora</h2>'
+        + '<div class="doc-steps" role="list" aria-label="Pasos para enviar tu paquete">'
+        + '<div class="doc-step" role="listitem"><span>1</span><div><strong>Escribe tu referencia en la caja</strong><p>Por fuera y bien visible: <strong class="doc-nowrap">' + escape(data.reference) + '</strong>. Si tienes impresora, puedes pegar la etiqueta del final; no es obligatorio.</p></div></div>'
+        + '<div class="doc-step" role="listitem"><span>2</span><div><strong>Protege la pieza</strong><p>Conectores cubiertos y sin holgura en la caja. Mete solo los accesorios que has declarado y vacía los líquidos si es un ABS hidráulico o una mecatrónica.' + codes + '</p></div></div>'
+        + '<div class="doc-step" role="listitem"><span>3</span><div><strong>Envíanos el paquete</strong><p>Por tu agencia (recomendamos <strong>MRW</strong>) o en mano a C/ José Echegaray 16, Edificio A1, Planta 2.ª, Nave 4, 28100 Alcobendas (Madrid). <strong>La vuelta la gestiona MENIGAR.</strong></p></div></div>'
+        + '</div></section>';
     }
 
     const postalAddress = address(c), returnAddress = c.returnDifferent ? address(c, 'return') : postalAddress;
@@ -145,52 +154,21 @@
     });
     html += '</section>';
 
+    let label = '';
     if (shipping) {
-      // The legal note, signature and reception check of the paper form, kept word for word in meaning.
-      html += '<section class="doc-legal">'
-        + '<h2>4. Nota legal y firma</h2>'
-        + '<p>El solicitante arriba indicado declara que son ciertos los datos aportados para la reparación de este material. La falsificación de estos datos puede ser un delito penado por la ley. La alteración de datos para modificar el precio de las cosas es ilegal y acarrea responsabilidades penales.</p>'
-        + '<p>Desarrollos Digitales Menigar, S.L. no se hace responsable de la autenticidad de estos datos, ya que no puede comprobarlos, por lo que el único responsable de los mismos es el firmante de esta petición de reparación, que exime a Desarrollos Digitales Menigar, S.L. de cualquier responsabilidad que se derive de su falta de veracidad.</p>'
-        + '<p><strong>El solicitante arriba indicado declara estar enterado de las condiciones legales que acarrea esta reparación.</strong></p>'
-        // The stamp is only for workshops and companies; a private customer just signs.
-        + '<div class="doc-sign-grid' + (c.type === 'taller' ? '' : ' is-private') + '">'
-        + '<div class="doc-sign-box doc-sign-date"><span>Fecha</span><strong>' + escape(formatDate(data.createdAt)) + '</strong></div>'
-        + '<div class="doc-sign-box"><span>Firma</span></div>'
-        + (c.type === 'taller' ? '<div class="doc-sign-box"><span>Sello del taller o empresa</span></div>' : '')
-        + '</div>'
-        + '<p class="doc-legal-required">Sin esta petición firmada no podemos empezar la reparación. Métela en la caja con el material o envíala firmada a <strong>informacion@menigar.com</strong> indicando la referencia <strong>' + escape(data.reference) + '</strong>.</p>'
-        + '</section>';
+      // 1 Jan 2027: the conditions are accepted in the form, so nothing is printed, signed or put in the box.
+      const acceptance = data.acceptance || {};
+      if (Array.isArray(acceptance.text) && acceptance.text.length) {
+        html += '<section class="doc-legal">'
+          + '<h2>4. Condiciones de envío y reparación</h2>'
+          + acceptance.text.map(text => '<p>' + escape(text) + '</p>').join('')
+          + '<p class="doc-legal-accepted"><strong>Aceptadas en la web por ' + escape(c.contact || c.name) + '</strong> el ' + escape(formatTime(data.createdAt)) + ' (versión ' + escape(acceptance.version) + '). No hace falta firmar este documento.</p>'
+          + '</section>';
+      }
 
-      html += '<section class="doc-reception" aria-label="A rellenar por el personal de recepción de MENIGAR">'
-        + '<h2>A rellenar por el personal de recepción de MENIGAR</h2>'
-        + '<ul class="doc-check-grid">'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>Embalaje suficiente</span></li>'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>Embalaje suficiente con daños</span></li>'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>Embalaje insuficiente sin daños aparentes</span></li>'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>Embalaje insuficiente y material dañado</span></li>'
-        + '</ul>'
-        + '</section>';
-
-      // Page 2 (print): what the customer does with the box, then the label for the outside.
-      html += '<section class="doc-customer-page">'
-        + '<h2 class="doc-section-heading">Cómo preparar el paquete</h2>'
-        + '<div class="doc-steps" role="list" aria-label="Pasos para preparar tu paquete">'
-        + '<div class="doc-step" role="listitem"><span>1</span><div><strong>Firma la petición y métela en la caja</strong><p>Firma la hoja anterior (apartado 4) y métela en la caja junto con la(s) pieza(s) bien protegida(s).</p></div></div>'
-        + '<div class="doc-step" role="listitem"><span>2</span><div><strong>Pega la etiqueta exterior</strong><p>Recorta la etiqueta de abajo por la línea de puntos (✂️) y pégala con precinto transparente por fuera del paquete.</p></div></div>'
-        + '<div class="doc-step" role="listitem"><span>3</span><div><strong>Envío inicial y devolución MRW</strong><p>Envíanos el paquete por tu cuenta (recomendamos <strong>MRW</strong>) o en mano en Alcobendas. <strong>MENIGAR gestiona el envío final de vuelta por MRW.</strong></p></div></div>'
-        + '</div>'
-        + '<section class="doc-checklist">'
-        + '<h2>Antes de cerrar la caja</h2>'
-        + '<ul class="doc-check-grid">'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>He <strong>firmado</strong> la <strong>petición de reparación</strong> (<span class="doc-nowrap">' + escape(data.reference) + '</span>) y la he metido en la caja.</span></li>'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>La pieza va envuelta en burbuja con los conectores/pines protegidos y sin holgura.</span></li>'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>He incluido únicamente los accesorios declarados en cada unidad.</span></li>'
-        + '<li><span class="doc-checkbox" aria-hidden="true"></span><span>He pegado la <strong>etiqueta exterior</strong> por fuera del paquete.</span></li>'
-        + '</ul>'
-        + '</section>';
-
-      html += '<section class="box-outer-label" aria-label="Etiqueta recortable para exterior de caja">'
-        + '<div class="box-cut-line"><span>✂️ RECORTAR POR ESTA LÍNEA Y PEGAR EN EL EXTERIOR DE LA CAJA (O ENTREGAR EN MOSTRADOR)</span></div>'
+      // After the footer, and on its own page when printed: whoever has a printer prints only this one.
+      label = '<section class="box-outer-label" aria-label="Etiqueta recortable para exterior de caja">'
+        + '<div class="box-cut-line"><span>✂️ ETIQUETA OPCIONAL: RECORTA Y PÉGALA POR FUERA DE LA CAJA</span></div>'
         + '<div class="box-label-card">'
         + '<div class="box-label-top">'
         + '<div class="box-label-sender">'
@@ -220,13 +198,13 @@
         + '<span><strong>Devolución final:</strong> ' + escape(outboundText) + '</span>'
         + '</div>'
         + '</div>'
-        + '</section>'
         + '</section>';
     }
 
     html += '<footer class="doc-footer">'
       + '<p>Documento generado digitalmente por el sistema de recepción de <strong>MENIGAR</strong> · Referencia <strong>' + escape(data.reference) + '</strong>. La revisión física de la unidad en banco de pruebas determinará el diagnóstico técnico y el presupuesto final antes de intervenir.</p>'
       + '</footer>'
+      + label
       + '</article>';
 
     root.innerHTML = html;

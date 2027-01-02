@@ -42,6 +42,10 @@
 .request-step input:focus-visible,.request-step textarea:focus-visible,.request-step select:focus-visible{outline:3px solid var(--action,#0066db);outline-offset:2px}
 .request-step [aria-invalid=true]{border-color:#b42318!important}
 .request-step input:disabled{background:var(--p-ivory-2,#ddecfb)!important;color:var(--p-ink-3,#5a6488)!important;cursor:not-allowed}
+.email-hint{margin:0;font-size:13.5px;line-height:1.5;color:var(--p-ink,#041637);overflow-wrap:anywhere}
+.email-hint:empty{display:none}
+.email-hint button{min-height:32px;padding:4px 2px;border:0;background:none;color:var(--action,#0066db);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.email-hint button:focus-visible{outline:2px solid var(--action,#0066db);outline-offset:2px}
 .request-step small,.request-step .input-help{color:var(--p-ink-3,#5a6488);font-size:13.5px;font-weight:400;line-height:1.55}
 .optional-details{margin-top:18px;border-top:1px solid var(--p-line,#d6e4f5);padding-top:14px}
 .optional-details summary{color:var(--action,#0066db);cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
@@ -100,6 +104,11 @@
 .review-box-preview p{margin:6px 0 0}
 .review-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
 .review-grid .review-block{margin:0}
+.request-terms{margin-top:22px;padding:16px 18px;border:1px solid var(--p-line,#d8e1ed);border-radius:12px;background:#f6f9fc}
+.request-terms[hidden]{display:none}
+.request-terms h3{margin:0 0 8px;font-size:15px}
+.request-terms p{margin:0 0 8px;color:var(--p-ink-2,#3d4868);font-size:13.5px;line-height:1.55}
+.request-terms p:last-child{margin-bottom:0}
 .request-acknowledgements{margin-top:22px}
 .request-acknowledgements label{font-size:13.5px;font-weight:400}
 .request-acknowledgements a{text-decoration:underline;color:var(--action,#0066db)}
@@ -186,11 +195,6 @@
 .doc-unit-badge{padding:4px 10px;border-radius:6px;background:#fff;color:#0f2438;font:800 12.5px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .doc-unit-files{padding:8px 14px 10px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12.5px}
 .doc-unit-files ul{margin:4px 0 0;padding-left:18px}
-.doc-checklist{margin:16px 0;padding:12px 16px;border:1.5px solid #0f2438;border-radius:8px;background:#f8fafc;break-inside:avoid}
-.doc-checklist h2{margin:0 0 8px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#0f2438}
-.doc-check-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;font-size:12px;color:#1e293b}
-.doc-check-grid li{display:flex;align-items:flex-start;gap:8px;line-height:1.35}
-.doc-checkbox{display:inline-block;width:13px;height:13px;border:1.8px solid #0f2438;border-radius:3px;background:#fff;flex-shrink:0;margin-top:2px}
 .box-outer-label{margin-top:20px;padding-top:14px;border-top:2.5px dashed #0f2438;break-inside:avoid}
 .box-cut-line{font-size:11px;font-weight:800;letter-spacing:.07em;color:#0f2438;margin-bottom:8px;text-transform:uppercase;text-align:center}
 .box-label-card{border:2.5px solid #0f2438;border-radius:10px;overflow:hidden;background:#fff}
@@ -216,7 +220,7 @@
 
 @media(max-width:720px){
   .doc-sheet{padding:20px 16px}
-  .doc-header,.box-label-top,.box-label-dest,.doc-grid-2,.doc-steps,.doc-check-grid{grid-template-columns:1fr;display:grid}
+  .doc-header,.box-label-top,.box-label-dest,.doc-grid-2,.doc-steps{grid-template-columns:1fr;display:grid}
   .doc-ref-box{text-align:left}
   .doc-ref-meta{justify-content:flex-start}
   .receipt dl.doc-dl{grid-template-columns:120px minmax(0,1fr)!important}
@@ -238,7 +242,6 @@
   .doc-unit-card{margin-bottom:8px}
   .doc-unit-header{padding:6px 10px}
   .doc-unit-header h3{font-size:10pt}
-  .doc-checklist{margin:8px 0;padding:8px 12px}
   .box-outer-label{margin-top:10px;padding-top:10px;border-top:2px dashed #000}
   .box-label-top,.box-label-dest{padding:10px 12px}
   .box-label-dest h2{font-size:13pt}
@@ -250,28 +253,15 @@
 .doc-test-banner{margin:0 0 16px;padding:10px 16px;border:2px dashed #b45309;border-radius:8px;background:#fff4d6;color:#6b4200;font-size:14px}
 @media print{.doc-test-banner{background:none;color:#000;border-color:#000}}
 
-/* Legal note, signature and reception check of the paper «Petición de reparación». */
+/* Conditions the customer accepted in the form. */
 .doc-legal{margin:16px 0;padding:12px 16px;border:1.5px solid #0f2438;border-radius:8px;break-inside:avoid}
-.doc-legal h2,.doc-reception h2{margin:0 0 8px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#0f2438}
+.doc-legal h2{margin:0 0 8px;font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#0f2438}
 .doc-legal p{margin:0 0 6px;font-size:11.5px;line-height:1.45;color:#1e293b}
-.doc-sign-grid{display:grid;grid-template-columns:1fr 1.4fr 1.4fr;gap:10px;margin:10px 0 8px}
-.doc-sign-box{min-height:78px;border:1.5px solid #94a3b8;border-radius:6px;padding:6px 10px}
-.doc-sign-box span{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#475569}
-.doc-sign-box strong{display:block;margin-top:6px;font-size:13px;color:#0f172a}
-.doc-legal p.doc-legal-required{margin:0;padding:8px 12px;background:#0f2438;border-radius:6px;color:#fff;font-size:11.5px}
-.doc-legal p.doc-legal-required strong{color:#fff}
-.doc-reception{margin:0 0 16px;padding:10px 16px;border:1.5px dashed #64748b;border-radius:8px;break-inside:avoid}
-.doc-reception h2{color:#475569}
-@media(max-width:720px){.doc-sign-grid{grid-template-columns:1fr}}
+.doc-legal p.doc-legal-accepted{margin:10px 0 0;padding-top:8px;border-top:1px solid #cbd5e1;font-size:12px;color:#0f172a}
 @media print{
   .doc-legal{margin:8px 0;padding:8px 12px}
-  .doc-legal h2,.doc-reception h2{font-size:8.5pt;margin-bottom:5px}
+  .doc-legal h2{font-size:8.5pt;margin-bottom:5px}
   .doc-legal p{font-size:7.5pt;margin-bottom:4px}
-  .doc-sign-grid{grid-template-columns:1fr 1.4fr 1.4fr!important;margin:6px 0}
-  .doc-sign-box{min-height:20mm}
-  .doc-legal p.doc-legal-required{font-size:8pt;padding:6px 10px}
-  .doc-reception{margin:0 0 8px;padding:6px 12px}
-  .doc-reception .doc-check-grid{font-size:8pt}
 }
 
 /* The generic «.receipt h2» size (21px) was winning over the sheet's own section titles. */
@@ -281,16 +271,13 @@
   .receipt .doc-panel-title{font-size:8.5pt}
   .receipt .doc-section-heading{font-size:9pt}
   .doc-unit-files{display:none}
-  /* Page 1: the signed request that goes inside the box. Page 2: the label for the outside. */
-  .doc-customer-page{break-before:page}
+  /* Page 1: the receipt the customer keeps. Page 2: the optional label for the outside of the box. */
+  .box-outer-label{break-before:page}
   .doc-sheet>.doc-test-banner{margin-bottom:6px}
 }
 
-.doc-customer-page{margin-top:22px}
-.doc-customer-page>.doc-section-heading{margin-bottom:10px}
-
 .doc-nowrap{white-space:nowrap}
-/* Page 1 holds the whole signed request with one piece, like the paper form. */
+/* Page 1 holds the whole receipt with one piece. */
 @media print{
   .doc-company{font-size:7.5pt;line-height:1.35}
   .doc-logo{height:44px;margin-bottom:6px;border-radius:6px}
@@ -298,13 +285,13 @@
   .receipt dl.doc-dl{grid-template-columns:132px minmax(0,1fr)!important}
   .receipt .doc-unit-card{margin-top:0;padding-top:0}
   .receipt .doc-section-heading{margin:8px 0 5px}
-  .doc-sign-box{min-height:17mm}
   .doc-legal{margin:6px 0}
+  .doc-step{font-size:8pt;line-height:1.35}
+  .doc-step>div>strong{font-size:8.5pt}
+  .doc-legal p.doc-legal-accepted{margin-top:6px;padding-top:5px;font-size:8pt}
+  .doc-footer{margin-top:6px;padding-top:5px;font-size:7pt}
 }
 
-/* Private customers sign without a stamp box. */
-.doc-sign-grid.is-private{grid-template-columns:1fr 2fr}
-@media print{.doc-sign-grid.is-private{grid-template-columns:1fr 2fr!important}}
 /* Extra questions for ABS and engine ECUs, and optional vehicle fields. */
 .unit-questions{margin:18px 0;padding:16px 18px;border:1px solid var(--p-line,#d8e1ed);border-radius:10px;background:#f6f9fc}
 .unit-questions legend{padding:0 6px;font-weight:700;color:#0a192f}
@@ -323,9 +310,7 @@
 @media print{
   .doc-test-banner{margin:0 0 6px;padding:4px 10px;font-size:8pt}
   .doc-header{margin-bottom:8px;padding-bottom:6px}
-  .doc-sign-box{min-height:15mm}
   .doc-legal p{font-size:7pt;line-height:1.35}
   .doc-legal{padding:6px 10px}
-  .doc-reception{padding:4px 10px}
   .doc-grid-2{margin-bottom:6px!important}
 }

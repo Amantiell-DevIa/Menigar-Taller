@@ -38,6 +38,11 @@ final class Notifications
         $when = self::madridTime((string) ($row['created_at'] ?? ''));
         $inbound = ($c['deliveryMethod'] ?? '') === 'entrega_mano' ? 'La entrega en mano en Alcobendas' : 'La envía por mensajería por su cuenta';
         $outbound = ($c['returnMethod'] ?? '') === 'recogida_mano' ? 'La recoge en mano en Alcobendas' : 'MENIGAR la devuelve por MRW';
+        // Each piece is an order in Odoo, with the contact, the photos and «Enviar mensaje». The link looks for the order when
+        // it is pressed: this notice leaves before Odoo is asked, so MENIGAR hears of the request even if Odoo is down.
+        $inOdoo = class_exists(OdooSync::class) && (new OdooSync($this->intake))->configured();
+        $orderUrl = static fn(int $number): string => str_replace('/equipo/solicitudes/', '/equipo/orden/', $staffUrl) . '-P' . $number;
+        $open = static fn(int $number): string => $unitCount === 1 ? 'Abrir la orden en Odoo' : 'Abrir en Odoo la pieza ' . $number;
         $declared = static fn(array $u): string => ($u['unknownReference'] ?? false) || !($u['reference'] ?? '') ? 'Sin identificar' : (string) $u['reference'];
 
         $subject = $prefix . 'MENIGAR · ' . $kind . ' ' . $reference . ' · ' . $pieces . ($vehicle !== '' ? ' · ' . $vehicle : '');
@@ -70,7 +75,15 @@ final class Notifications
             $lines[] = '  Fotos o documentos: ' . ($attachments ?: 'ninguno');
             $lines[] = '';
         }
-        $lines[] = 'Datos de contacto, fotos y ficha completa (pide tu usuario del equipo):';
+        if ($inOdoo) {
+            foreach ($units as $idx => $u) $lines[] = $open($idx + 1) . ': ' . $orderUrl($idx + 1);
+            $lines[] = 'Ahí están el contacto, las fotos y los mensajes. Para contestar al cliente, pulsa «Enviar mensaje» en la orden.';
+            $lines[] = 'No respondas a este aviso: la respuesta volvería a MENIGAR y el cliente no la recibiría.';
+            $lines[] = '';
+            $lines[] = 'Si Odoo no se abre, la copia de la web (pide tu usuario del equipo):';
+        } else {
+            $lines[] = 'Datos de contacto, fotos y ficha completa (pide tu usuario del equipo):';
+        }
         $lines[] = $staffUrl;
         $lines[] = '';
         $lines[] = 'Este aviso no confirma una orden de reparación ni un pago.';
@@ -101,6 +114,16 @@ final class Notifications
             . ($shipping ? '<tr><td style="' . $label . '">Llegada de la pieza</td><td style="' . $cell . '">' . $e($inbound) . '</td></tr>'
                 . '<tr><td style="' . $label . '">Devolución</td><td style="' . $cell . '">' . $e($outbound) . '</td></tr>' : '');
 
+        $button = static fn(string $url, string $text): string => '<a href="' . $e($url) . '" style="display:inline-block;margin:0 8px 8px 0;background:#0f3852;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;">' . $e($text) . '</a>';
+        $note = static fn(string $text): string => '<p style="margin:0 0 6px;font-size:13px;color:#3d5163;">' . $text . '</p>';
+        $actions = $inOdoo
+            ? '<p style="margin:18px 0 2px;">' . implode('', array_map(static fn(int $idx): string => $button($orderUrl($idx + 1), $open($idx + 1)), array_keys($units))) . '</p>'
+                . $note('Ahí están el contacto, las fotos y los mensajes. Para contestar al cliente, pulsa <strong>Enviar mensaje</strong> en la orden.')
+                . $note('<strong>No respondas a este aviso:</strong> la respuesta volvería a MENIGAR y el cliente no la recibiría.')
+                . '<p style="margin:0;font-size:12px;color:#586f82;">Si Odoo no se abre, tienes <a href="' . $e($staffUrl) . '" style="color:#0f5c8a;">la copia de la web</a>, con tu usuario del equipo. Este aviso no confirma una orden de reparación ni un pago.</p>'
+            : '<p style="margin:18px 0 6px;">' . $button($staffUrl, 'Abrir la ficha completa') . '</p>'
+                . '<p style="margin:0;font-size:12px;color:#586f82;">Los datos de contacto y las fotos están en la ficha, con tu usuario del equipo. Este aviso no confirma una orden de reparación ni un pago.</p>';
+
         $html = '<div style="font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #d5dfe8;border-radius:12px;overflow:hidden;color:#162633;">'
             . ($test ? '<div style="background:#fff4d6;color:#7a4b00;padding:10px 24px;font-size:13px;font-weight:700;">PRUEBA: esta solicitud viene del formulario de prueba. No es un cliente real.</div>' : '')
             . '<div style="background:#0b1e2d;color:#ffffff;padding:20px 24px;">'
@@ -111,8 +134,7 @@ final class Notifications
             . '<div style="padding:20px 24px;">'
             . '<table style="width:100%;border-collapse:collapse;font-size:13px;color:#1e3342;margin-bottom:16px;">' . $rows . '</table>'
             . $unitsHtml
-            . '<p style="margin:18px 0 6px;"><a href="' . $e($staffUrl) . '" style="display:inline-block;background:#0f3852;color:#ffffff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;">Abrir la ficha completa</a></p>'
-            . '<p style="margin:0;font-size:12px;color:#586f82;">Los datos de contacto y las fotos están en la ficha, con tu usuario del equipo. Este aviso no confirma una orden de reparación ni un pago.</p>'
+            . $actions
             . '</div></div>';
 
         return ['subject' => $subject, 'body' => implode("\r\n", $lines) . "\r\n", 'html' => $html];
@@ -178,9 +200,10 @@ final class Notifications
         $vehicle = trim(($v['brand'] ?? '') . ' ' . (($v['modelUnknown'] ?? false) ? '(modelo por identificar)' : ($v['model'] ?? '')));
         $address = 'C/ José Echegaray 16, Edificio A1, Planta 2.ª, Nave 4 · 28100 Alcobendas (Madrid)';
         $subject = ($test ? 'PRUEBA · ' : '') . 'MENIGAR · Hemos recibido tu ' . ($shipping ? 'petición de reparación ' : 'consulta ') . $reference;
+        $accepted = Intake::acceptedTerms($payload, $created);
         $steps = $shipping ? [
-            'Abre tu petición de reparación con el enlace de abajo, imprímela y fírmala.',
-            'Métela en la caja con la pieza bien protegida y pega la etiqueta por fuera.',
+            'Escribe la referencia ' . $reference . ' por fuera de la caja, bien visible. Si tienes impresora, en el enlace de abajo hay una etiqueta lista para pegar.',
+            'Protege bien la pieza: conectores cubiertos y sin holgura dentro de la caja.',
             'Envíanos el paquete (recomendamos MRW) o tráelo en mano a: ' . $address . '.',
             'Cuando la pieza llegue al laboratorio te enviaremos por correo la hoja de servicio.',
         ] : [
@@ -212,12 +235,13 @@ final class Notifications
         $lines = [];
         if ($test) array_push($lines, 'PRUEBA: este correo viene del formulario de prueba de MENIGAR. No envíes ninguna pieza con él.', '');
         array_push($lines, 'Hola' . ($name !== '' ? ' ' . $name : '') . ':', '',
-            'Hemos recibido tu ' . ($shipping ? 'petición de reparación' : 'consulta') . ' con la referencia ' . $reference . '.', '', 'Qué pasa ahora:');
+            'Hemos recibido tu ' . ($shipping ? 'petición de reparación' : 'consulta') . ' con la referencia ' . $reference . '.' . ($accepted !== '' ? ' Has aceptado las condiciones en la web: no hay que imprimir ni firmar nada.' : ''), '', 'Qué pasa ahora:');
         foreach ($steps as $i => $step) $lines[] = ($i + 1) . '. ' . $step;
-        array_push($lines, '', ($shipping ? 'Tu petición de reparación (para imprimir y firmar): ' : 'Tu solicitud: ') . $sheetUrl,
+        array_push($lines, '', ($shipping ? 'Tu resguardo y la etiqueta: ' : 'Tu solicitud: ') . $sheetUrl,
             'Este enlace es personal: no lo compartas.', '', 'Lo que nos has enviado:');
         foreach ($rows as $label => $value) $lines[] = $label . ': ' . $value;
         foreach ($pieces as $piece) { $lines[] = ''; foreach ($piece as $label => $value) $lines[] = $label . ': ' . $value; }
+        if ($accepted !== '') array_push($lines, '', 'Condiciones de envío y reparación. ' . $accepted . ':', ...$payload['acceptance']['text']);
         array_push($lines, '', 'Si algo no es correcto, responde a este correo o llámanos al 91 662 27 81.', '', 'MENIGAR · Laboratorio de electrónica del automóvil', $address);
 
         $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -233,14 +257,16 @@ final class Notifications
             . '<div style="font-size:24px;font-weight:800;">' . $e($reference) . '</div></div>'
             . '<div style="padding:22px 24px;font-size:15px;line-height:1.55;">'
             . '<p style="margin:0 0 12px;">Hola' . ($name !== '' ? ' ' . $e($name) : '') . ':</p>'
-            . '<p style="margin:0 0 16px;">Hemos recibido tu ' . ($shipping ? 'petición de reparación' : 'consulta') . '. Guarda este correo: lleva tu referencia y el enlace a tu solicitud.</p>'
+            . '<p style="margin:0 0 16px;">Hemos recibido tu ' . ($shipping ? 'petición de reparación' : 'consulta') . '. ' . ($accepted !== '' ? 'Has aceptado las condiciones en la web: no hay que imprimir ni firmar nada. ' : '') . 'Guarda este correo: lleva tu referencia y el enlace a tu solicitud.</p>'
             . '<p style="margin:0 0 6px;font-weight:700;">Qué pasa ahora</p><ol style="margin:0 0 18px;padding-left:20px;">'
             . implode('', array_map(static fn($step) => '<li style="margin:0 0 6px;">' . $e($step) . '</li>', $steps)) . '</ol>'
             . '<p style="margin:0 0 6px;"><a href="' . $e($sheetUrl) . '" style="display:inline-block;background:#0f3852;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:700;">'
-            . ($shipping ? 'Abrir e imprimir mi petición de reparación' : 'Ver mi solicitud') . '</a></p>'
+            . ($shipping ? 'Ver mi resguardo y la etiqueta' : 'Ver mi solicitud') . '</a></p>'
             . '<p style="margin:0 0 22px;font-size:12px;color:#586f82;">Este enlace es personal: no lo compartas.</p>'
             . '<p style="margin:0 0 8px;font-weight:700;">Lo que nos has enviado</p>' . $table($rows)
             . implode('', array_map(static fn($piece) => '<div style="margin:14px 0 0;padding:12px 16px;border:1px solid #d5dfe8;border-radius:10px;background:#f8fbfd;">' . $table($piece) . '</div>', $pieces))
+            . ($accepted !== '' ? '<p style="margin:22px 0 6px;font-weight:700;">Condiciones de envío y reparación</p><p style="margin:0 0 8px;font-size:13px;color:#1e3342;">' . $e($accepted) . '.</p>'
+                . implode('', array_map(static fn($text) => '<p style="margin:0 0 8px;font-size:12px;color:#586f82;">' . $e($text) . '</p>', $payload['acceptance']['text'])) : '')
             . '<p style="margin:22px 0 0;font-size:13px;color:#586f82;">Si algo no es correcto, responde a este correo o llámanos al <strong>91 662 27 81</strong>.<br>MENIGAR · Laboratorio de electrónica del automóvil · ' . $e($address) . '</p>'
             . '</div></div>';
         return ['subject' => $subject, 'body' => implode("\r\n", $lines) . "\r\n", 'html' => $html];

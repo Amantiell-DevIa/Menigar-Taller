@@ -14,6 +14,14 @@ final class HttpError extends RuntimeException
 
 final class Intake
 {
+    /** What the customer accepts in the form to send a piece. Same words as «repairTermsText» in solicitud.html (a test checks it);
+     *  whoever changes them also changes «termsVersion» in the configuration. */
+    public const REPAIR_TERMS = [
+        'El solicitante declara que son ciertos los datos aportados para la reparación de este material. La falsificación de estos datos puede ser un delito penado por la ley. La alteración de datos para modificar el precio de las cosas es ilegal y acarrea responsabilidades penales.',
+        'Desarrollos Digitales Menigar, S.L. no se hace responsable de la autenticidad de estos datos, ya que no puede comprobarlos, por lo que el único responsable de los mismos es quien envía esta petición de reparación, que exime a Desarrollos Digitales Menigar, S.L. de cualquier responsabilidad que se derive de su falta de veracidad.',
+        'El presupuesto final se confirma al revisar la pieza.',
+    ];
+
     public readonly PDO $db;
     public readonly array $limits;
     public readonly string $storage;
@@ -54,10 +62,10 @@ final class Intake
             || !preg_match('~^https?://[^/]+$~D', $config['baseUrl'] ?? '')
             || parse_url($config['baseUrl'], PHP_URL_USER) !== null
             || ($config['mode'] === 'production' && !str_starts_with($config['baseUrl'], 'https://'))) {
-            throw new HttpError(503, 'El servicio de solicitudes todavía no está habilitado. Contacta con el taller.');
+            throw new HttpError(503, 'El servicio de solicitudes todavía no está habilitado. Contacta con el laboratorio.');
         }
         if (!extension_loaded('pdo_sqlite') || !extension_loaded('fileinfo')) {
-            throw new HttpError(503, 'El servicio de solicitudes no está disponible. Contacta con el taller.');
+            throw new HttpError(503, 'El servicio de solicitudes no está disponible. Contacta con el laboratorio.');
         }
         $directory = $config['dataDir'] ?? '';
         if (!$directory || !str_starts_with($directory, DIRECTORY_SEPARATOR)) throw new HttpError(503, 'Configuración privada pendiente.');
@@ -180,7 +188,7 @@ SQL);
         $row = $this->one('SELECT count FROM rate_limits WHERE bucket=? AND window=?', [$bucket, $window]);
         if (($row['count'] ?? 0) >= $limit) {
             header('Retry-After: ' . max(60, ($window + $seconds) - time()));
-            throw new HttpError(429, 'Se han realizado varios intentos. Espera unos minutos o contacta con el taller.');
+            throw new HttpError(429, 'Se han realizado varios intentos. Espera unos minutos o contacta con el laboratorio.');
         }
     }
 
@@ -193,7 +201,7 @@ SQL);
             $row = $this->one('SELECT count FROM rate_limits WHERE bucket=? AND window=?', [$bucket, $window]);
             if (($row['count'] ?? 0) >= $limit) {
                 header('Retry-After: ' . max(60, ($window + $seconds) - time()));
-                throw new HttpError(429, 'Se han realizado varios intentos. Espera unos minutos o contacta con el taller.');
+                throw new HttpError(429, 'Se han realizado varios intentos. Espera unos minutos o contacta con el laboratorio.');
             }
             $this->execute('INSERT OR REPLACE INTO rate_limits VALUES (?,?,?)', [$bucket, $window, ($row['count'] ?? 0) + 1]);
             $this->execute('DELETE FROM rate_limits WHERE window < ?', [time() - 86400]);
@@ -311,12 +319,23 @@ SQL);
         if (($raw['acceptance']['version'] ?? '') !== ($this->config['termsVersion'] ?? 'draft')) throw new HttpError(422, 'Las condiciones de la solicitud han cambiado. Revisa la versión actual antes de enviar.');
         return [$key, ['intent' => $intent, 'customer' => $customer, 'vehicle' => $vehicle, 'units' => $units,
             'contextQuery' => $this->text($raw['contextQuery'] ?? null, 300),
-            'acceptance' => ['privacyRead' => true, 'conditionsRead' => true, 'version' => $this->config['termsVersion'] ?? 'draft']], $files];
+            // The text itself is kept with the request: it proves what the customer accepted, even if it changes later.
+            'acceptance' => ['privacyRead' => true, 'conditionsRead' => true, 'version' => $this->config['termsVersion'] ?? 'draft']
+                + ($intent === 'repair' ? ['text' => self::REPAIR_TERMS] : [])], $files];
+    }
+
+    /** «Aceptadas en la web el 01/01/2027 18:32 (versión …)», or nothing if this request did not accept them. */
+    public static function acceptedTerms(array $payload, string $created): string
+    {
+        $acceptance = $payload['acceptance'] ?? [];
+        if (empty($acceptance['text']) || ($acceptance['conditionsRead'] ?? false) !== true) return '';
+        $when = (new \DateTimeImmutable($created))->setTimezone(new \DateTimeZone('Europe/Madrid'))->format('d/m/Y H:i');
+        return 'Aceptadas en la web el ' . $when . ' (versión ' . ($acceptance['version'] ?? '') . ')';
     }
 
     public function save(array $raw, array $uploads): array
     {
-        if (!$this->enabled()) throw new HttpError(503, 'La recepción de solicitudes todavía no está habilitada. Contacta con el taller.');
+        if (!$this->enabled()) throw new HttpError(503, 'La recepción de solicitudes todavía no está habilitada. Contacta con el laboratorio.');
         [$key, $payload, $files] = $this->normalize($raw, $uploads);
         $digest = hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
         $odooSync = class_exists(OdooSync::class) ? new OdooSync($this) : null;
@@ -331,8 +350,8 @@ SQL);
             }
             $bytes = array_sum(array_column(array_column($files, 'meta'), 'size'));
             $free = disk_free_space($this->storage);
-            if ($free === false || $free < (int) ($this->config['minFreeBytes'] ?? 50 * 1024 * 1024) + $bytes) throw new HttpError(503, 'No se ha podido guardar la solicitud. Conserva los datos y contacta con el taller.');
-            if ($this->storageBytes() + $bytes + 256 * 1024 > $this->storageBudget()) throw new HttpError(503, 'No se ha podido guardar la solicitud. Conserva los datos y contacta con el taller.');
+            if ($free === false || $free < (int) ($this->config['minFreeBytes'] ?? 50 * 1024 * 1024) + $bytes) throw new HttpError(503, 'No se ha podido guardar la solicitud. Conserva los datos y contacta con el laboratorio.');
+            if ($this->storageBytes() + $bytes + 256 * 1024 > $this->storageBudget()) throw new HttpError(503, 'No se ha podido guardar la solicitud. Conserva los datos y contacta con el laboratorio.');
             $reference = 'SOL-' . (new \DateTimeImmutable('now', new \DateTimeZone('Europe/Madrid')))->format('Ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
             $directory = $this->storage . '/uploads/' . $reference;
             if (!mkdir($directory, 0700)) throw new RuntimeException('Private request directory unavailable');

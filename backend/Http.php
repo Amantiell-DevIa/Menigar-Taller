@@ -127,9 +127,9 @@ final class Http
         if (in_array($id, $this->intake->purgedFiles($row['reference']), true)) throw new HttpError(410, 'Este archivo ya no se guarda en la web: lo tiene el laboratorio con la orden de la pieza.');
         $root = $this->intake->storage . '/uploads/'; $path = realpath($root . $file['path']);
         if (!$path || !str_starts_with($path, $root) || !is_file($path)) throw new HttpError(404, 'Archivo no encontrado.');
-        if (filesize($path) !== (int) $file['bytes'] || !hash_equals($file['sha256'], hash_file('sha256', $path))) throw new HttpError(503, 'El archivo no está disponible. Contacta con el taller.');
+        if (filesize($path) !== (int) $file['bytes'] || !hash_equals($file['sha256'], hash_file('sha256', $path))) throw new HttpError(503, 'El archivo no está disponible. Contacta con el laboratorio.');
         $suffix = ['image/jpeg' => '.jpg', 'image/png' => '.png', 'image/webp' => '.webp', 'application/pdf' => '.pdf'][$file['mime']] ?? null;
-        if ($suffix === null) throw new HttpError(503, 'El archivo no está disponible. Contacta con el taller.');
+        if ($suffix === null) throw new HttpError(503, 'El archivo no está disponible. Contacta con el laboratorio.');
         header('Content-Type: ' . $file['mime']); header('Content-Length: ' . $file['bytes']);
         $downloadName = (pathinfo($file['name'], PATHINFO_FILENAME) ?: 'archivo') . $suffix;
         $disposition = $inline && str_starts_with($file['mime'], 'image/') ? 'inline' : 'attachment';
@@ -190,6 +190,14 @@ final class Http
             }
             if (preg_match('~^/api/archivos/([a-f0-9]{48})$~D', $path, $m) && in_array($method, ['GET', 'HEAD'], true)) {
                 $this->file($this->bearerRow(), $m[1]); return;
+            }
+            // The button in the team's notice: straight to the order in Odoo, which asks for its own login, so nothing
+            // is shown here. While Odoo does not have the order, the request's page on this server (team login).
+            if (preg_match('~^/equipo/orden/(SOL-\d{8}-[A-F0-9]{8})(-P\d{1,2})$~D', $path, $m) && in_array($method, ['GET', 'HEAD'], true)) {
+                $this->intake->throttle('order-link:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 300);
+                $sync = class_exists(OdooSync::class) ? new OdooSync($this->intake) : null;
+                $order = $sync?->configured() ? (int) ($sync->state($m[1])['orders'][$m[1] . $m[2]] ?? 0) : 0;
+                header('Location: ' . ($order ? $sync->orderUrl($order) : $basePath . '/equipo/solicitudes/' . $m[1]), true, 302); return;
             }
             if (str_starts_with($path, '/equipo')) {
                 $actor = $this->staff(); $csrf = $this->csrf();

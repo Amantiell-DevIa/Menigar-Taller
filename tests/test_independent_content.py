@@ -73,7 +73,7 @@ class IndependentContentTests(unittest.TestCase):
                     self.assertTrue(image.startswith('/assets/'))
                     self.assertTrue((ROOT / image.lstrip('/')).is_file())
                 count += 1
-        self.assertGreater(count, 8000)
+        self.assertGreater(count, 7800)  # 7.915 since the motorcycle pages were removed on 1 Jan 2027.
 
     def test_mazda_keeps_four_models_and_each_correct_pair_of_photos(self):
         row = self.by_uid['main-2942']

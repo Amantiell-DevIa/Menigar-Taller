@@ -175,7 +175,7 @@ def validate(payload):
     if not isinstance(acceptance, dict) or not acceptance.get('privacyRead') or not acceptance.get('conditionsRead'):
         raise ValidationError('Revisa la información de privacidad y las condiciones de la solicitud.')
     normalized = {'intent': intent, 'customer': customer, 'vehicle': vehicle, 'units': units,
-                  'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'review-2026-10-13'},
+                  'acceptance': {'privacyRead': True, 'conditionsRead': True, 'version': 'review-2027-01-01'},
                   'contextQuery': text(payload.get('contextQuery'), 300)}
     return key, normalized, binaries
 

@@ -623,7 +623,13 @@ class CustomerCopyTests(unittest.TestCase):
         self.assertIn(self.service.base + '/resumen.html#' + saved['requestId'], mail['body'])
         for text in ['Hola Ana Prueba:', '¿Frena el coche correctamente?: No', 'Kilómetros: 120000', 'te enviaremos por correo la hoja de servicio']:
             self.assertIn(text, mail['body'])
-        self.assertIn('Abrir e imprimir mi petición de reparación', mail['html'])
+        self.assertIn('Ver mi resguardo y la etiqueta', mail['html'])
+        # 1 Jan 2027: nothing to print or sign; the email is the customer's own copy of what they accepted.
+        for part in [mail['body'], mail['html']]:
+            self.assertIn('no hay que imprimir ni firmar nada', part)
+            self.assertRegex(part, r'Aceptadas en la web el \d\d/\d\d/\d{4} \d\d:\d\d \(versión test-v1\)')
+            self.assertIn('El solicitante declara que son ciertos los datos aportados', part)
+            self.assertNotRegex(part, r'(?i)fírmala|imprímela|para imprimir y firmar')
         self.assertIn('customer_email_test_spooled', self.events(saved['reference']))
 
     def test_a_tester_can_use_plus_tags_and_gmail_dots_but_not_another_mailbox(self):

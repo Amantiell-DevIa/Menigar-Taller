@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'tests')]
 import build_review_package as package  # noqa: E402
+from build_production_package import build_htaccess  # noqa: E402
 from test_php_intake import PHP  # noqa: E402
 
 
@@ -36,6 +37,16 @@ class PublicPackageTests(unittest.TestCase):
                 self.assertIn(needed, backend, source.name)
         # The questions about the piece: without this file the server would drop the answers without saying so.
         self.assertIn(ROOT / 'data/preguntas-pieza.js', package.public_files())
+
+    def test_the_browser_never_keeps_an_old_form(self):
+        # A workshop that comes back after an update would load the new page with last week's script, and could not send.
+        rules = build_htaccess([], False)
+        always, general = re.search(r'<FilesMatch "([^"]+)">\n    Header set Cache-Control "no-cache"', rules), rules.index('max-age=604800')
+        self.assertGreater(always.start(), general, 'la regla del formulario va después: la última es la que vale')
+        for page in ('solicitud.html', 'resumen.html'):
+            files = re.findall(r'(?:src|href)="/(?:data/)?([\w-]+\.(?:js|css))"', (ROOT / page).read_text(encoding='utf-8'))
+            for name in set(files) - {'style.css', 'app.js', 'catalogo-v2.js'}:  # shared with the whole web: an older one still works
+                self.assertRegex(name, always[1], page)
 
     def test_no_private_file_travels(self):
         for path in package.public_files():

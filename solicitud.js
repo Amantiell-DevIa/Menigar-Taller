@@ -30,7 +30,7 @@
   const limits = () => ({maxFileBytes:config?.maxFileBytes || 5*1024*1024,maxFilesPerUnit:config?.maxFilesPerUnit || 5,maxTotalBytes:config?.maxTotalBytes || 15*1024*1024,maxTotalFiles:config?.maxTotalFiles || 50});
   const mb = bytes => Number((bytes/1024/1024).toFixed(2)).toLocaleString('es-ES');
   const vehicleLabel = vehicle => [vehicle.brand, vehicle.modelUnknown ? 'Modelo desconocido' : vehicle.model].filter(Boolean).join(' · ');
-  const submitLabel = () => form.elements.intent.value === 'repair' ? 'Enviar y obtener la hoja de envío →' : 'Enviar consulta al laboratorio →';
+  const submitLabel = () => form.elements.intent.value === 'repair' ? 'Enviar solicitud al laboratorio →' : 'Enviar consulta al laboratorio →';
   const attachmentNotice = () => {
     const value=limits(),count=state.units.reduce((sum,item)=>sum+item.files.length,0);
     $('attachmentNotice').textContent=(count ? `${count} archivo(s) listo(s). ` : '') + `Hasta ${value.maxFilesPerUnit} archivos por pieza: JPG, PNG, WebP o PDF (máximo ${mb(value.maxFileBytes)} MB cada PDF). Las fotos se reducen solas.`;
@@ -114,6 +114,40 @@
     }));
   }
 
+  /* About one customer in a hundred writes the address wrong (gmial.com): no email would ever reach them and nobody
+   * would know. The form asks, never corrects on its own and never stops the customer. */
+  const mailProviders = {gmail:['com'],icloud:['com'],hotmail:['com','es'],outlook:['com','es'],yahoo:['es','com'],telefonica:['net']};
+  const otherMail = new Set(['mail','email','ymail','gmx']); // Real ones that only look like a slip.
+  const wrongEnding = /^(?:c|co|cm|om|con|cmo|ocm|comm|coom|vom|xom|cim|cpm|e|s|ed|ea|ess)$/;
+  /** Whether a word is another with one letter missing, extra or changed, or two swapped. */
+  const oneSlip = (word, right) => {
+    if (word === right || Math.abs(word.length-right.length) > 1) return false;
+    let from = 0, end = 0;
+    while (from < word.length && word[from] === right[from]) from++;
+    while (end < Math.min(word.length,right.length)-from && word.at(-1-end) === right.at(-1-end)) end++;
+    const a = word.slice(from,word.length-end), b = right.slice(from,right.length-end);
+    return Math.max(a.length,b.length) <= 1 || (a.length === 2 && b.length === 2 && a[0] === b[1] && a[1] === b[0]);
+  };
+  function suggestedEmail(value) {
+    const [,user,name,ending] = /^([^@\s]+)@([a-z\d-]+)\.([a-z\d.-]+)$/.exec(value.trim().toLowerCase()) || [];
+    if (!user || otherMail.has(name)) return '';
+    const provider = mailProviders[name] ? name : Object.keys(mailProviders).find(right => oneSlip(name,right));
+    if (!provider) return '';
+    const endings = mailProviders[provider];
+    const right = endings.includes(ending) ? ending : endings.length === 1 || wrongEnding.test(ending) ? endings[0] : ending;
+    return name === provider && ending === right ? '' : `${user}@${provider}.${right}`;
+  }
+  function renderEmailHint() {
+    const suggestion = suggestedEmail($('customerEmail').value), hint = $('emailHint');
+    if (hint.dataset.for === suggestion) return;
+    hint.dataset.for = suggestion;
+    hint.innerHTML = suggestion ? `¿Querías decir <strong>${escape(suggestion)}</strong>? <button type="button" data-use-email>Sí, corregirlo</button>` : '';
+    hint.querySelectorAll('[data-use-email]').forEach(button => button.addEventListener('click', () => {
+      $('customerEmail').value = suggestion; $('customerEmail').removeAttribute('aria-invalid');
+      renderEmailHint(); saveDraft(); $('customerPhone').focus();
+    }));
+  }
+
   function updateConditionalFields() {
     const business = $('clientType').value === 'taller';
     $('contactField').hidden = !business;
@@ -132,7 +166,7 @@
     $('requestEyebrow').textContent = shipping ? 'Envío al laboratorio' : 'Solicitud online';
     $('requestTitle').textContent = shipping ? 'Prepara la solicitud de envío.' : 'Consulta tu pieza.';
     $('requestIntro').textContent = shipping
-      ? 'Obtendrás la hoja para la caja y la etiqueta de envío exterior.'
+      ? 'Rellena tus datos, acepta las condiciones y envíanos la pieza con tu referencia. No hay que imprimir ni firmar nada.'
       : 'Cuéntanos qué falla y añade una foto si no tienes la referencia.';
     const intentHelpText = shipping
       ? 'El registro no reserva una recogida: envía por tu agencia (recomendamos MRW) o en Alcobendas.'
@@ -142,6 +176,10 @@
     document.title = (shipping ? 'Preparar solicitud de envío' : 'Consultar mi pieza') + ' · MENIGAR';
     $('submitRequest').textContent = submitLabel();
     $('shippingFields').hidden = !shipping;
+    // Each kind of request has its own conditions: an acceptance given for one is not valid for the other.
+    if ($('repairTerms').hidden === shipping) $('conditionsRead').checked = false;
+    $('repairTerms').hidden = $('repairTermsLabel').hidden = !shipping;
+    $('consultationTermsLabel').hidden = shipping;
     ['taxId','address','city','postalCode','country'].forEach(id => $(id).required = shipping);
     const pickupReturn = $('returnMethod')?.value === 'recogida_mano';
     if ($('returnDifferentWrap')) $('returnDifferentWrap').hidden = pickupReturn;
@@ -305,7 +343,7 @@
         if (pendingFileNames(unit).length) errors.push({id:'review-missing-'+unit.id,message:`Pieza ${index+1}: vuelve a adjuntar los archivos pendientes o elige continuar sin ellos.`});
       });
       if (!$('privacyRead').checked) errors.push({id:'privacyRead',message:'Revisa la información de privacidad.'});
-      if (!$('conditionsRead').checked) errors.push({id:'conditionsRead',message:'Revisa las condiciones de la solicitud.'});
+      if (!$('conditionsRead').checked) errors.push({id:'conditionsRead',message:form.elements.intent.value==='repair'?'Lee y acepta las condiciones de envío y reparación.':'Revisa las condiciones de la solicitud.'});
     }
     errors.forEach(error=>$(error.id)?.setAttribute('aria-invalid','true'));
     showErrors(errors);
@@ -322,7 +360,7 @@
       customer:{type:$('clientType').value,name:$('customerName').value,contact:$('customerContact').value,email:$('customerEmail').value,phone:$('customerPhone').value,deliveryMethod:$('deliveryMethod')?.value||'agencia_cliente',returnMethod:$('returnMethod')?.value||'mrw_menigar',taxId:$('taxId').value,address:$('address').value,city:$('city').value,province:$('province').value,postalCode:$('postalCode').value,country:$('country').value,returnDifferent:$('returnMethod')?.value!=='recogida_mano'&&$('returnDifferent').checked,returnAddress:$('returnAddress').value,returnCity:$('returnCity').value,returnPostalCode:$('returnPostalCode').value,returnCountry:$('returnCountry').value},
       vehicle:{brand:$('vehicleBrand').value,model:$('vehicleModelUnknown').checked?'':$('vehicleModel').value,modelUnknown:$('vehicleModelUnknown').checked,plate:$('vehiclePlate').value,vin:$('vehicleVin').value,km:$('vehicleKm').value},
       units:state.units.map(({id,files,missingFiles,customComponent,...unit})=>({...unit,reference:unit.unknownReference?'':unit.reference,attachments:[]})),
-      acceptance:{privacyRead:$('privacyRead').checked,conditionsRead:$('conditionsRead').checked,version:config?.termsVersion || 'review-2026-10-13'}
+      acceptance:{privacyRead:$('privacyRead').checked,conditionsRead:$('conditionsRead').checked,version:config?.termsVersion || 'review-2027-01-01'}
     };
   }
 
@@ -331,7 +369,7 @@
     const block=(title,rows,step)=>`<section class="review-block"><h3>${escape(title)}</h3><dl>${rows.map(([key,value])=>`<dt>${escape(key)}</dt><dd>${escape(value||'No indicado')}</dd>`).join('')}</dl><button type="button" class="review-edit" data-edit-step="${step}">Editar ${escape(title.toLowerCase())} →</button></section>`;
     let markup='';
     if(data.intent==='repair'){
-      markup+=`<div class="review-box-preview"><strong>Al enviar obtendrás la hoja para meter en la caja y la etiqueta para pegar por fuera.</strong><p>Destino del envío inicial (por tu cuenta, recomendamos MRW o entrega en mano): <strong>MENIGAR · C/ José Echegaray 16, Edificio A1, Planta 2.ª, Nave 4 · 28100 Alcobendas (Madrid)</strong> · Devolución final: <strong>${escape(returnLabel(data.customer.returnMethod))}</strong>.</p></div>`;
+      markup+=`<div class="review-box-preview"><strong>Al enviar te damos una referencia: escríbela por fuera de la caja. No hay que imprimir ni firmar nada.</strong><p>Destino del envío inicial (por tu cuenta, recomendamos MRW o entrega en mano): <strong>MENIGAR · C/ José Echegaray 16, Edificio A1, Planta 2.ª, Nave 4 · 28100 Alcobendas (Madrid)</strong> · Devolución final: <strong>${escape(returnLabel(data.customer.returnMethod))}</strong>.</p></div>`;
     }
     markup+='<div class="review-grid">'+block('Contacto',[['Solicitante',data.customer.name],['DNI / NIF / CIF',data.customer.taxId],['Contacto',data.customer.contact||data.customer.name],['Email',data.customer.email],['Teléfono',data.customer.phone],['Tipo',data.intent==='repair'?'Preparar solicitud de envío':'Consultar mi pieza']],0);
     markup+=block('Vehículo',[['Marca',data.vehicle.brand],['Modelo',data.vehicle.modelUnknown?'Desconocido · necesitas ayuda para identificarlo':data.vehicle.model],['Matrícula',data.vehicle.plate],['Bastidor (VIN)',data.vehicle.vin],['Kilómetros',data.vehicle.km]],0)+'</div>';
@@ -369,7 +407,7 @@
   }));
   form.querySelectorAll('[data-back]').forEach(button=>button.addEventListener('click',()=>{captureUnits();goStep(state.step-1);}));
   form.addEventListener('input',event=>{state.pending=false;event.target.removeAttribute('aria-invalid');updateConditionalFields();saveDraft();});
-  form.addEventListener('change',()=>{updateConditionalFields();saveDraft();});
+  form.addEventListener('change',()=>{updateConditionalFields();renderEmailHint();saveDraft();});
   $('addUnit').addEventListener('click',()=>{captureUnits();state.units.push(blankUnit());renderUnits();saveDraft();$('family-'+state.units.at(-1).id)?.focus();});
 
   const readFile = file => new Promise((resolve,reject)=>{
@@ -386,17 +424,17 @@
     $('summaryLink').href=result.summaryUrl;
     $('downloadLink').href=result.summaryUrl.includes('#') ? (result.summaryUrl + '&imprimir=1') : result.summaryUrl;
     $('downloadLink').removeAttribute('download');$('downloadLink').target='_blank';$('downloadLink').rel='noopener';
-    $('downloadLink').textContent=shipping?'Imprimir o guardar en PDF':'Guardar el resguardo en PDF';
+    $('downloadLink').textContent='Guardar el resguardo en PDF';
     $('confirmationKicker').textContent=(test?'Prueba · ':'')+(shipping?'Solicitud de envío registrada':'Consulta registrada');
-    $('confirmationTitle').textContent=shipping?'Tu hoja de envío ya está lista.':'Tu consulta ha quedado registrada.';
+    $('confirmationTitle').textContent=shipping?'Solicitud registrada. Ya puedes enviarnos la pieza.':'Tu consulta ha quedado registrada.';
     $('confirmationMessage').textContent=(test?'Esto es una prueba: no envíes ninguna pieza ni uses datos reales de clientes. ':'')+(shipping
-      ?'Imprime la hoja, métela en la caja con la pieza y envíanosla; no hace falta esperar a que te escribamos.'
+      ?'Tenemos tus datos y has aceptado las condiciones en la web: no hay que imprimir ni firmar nada, ni esperar a que te escribamos.'
       :'Hemos recibido los datos y las fotos de tu pieza. El laboratorio revisará el caso y te responderá por correo o por teléfono.');
     if($('confirmationNoticeTitle'))$('confirmationNoticeTitle').textContent=shipping?'Cómo hacer llegar tu paquete a MENIGAR':'Próximo paso de tu consulta';
     $('confirmationNext').textContent=shipping
-      ?'Abre la hoja de envío: trae la hoja para meter en la caja y la etiqueta para pegar por fuera. Envíanos el paquete por tu cuenta (te recomendamos MRW) o tráelo a MENIGAR · C/ José Echegaray 16, Edificio A1 · Planta 2.ª · Nave 4, 28100 Alcobendas (Madrid). Cuando la pieza esté reparada, MENIGAR te la devuelve por MRW.'
+      ?'Escribe la referencia '+result.reference+' por fuera de la caja, bien visible. Si tienes impresora, en tu resguardo hay una etiqueta lista para pegar. Envíanos el paquete por tu cuenta (te recomendamos MRW) o tráelo a MENIGAR · C/ José Echegaray 16, Edificio A1 · Planta 2.ª · Nave 4, 28100 Alcobendas (Madrid). Cuando la pieza esté reparada, MENIGAR te la devuelve por MRW.'
       :'El laboratorio revisará los datos y las fotos y te dirá si tiene reparación y un precio orientativo antes de que desmontes o envíes la pieza.';
-    $('summaryLink').textContent=shipping?'Abrir la hoja de envío y la etiqueta':'Ver el resguardo de la consulta';
+    $('summaryLink').textContent=shipping?'Ver mi resguardo y la etiqueta':'Ver el resguardo de la consulta';
     $('requestWorkspace').hidden=true;$('confirmation').hidden=false;
     // The iPhone moves the focus but not the page: without this, the customer stays at the footer and never sees it.
     if(focus){$('confirmation').focus({preventScroll:true});$('confirmation').scrollIntoView({block:'start'});}
@@ -498,7 +536,7 @@
       $('reviewNotice').textContent='El registro digital no está disponible temporalmente. Puedes contactar con el laboratorio en el 91 662 27 81.';
       $('saveNote').textContent='El envío no está disponible. Conserva los datos y contacta con el laboratorio.';
     }else{
-      $('saveNote').textContent='Al enviar verás tu referencia (SOL-…) y la hoja en PDF, lista para imprimir o guardar.';
+      $('saveNote').textContent='Al enviar verás tu referencia (SOL-…) y tu resguardo, que puedes guardar en PDF.';
     }
     $('submitRequest').disabled=!value.submissions;$('submitRequest').textContent=submitLabel();attachmentNotice();
     if(restored&&state.pending&&value.recovery){
